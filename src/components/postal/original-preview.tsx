@@ -24,7 +24,7 @@ export function OriginalPreview({ file, onPageRendered, variant = "original" }: 
         pdfjs.GlobalWorkerOptions.workerSrc = "/api/pdf-worker";
         const bytes = await file.arrayBuffer();
         if (cancelled) return;
-        loading = pdfjs.getDocument({ data: new Uint8Array(bytes), stopAtErrors: true });
+        loading = pdfjs.getDocument({ data: new Uint8Array(bytes), stopAtErrors: true, useSystemFonts: false, standardFontDataUrl: new URL("/api/pdf-standard-fonts/", window.location.href).href });
         const pdf = await loading.promise;
         if (cancelled) return;
         if (!pdf.numPages || pdf.numPages > (variant === "packet" ? 21 : 20)) throw new Error("Invalid page count");

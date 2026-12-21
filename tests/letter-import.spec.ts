@@ -35,6 +35,8 @@ test("import endpoint requires authentication and rejects invalid PDF files", as
 });
 
 test("mobile visitor can inspect an own PDF without creating an order", async ({ page }) => {
+  const missingFonts: string[] = [];
+  page.on("console", (message) => { if (/Cannot load system font|Unable to load font|failed to fetch.*font/i.test(message.text())) missingFonts.push(message.text()); });
   await page.setViewportSize({ width: 375, height: 812 });
   const { randomUUID } = await import("node:crypto");
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
@@ -43,7 +45,9 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText(/Bestellen is hier nog niet mogelijk/)).toBeVisible();
   await expect(page.locator("#letter-pdf")).toBeEnabled();
   const mobilePdf = makePdf(false, true);
+  const fontResponse = page.waitForResponse((response) => response.url().includes("/api/pdf-standard-fonts/LiberationSans-Regular.ttf"));
   await page.locator("#letter-pdf").setInputFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
+  expect((await fontResponse).status()).toBe(200);
   await expect(page.getByText("eigen-brief.pdf")).toBeVisible();
   const canvas = page.locator('canvas[aria-label="Originele PDF, pagina 1"]');
   await expect(canvas).toBeVisible();
@@ -105,8 +109,19 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await storedPreview.getByRole("button", { name: "Proefvoorbeeld bewaren" }).click();
   await expect(storedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
   await expect(storedPreview.getByText("Pagina 1 / 3")).toBeVisible();
+  const previewCheckbox = storedPreview.getByRole("checkbox", { name: /Ik heb alle pagina’s van dit voorlopige voorbeeld/ });
+  await expect(previewCheckbox).toBeDisabled();
+  await storedPreview.getByRole("button", { name: "Volgende" }).click();
+  await expect(storedPreview.getByText("Pagina 2 / 3")).toBeVisible();
+  await storedPreview.getByRole("button", { name: "Volgende" }).click();
+  await expect(storedPreview.getByText("Pagina 3 / 3")).toBeVisible();
+  await expect(previewCheckbox).toBeEnabled();
+  await previewCheckbox.check();
+  await storedPreview.getByRole("button", { name: "Voorlopige controle opslaan" }).click();
+  await expect(storedPreview.getByText("Je controle van dit voorlopige voorbeeld is opgeslagen. Geen drukakkoord en geen bestelling.")).toBeVisible();
   const savedPdfDownload = page.waitForEvent("download");
   await storedPreview.getByRole("link", { name: "Bewaard voorbeeld downloaden" }).click();
+  expect(missingFonts).toEqual([]);
   const savedPdfBytes = await readFile(await (await savedPdfDownload).path());
   const drafts = (await (await page.request.get("/api/letter-drafts")).json()).items;
   const currentDraft = drafts.find((item: { filename: string }) => item.filename === "eigen-brief.pdf");
@@ -132,6 +147,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const reopenedPreview = page.getByRole("region", { name: "Opgeslagen proefvoorbeeld" });
   await reopenedPreview.getByRole("button", { name: "Bewaard voorbeeld openen" }).click();
   await expect(reopenedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
+  await expect(reopenedPreview.getByText("Je controle van dit voorlopige voorbeeld is opgeslagen. Geen drukakkoord en geen bestelling.")).toBeVisible();
   await page.locator("#recipient-hint").fill("Geprüft\nMusterweg 3\n50667 Köln");
   await expect(page.getByRole("button", { name: "Controleversie opslaan" })).toBeDisabled();
   await expect(reopenedPreview.locator('canvas[aria-label^="Samengesteld voorbeeld"]')).toHaveCount(0);
@@ -226,14 +242,35 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     const previewBytes = await savedPreview.body();
     expect(createHash("sha256").update(previewBytes).digest("hex")).toBe(preview.sha256);
     expect((await (await a.get(previewUrl)).json()).sha256).toBe(preview.sha256);
+    const reviewUrl = `${previewUrl}/review`;
+    const previewReview = { previewId: preview.id, snapshotId: snapshot.id, revision: 2, sha256: preview.sha256, acknowledged: true };
+    expect(preview.reviewAcknowledgedAt).toBeNull();
+    expect((await anonymous.post(reviewUrl, { data: previewReview })).status()).toBe(401);
+    expect((await b.post(reviewUrl, { data: previewReview })).status()).toBe(404);
+    expect((await a.post(reviewUrl, { data: { ...previewReview, acknowledged: false } })).status()).toBe(422);
+    expect((await a.post(reviewUrl, { data: { ...previewReview, revision: 1 } })).status()).toBe(409);
+    expect((await a.post(reviewUrl, { data: { ...previewReview, snapshotId: "00000000-0000-4000-8000-000000000000" } })).status()).toBe(409);
+    expect((await a.post(reviewUrl, { data: { ...previewReview, previewId: "00000000-0000-4000-8000-000000000000" } })).status()).toBe(409);
+    expect((await a.post(reviewUrl, { data: { ...previewReview, sha256: "f".repeat(64) } })).status()).toBe(409);
     const { Client } = await import("pg");
     const testDb = new Client({ connectionString: process.env.DATABASE_URL });
     await testDb.connect();
     try {
       await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [Buffer.from("damaged"), preview.id]);
       expect((await a.get(`${previewUrl}/pdf`)).status()).toBe(409);
+      expect((await a.post(reviewUrl, { data: previewReview })).status()).toBe(409);
       await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [previewBytes, preview.id]);
+      await testDb.query("UPDATE uploaded_letter_drafts SET pdf_data = $1 WHERE id = $2", [Buffer.from("damaged"), draft.id]);
+      expect((await a.post(reviewUrl, { data: previewReview })).status()).toBe(409);
+      await testDb.query("UPDATE uploaded_letter_drafts SET pdf_data = $1 WHERE id = $2", [original, draft.id]);
     } finally { await testDb.end(); }
+    const reviewResults = await Promise.all([a.post(reviewUrl, { data: previewReview }), a.post(reviewUrl, { data: previewReview })]);
+    expect(reviewResults.map((response) => response.status())).toEqual([200, 200]);
+    expect(reviewResults[0].headers()["cache-control"]).toContain("no-store");
+    const acknowledgements = await Promise.all(reviewResults.map((response) => response.json()));
+    expect(acknowledgements[0].acknowledgedAt).toBeTruthy();
+    expect(acknowledgements[1].acknowledgedAt).toBe(acknowledgements[0].acknowledgedAt);
+    expect((await (await a.get(previewUrl)).json()).reviewAcknowledgedAt).toBe(acknowledgements[0].acknowledgedAt);
     const { extractPdfText } = await import("../src/lib/postal/pdf-text");
     const extractedPreview = await extractPdfText(previewBytes);
     expect(extractedPreview.pages).toBe(2);
@@ -249,12 +286,15 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     expect(fullExport.uploadedLetterSnapshots).toHaveLength(1);
     expect(fullExport.uploadedLetterSnapshots[0].id).toBe(snapshot.id);
     expect(fullExport.uploadedLetterPreviews).toHaveLength(1);
+    expect(fullExport.uploadedLetterPreviews[0].reviewAcknowledgedAt).toBe(acknowledgements[0].acknowledgedAt);
     expect(Buffer.from(fullExport.uploadedLetterPreviews[0].pdfBase64, "base64")).toEqual(previewBytes);
     expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
     expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterSnapshots).toEqual([]);
     expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterDrafts).toEqual([]);
-    const edited = await a.patch(`/api/letter-drafts/${draft.id}`, { data: { ...addressEdit, recipientAddress: "Changed", revision: 2 } });
+    const [edited, racedReview] = await Promise.all([a.patch(`/api/letter-drafts/${draft.id}`, { data: { ...addressEdit, recipientAddress: "Changed", revision: 2 } }), a.post(reviewUrl, { data: previewReview })]);
     expect(edited.status()).toBe(200);
+    expect([200, 409]).toContain(racedReview.status());
+    expect((await a.post(reviewUrl, { data: previewReview })).status()).toBe(409);
     const afterEdit = (await (await a.get("/api/letter-drafts")).json()).items.find((item: { id: string }) => item.id === draft.id);
     expect(afterEdit.sourceReviewedAt).toBeNull();
     expect(afterEdit.sourceReviewedRevision).toBeNull();
@@ -340,4 +380,20 @@ test("a concurrent address edit never leaves a stale saved preview", async ({ re
   expect((await request.get(`/api/letter-drafts/${id}/print-preview`)).status()).toBe(404);
   expect((await request.get(`/api/letter-drafts/${id}/print-preview/pdf`)).status()).toBe(404);
   expect((await (await request.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
+});
+
+
+test("PDF standard fonts and licence files are same-origin allowlisted assets", async ({ request }) => {
+  const { createRequire } = await import("node:module");
+  const { readFile } = await import("node:fs/promises");
+  const require = createRequire(`${process.cwd()}/package.json`);
+  for (const name of ["LiberationSans-Regular.ttf", "FoxitSerif.pfb", "LICENSE_FOXIT", "LICENSE_LIBERATION"]) {
+    const response = await request.get(`/api/pdf-standard-fonts/${name}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(await response.body()).toEqual(await readFile(require.resolve(`pdfjs-dist/standard_fonts/${name}`)));
+  }
+  for (const name of ["other.ttf", "package.json", "FoxitSerif.pfb.bak", "%2e%2e%2fpackage.json"]) {
+    expect((await request.get(`/api/pdf-standard-fonts/${name}`)).status()).toBe(404);
+  }
 });

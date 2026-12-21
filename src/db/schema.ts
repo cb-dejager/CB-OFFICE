@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   date,
   index,
   uniqueIndex,
@@ -12,6 +13,7 @@ import {
   varchar,
   customType,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { DeadlineHint, ReminderDays } from "@/lib/agenda/types";
 import type {
   FormFieldDto,
@@ -202,6 +204,8 @@ export const uploadedLetterPreviews = pgTable("uploaded_letter_previews", {
   pdfData: bytea("pdf_data").notNull(),
   pdfSize: integer("pdf_size").notNull(),
   pageCount: integer("page_count").notNull(),
+  /** User-reported preliminary preview review only, NOT final print approval. */
+  reviewAcknowledgedAt: timestamp("review_acknowledged_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("uploaded_letter_previews_draft_idx").on(table.draftId)]);
 
@@ -265,6 +269,39 @@ export const orders = pgTable(
     index("orders_status_idx").on(table.status),
   ],
 );
+
+/**
+ * Experimental, disconnected reservation ledger. No current endpoint creates
+ * rows or purchases postage. Do not use until upload-order approval, privacy
+ * retention and reconciliation are implemented and reviewed.
+ */
+export const postalPostageJobs = pgTable("postal_postage_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  stripeSessionId: varchar("stripe_session_id", { length: 255 }).notNull(),
+  paymentIntentId: varchar("payment_intent_id", { length: 255 }),
+  chargeId: varchar("charge_id", { length: 255 }),
+  /** ready | attempting | cart_ready | checkout_started | unknown. No automatic retry. */
+  state: varchar("state", { length: 20 }).notNull().default("ready"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  providerCartId: varchar("provider_cart_id", { length: 18 }),
+  cartRecordedAt: timestamp("cart_recorded_at", { withTimezone: true }),
+  checkoutStartedAt: timestamp("checkout_started_at", { withTimezone: true }),
+  unknownAt: timestamp("unknown_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("postal_postage_jobs_order_idx").on(table.orderId),
+  uniqueIndex("postal_postage_jobs_session_idx").on(table.stripeSessionId),
+  uniqueIndex("postal_postage_jobs_intent_idx").on(table.paymentIntentId),
+  uniqueIndex("postal_postage_jobs_charge_idx").on(table.chargeId),
+  uniqueIndex("postal_postage_jobs_cart_idx").on(table.providerCartId),
+  check("postal_postage_jobs_state_check", sql`
+    (${table.state} = 'ready' AND ${table.startedAt} IS NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NULL AND ${table.chargeId} IS NULL AND ${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'attempting' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'cart_ready' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'checkout_started' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL AND ${table.checkoutStartedAt} IS NOT NULL)
+    OR (${table.state} = 'unknown' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NOT NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ((${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL) OR (${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL)))`),
+]);
 
 export const clientProfiles = pgTable(
   "client_profiles",

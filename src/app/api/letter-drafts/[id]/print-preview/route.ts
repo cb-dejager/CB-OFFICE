@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const schema = z.object({ snapshotId: z.string().regex(UUID_RE), revision: z.number().int().min(1).max(2_147_483_646), sourceSha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
-const metadata = { id: uploadedLetterPreviews.id, snapshotId: uploadedLetterPreviews.snapshotId, revision: uploadedLetterPreviews.revision, sha256: uploadedLetterPreviews.sha256, pdfSize: uploadedLetterPreviews.pdfSize, pageCount: uploadedLetterPreviews.pageCount, createdAt: uploadedLetterPreviews.createdAt };
+const metadata = { id: uploadedLetterPreviews.id, snapshotId: uploadedLetterPreviews.snapshotId, revision: uploadedLetterPreviews.revision, sha256: uploadedLetterPreviews.sha256, pdfSize: uploadedLetterPreviews.pdfSize, pageCount: uploadedLetterPreviews.pageCount, reviewAcknowledgedAt: uploadedLetterPreviews.reviewAcknowledgedAt, createdAt: uploadedLetterPreviews.createdAt };
 type Context = { params: Promise<{ id: string }> };
 
 /** An experimental preview only: no print approval, order or payment. */
