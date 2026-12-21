@@ -27,6 +27,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
   try {
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/deutsche-post-products")).status()).toBe(401);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
     const login = await request.post("/api/admin/login", {
       data: { password },
@@ -36,6 +37,9 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     const missing = await request.post("/api/admin/settings/test-deutsche-post");
     expect(await missing.json()).toEqual({ success: false, reason: "not_configured" });
     expect(missing.headers()["cache-control"]).toContain("no-store");
+    const missingCatalogue = await request.post("/api/admin/settings/deutsche-post-products");
+    expect(await missingCatalogue.json()).toEqual({ success: false, reason: "not_configured" });
+    expect(missingCatalogue.headers()["cache-control"]).toContain("no-store");
 
     const values = {
       stripeSecretKey: "sk_test_synthetic_only",
@@ -125,6 +129,11 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.route("**/api/admin/settings/test-deutsche-post", (route) => route.fulfill({ json: { success: false, reason: "access_denied" } }));
     await page.getByRole("button", { name: "Products API testen" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Zugriff abgelehnt (401/403)" })).toBeVisible();
+    await page.route("**/api/admin/settings/deutsche-post-products", (route) => route.fulfill({ json: { success: true, count: 1, truncated: false, retrievedAt: "2026-01-01T12:00:00Z", products: [{ code: "405", name: "Testbrief", transport: "national", grossPrice: 1.1, currency: "EUR", startDate: null, endDate: null, priceStartDate: null, priceEndDate: null, minWeight: 0, maxWeight: 20 }] } }));
+    await page.getByRole("button", { name: "Produktübersicht abrufen" }).click();
+    await expect(page.getByText("Testbrief")).toBeVisible();
+    await expect(page.getByText("1.1 EUR")).toBeVisible();
+    await expect(page.getByText("Nicht angegeben").first()).toBeVisible();
     await expect(page.locator("#deutschePostPassword")).toHaveValue("");
     await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();
     await page.reload();

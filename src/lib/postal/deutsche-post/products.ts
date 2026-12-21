@@ -22,7 +22,7 @@ export class ProductsApiError extends Error {
 }
 
 /** No secrets or response bodies are exposed in errors. No redirects or retries. */
-export async function checkProductsConnection(apiKey: string, fetcher: typeof fetch = fetch): Promise<{ count: number }> {
+async function fetchEntries(apiKey: string, fetcher: typeof fetch): Promise<Record<string, unknown>[]> {
   if (!apiKey || apiKey !== apiKey.trim() || /[\r\n]/.test(apiKey)) throw new ProductsApiError("not_configured");
   let response: Response;
   try {
@@ -68,5 +68,57 @@ export async function checkProductsConnection(apiKey: string, fetcher: typeof fe
   catch { throw new ProductsApiError("invalid_json"); }
   const result = catalogueSchema.safeParse(parsed);
   if (!result.success) throw new ProductsApiError("unexpected_catalogue");
-  return { count: result.data.shortSalesProducts.length };
+  return result.data.shortSalesProducts;
+}
+
+
+export async function checkProductsConnection(apiKey: string, fetcher: typeof fetch = fetch): Promise<{ count: number }> {
+  const entries = await fetchEntries(apiKey, fetcher);
+  return { count: entries.length };
+}
+
+/** Display-only projection. Never use this type for quotes or carrier orders. */
+export interface InspectedProduct {
+  code: string | null;
+  name: string | null;
+  transport: string | null;
+  grossPrice: number | null;
+  currency: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  priceStartDate: string | null;
+  priceEndDate: string | null;
+  minWeight: number | null;
+  maxWeight: number | null;
+}
+
+// Do not guess between conflicting aliases or convert strings to numbers.
+function textField(entry: Record<string, unknown>, keys: string[], max: number): string | null {
+  const present = keys.filter((key) => entry[key] !== undefined && entry[key] !== null).map((key) => entry[key]);
+  if (!present.length || present.some((value) => typeof value !== "string" || !value.trim() || value.length > max || /[\x00-\x1f\x7f]/.test(value)) || present.some((value) => value !== present[0])) return null;
+  return present[0] as string;
+}
+function numberField(entry: Record<string, unknown>, keys: string[]): number | null {
+  const present = keys.filter((key) => entry[key] !== undefined && entry[key] !== null).map((key) => entry[key]);
+  if (!present.length || present.some((value) => typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1_000_000) || present.some((value) => value !== present[0])) return null;
+  return present[0] as number;
+}
+export function projectProduct(entry: Record<string, unknown>): InspectedProduct {
+  return {
+    code: textField(entry, ["extProductid", "ext_id"], 100),
+    name: textField(entry, ["extProductname", "name"], 500),
+    transport: textField(entry, ["transport"], 100),
+    grossPrice: numberField(entry, ["grossprice"]),
+    currency: textField(entry, ["currency"], 10),
+    startDate: textField(entry, ["startDate", "startdate"], 50),
+    endDate: textField(entry, ["endDate", "enddate"], 50),
+    priceStartDate: textField(entry, ["startdatePrice", "startdate_price"], 50),
+    priceEndDate: textField(entry, ["enddatePrice", "enddate_price"], 50),
+    minWeight: numberField(entry, ["minWeight", "minweight"]),
+    maxWeight: numberField(entry, ["maxWeight", "maxweight"]),
+  };
+}
+export async function inspectProductsCatalogue(apiKey: string, fetcher: typeof fetch = fetch): Promise<{ count: number; truncated: boolean; products: InspectedProduct[] }> {
+  const entries = await fetchEntries(apiKey, fetcher);
+  return { count: entries.length, truncated: entries.length > 200, products: entries.slice(0, 200).map(projectProduct) };
 }
