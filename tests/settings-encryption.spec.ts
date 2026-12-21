@@ -26,11 +26,16 @@ test("admin settings encrypt provider secrets before database persistence", asyn
   );
   try {
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
     const login = await request.post("/api/admin/login", {
       data: { password },
     });
     expect(login.status()).toBe(200);
+    expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "" } })).status()).toBe(200);
+    const missing = await request.post("/api/admin/settings/test-deutsche-post");
+    expect(await missing.json()).toEqual({ success: false, reason: "not_configured" });
+    expect(missing.headers()["cache-control"]).toContain("no-store");
 
     const values = {
       stripeSecretKey: "sk_test_synthetic_only",
@@ -106,13 +111,16 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.context().addCookies([{ name: "postai_locale", value: "de", url: baseURL }]);
     await page.goto("/admin#deutsche-post");
     await expect(page.getByRole("heading", { name: "Deutsche Post INTERNETMARKE / Products API" })).toBeVisible();
-    await expect(page.getByText("Nicht getestet · nicht aktiv")).toBeVisible();
+    await expect(page.getByText("Keine Bestellanbindung")).toBeVisible();
     await page.locator("#deutschePostClientId").fill("synthetic-ui-client");
     await page.locator("#deutschePostClientSecret").fill("synthetic-ui-secret");
     await page.locator("#deutschePostUsername").fill("synthetic-ui@example.invalid");
     await page.locator("#deutschePostPassword").fill("synthetic-ui-pass");
     await page.getByRole("button", { name: "Instellingen Opslaan in Database" }).click();
     await expect(page.locator("#deutschePostClientId")).toHaveValue("");
+    await page.route("**/api/admin/settings/test-deutsche-post", (route) => route.fulfill({ json: { success: true, count: 123 } }));
+    await page.getByRole("button", { name: "Products API testen" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "123 Produkte empfangen" })).toBeVisible();
     await expect(page.locator("#deutschePostPassword")).toHaveValue("");
     await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();
     await page.reload();

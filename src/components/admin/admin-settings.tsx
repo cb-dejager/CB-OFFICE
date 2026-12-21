@@ -48,6 +48,8 @@ export function AdminSettings() {
   const [testingOpenAI, setTestingOpenAI] = useState(false);
   const [testingOllama, setTestingOllama] = useState(false);
   const [testingStripe, setTestingStripe] = useState(false);
+  const [testingPost, setTestingPost] = useState(false);
+  const [postResult, setPostResult] = useState<string | null>(null);
   const [openAITestResult, setOpenAITestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [ollamaTestResult, setOllamaTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [stripeTestResult, setStripeTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -126,10 +128,26 @@ export function AdminSettings() {
     };
   }, [t, toast]);
 
+  async function testPostProducts() {
+    setTestingPost(true);
+    setPostResult(null);
+    try {
+      const result = await api<{ success: boolean; count?: number; reason?: string }>("/api/admin/settings/test-deutsche-post", { method: "POST" });
+      setPostResult(result.success
+        ? (de ? `Products API erreichbar: ${result.count} Produkte empfangen. Keine Portokasse- oder Bestellprüfung.` : `Products API bereikbaar: ${result.count} producten ontvangen. Geen Portokasse- of besteltest.`)
+        : result.reason === "not_configured"
+          ? (de ? "Bitte zuerst den API-Key speichern." : "Sla eerst de API-key op.")
+          : (de ? "Products API nicht erreichbar oder Antwort ungültig. API-Zugang und Servernetzwerk prüfen." : "Products API niet bereikbaar of ongeldig antwoord. Controleer API-toegang en servernetwerk."));
+    } catch {
+      setPostResult(de ? "Test fehlgeschlagen. Bitte später erneut versuchen." : "Test mislukt. Probeer het later opnieuw.");
+    } finally { setTestingPost(false); }
+  }
+
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setTestResult(null);
+    setPostResult(null);
     try {
       const updated = await api<SystemSettingsDto>("/api/admin/settings", {
         method: "PATCH",
@@ -332,7 +350,7 @@ export function AdminSettings() {
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
             <div><h2 className="text-base font-bold text-ink">Deutsche Post INTERNETMARKE / Products API</h2>
               <p className="mt-1 text-xs leading-relaxed text-mute">{de ? "Zugangsdaten für das Developer-Portal und die Portokasse. Sie werden verschlüsselt gespeichert und nicht wieder angezeigt." : "Gegevens voor het developerportaal en de Portokasse. Ze worden versleuteld opgeslagen en niet opnieuw getoond."}</p></div>
-            <Badge tone="warning">{de ? "Nicht getestet · nicht aktiv" : "Niet getest · niet actief"}</Badge>
+            <Badge tone="warning">{de ? "Keine Bestellanbindung" : "Geen bestelkoppeling"}</Badge>
           </div>
           <p className="text-sm leading-relaxed text-mute">{de ? "Nur vorbereitende Einstellungen: Es besteht noch keine Verbindung zu Bestellungen. Es werden keine Portomarken gekauft. Eine Entwickler-Portokasse ist keine Produktions-Umgebung; die Geschäftsanwendung muss im jeweiligen Portokasse-Konto freigegeben sein." : "Alleen voorbereidende instellingen: er is nog geen koppeling met bestellingen. Er worden geen postzegels gekocht. Een ontwikkel-Portokasse is niet voor productie; de zakelijke applicatie moet in de betreffende Portokasse zijn goedgekeurd."}</p>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -348,7 +366,9 @@ export function AdminSettings() {
               {configured && <label className="flex items-center gap-2 text-xs text-mute"><input type="checkbox" checked={clearDeutschePost[key]} disabled={saving} onChange={(event) => setClearDeutschePost((current) => ({ ...current, [key]: event.target.checked }))} />{de ? `${label} beim Speichern löschen` : `${label} verwijderen bij opslaan`}</label>}
             </div>)}
           </div>
-          <p className="text-xs text-mute">{de ? "Leere Felder behalten vorhandene Werte; zum Entfernen das jeweilige Kontrollkästchen markieren und unten speichern. Es wird kein Verbindungstest durchgeführt." : "Lege velden behouden bestaande waarden; vink voor verwijderen het betreffende vakje aan en sla onderaan op. Er wordt geen verbindingstest uitgevoerd."}</p>
+          <p className="text-xs text-mute">{de ? "Leere Felder behalten vorhandene Werte; zum Entfernen das jeweilige Kontrollkästchen markieren und unten speichern. Vor dem Test Änderungen speichern. Der Test verwendet nur den gespeicherten API-Key und prüft weder Portokasse noch Tarife für eine Bestellung." : "Lege velden behouden bestaande waarden; vink voor verwijderen het betreffende vakje aan en sla onderaan op. Sla wijzigingen vóór de test op. De test gebruikt alleen de opgeslagen API-key en controleert geen Portokasse of tarieven voor een bestelling."}</p>
+          <Button type="button" variant="secondary" disabled={testingPost || saving || !settings?.deutschePostClientIdConfigured} onClick={testPostProducts}>{testingPost ? (de ? "Test läuft…" : "Testen…") : (de ? "Products API testen" : "Products API testen")}</Button>
+          {postResult && <p role="status" className="text-sm text-mute">{postResult}</p>}
         </Card>
 
         {/* Stripe Configuration */}
