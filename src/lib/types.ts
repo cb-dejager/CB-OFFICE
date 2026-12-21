@@ -192,6 +192,10 @@ export interface SystemSettingsDto {
   openaiApiKeyMasked: string;
   openaiModel: string;
   openaiVerifiedAt: string | null;
+  deutschePostClientIdConfigured: boolean;
+  deutschePostClientSecretConfigured: boolean;
+  deutschePostUsernameConfigured: boolean;
+  deutschePostPasswordConfigured: boolean;
   stripeConfigured: boolean;
   stripeLiveMode: boolean;
   stripeWebhookConfigured: boolean;

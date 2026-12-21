@@ -8,6 +8,9 @@ import { useAppUser } from "@/components/auth/app-session";
 import { ApiError, api, getFallbackSessionToken, USER_SESSION_HEADER } from "@/lib/api-client";
 import { useCollection } from "@/hooks/use-collection";
 import { OriginalPreview } from "@/components/postal/original-preview";
+import { SourceSnapshots } from "@/components/postal/source-snapshots";
+import { AddressSheetPreview } from "@/components/postal/address-sheet-preview";
+import { CandidatePreview } from "@/components/postal/candidate-preview";
 import { labelledAddressHints } from "@/lib/postal/address-hints";
 
 const subscribeNoop = () => () => {};
@@ -35,6 +38,7 @@ export function UploadPreview() {
   const [viewed, setViewed] = useState<{ total: number; pages: number[] }>({ total: 0, pages: [] });
   const [acknowledged, setAcknowledged] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [draftError, setDraftError] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [opening, setOpening] = useState<string | null>(null);
@@ -51,7 +55,7 @@ export function UploadPreview() {
 
   async function inspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || busy || saving || opening || reviewing) return;
+    if (!file || busy || saving || opening || reviewing || snapshotBusy) return;
     setError("");
     setResult(null);
     setBusy(true);
@@ -76,7 +80,7 @@ export function UploadPreview() {
   }
 
   async function saveDraft() {
-    if (!file || !result || saving || reviewing || isDemo) return;
+    if (!file || !result || saving || reviewing || snapshotBusy || isDemo) return;
     setSaving(true); setDraftError(""); setDraftMessage("");
     try {
       if (activeDraft) {
@@ -104,8 +108,8 @@ export function UploadPreview() {
   }
 
   async function deleteDraft(id: string) {
-    if (reviewing || saving || opening || busy) return;
-    if (!window.confirm(de ? "Diesen Entwurf dauerhaft löschen?" : "Dit concept definitief verwijderen?")) return;
+    if (reviewing || saving || opening || busy || snapshotBusy) return;
+    if (!window.confirm(de ? "Diesen Entwurf und alle Kontrollversionen dauerhaft löschen?" : "Dit concept en alle controleversies definitief verwijderen?")) return;
     setDraftError(""); setDraftMessage("");
     try {
       await api(`/api/letter-drafts/${id}`, { method: "DELETE" });
@@ -125,7 +129,7 @@ export function UploadPreview() {
   }
 
   async function openDraft(draft: SavedDraft) {
-    if (opening || busy || saving || reviewing) return;
+    if (opening || busy || saving || reviewing || snapshotBusy) return;
     setOpening(draft.id); setDraftError(""); setDraftMessage("");
     try {
       const blob = await fetchDraft(draft.id);
@@ -143,7 +147,7 @@ export function UploadPreview() {
   const allPagesViewed = viewed.total > 0 && viewed.pages.length === viewed.total;
 
   async function reviewSource() {
-    if (!file || !activeDraft || !result || !addressesSaved || !allPagesViewed || !acknowledged || reviewing) return;
+    if (!file || !activeDraft || !result || !addressesSaved || !allPagesViewed || !acknowledged || reviewing || snapshotBusy) return;
     setReviewing(true); setDraftError(""); setDraftMessage("");
     try {
       if (!globalThis.crypto?.subtle) throw new Error("secure context required");
@@ -186,7 +190,7 @@ export function UploadPreview() {
       <form onSubmit={inspect} className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <label htmlFor="letter-pdf" className="block font-semibold">{de ? "Ihr Brief als PDF" : "Je brief als PDF"}</label>
         <p id="pdf-help" className="text-sm text-mute">{de ? "Digitales PDF mit auswählbarem Text, maximal 10 MB und 20 Seiten. Für die Textprüfung wird die Datei an PostAI übertragen; dauerhaft gespeichert wird sie nur, wenn Sie anschließend ausdrücklich speichern." : "Digitale PDF met selecteerbare tekst, maximaal 10 MB en 20 pagina’s. Voor de tekstcontrole wordt het bestand naar PostAI gestuurd; het wordt alleen blijvend opgeslagen als je daarna expliciet opslaat."}</p>
-        <input id="letter-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" disabled={busy || saving || reviewing || Boolean(opening) || !hydrated} className="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-accent" onChange={(event) => {
+        <input id="letter-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" disabled={busy || saving || reviewing || snapshotBusy || Boolean(opening) || !hydrated} className="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-accent" onChange={(event) => {
           const selected = event.target.files?.[0] ?? null;
           setResult(null); setSender(""); setRecipient(""); setUrl(null); setActiveDraft(null); setViewed({ total: 0, pages: [] }); setAcknowledged(false); setDraftError(""); setDraftMessage("");
           if (selected && (selected.type !== "application/pdf" || selected.size > MAX_FILE || selected.size === 0)) {
@@ -194,7 +198,7 @@ export function UploadPreview() {
             setError(de ? "Bitte wählen Sie eine PDF-Datei bis 10 MB." : "Kies een PDF-bestand van maximaal 10 MB.");
           } else { setFile(selected); setUrl(selected ? URL.createObjectURL(selected) : null); setError(""); }
         }} />
-        <button type="submit" disabled={!file || busy || saving || reviewing || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="submit" disabled={!file || busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
           <Upload size={16} aria-hidden />{busy ? (de ? "Wird gelesen…" : "Bezig met lezen…") : (de ? "Text prüfen" : "Tekst controleren")}
         </button>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
@@ -218,30 +222,33 @@ export function UploadPreview() {
         </div>
         <p className="text-sm leading-relaxed text-mute">{de ? "Vorschläge können fehlen oder falsch sein. Bitte gleichen Sie alle Angaben mit dem Original ab. Änderungen werden erst gespeichert, wenn Sie den Entwurf speichern." : "Suggesties kunnen ontbreken of onjuist zijn. Vergelijk alle gegevens met het origineel. Aanpassingen worden pas opgeslagen als je het concept opslaat."}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label htmlFor="sender-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Absender" : "Verzender"}</span><textarea id="sender-hint" rows={4} maxLength={1000} disabled={saving || reviewing} value={sender} onChange={(event) => { setSender(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
-          <label htmlFor="recipient-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Empfänger" : "Ontvanger"}</span><textarea id="recipient-hint" rows={4} maxLength={1000} disabled={saving || reviewing} value={recipient} onChange={(event) => { setRecipient(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
+          <label htmlFor="sender-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Absender" : "Verzender"}</span><textarea id="sender-hint" rows={4} maxLength={1000} disabled={saving || reviewing || snapshotBusy} value={sender} onChange={(event) => { setSender(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
+          <label htmlFor="recipient-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Empfänger" : "Ontvanger"}</span><textarea id="recipient-hint" rows={4} maxLength={1000} disabled={saving || reviewing || snapshotBusy} value={recipient} onChange={(event) => { setRecipient(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
         </div>
+        <AddressSheetPreview sender={sender} recipient={recipient} de={de} />
+        {file && <CandidatePreview key={file.name + file.size} source={file} pages={result.pages} inspection={result.inspection} sender={sender} recipient={recipient} de={de} />}
         <details className="text-sm"><summary className="cursor-pointer font-semibold">{de ? "Erkannten Text anzeigen" : "Herkende tekst tonen"}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-canvas p-4 font-sans text-xs leading-relaxed">{result.text}</pre></details>
         <div className="space-y-3 rounded-xl border border-line p-4">
           <p className="text-sm leading-relaxed text-mute">{de ? "Optional: Speichern Sie das Original-PDF und die oben eingegebenen Adressen in Ihrem Konto (höchstens fünf Dateien). Sie bleiben bis zum Löschen gespeichert; Sicherungskopien können länger bestehen." : "Optioneel: bewaar de originele PDF en bovenstaande adressen in je account (maximaal vijf bestanden). Ze blijven bewaard tot je ze verwijdert; back-ups kunnen langer bestaan."}</p>
           {isDemo && <p className="text-sm text-amber-800">{de ? "Das Demo-Konto ist gemeinsam genutzt. Speichern ist dort deaktiviert; bitte keine echten persönlichen Daten verwenden." : "Het demo-account is gedeeld. Opslaan is daar uitgeschakeld; gebruik geen echte persoonsgegevens."}</p>}
-          <button type="button" onClick={saveDraft} disabled={saving || reviewing || isDemo} className="min-h-11 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? (de ? "Speichern…" : "Opslaan…") : activeDraft ? (de ? "Änderungen speichern" : "Wijzigingen opslaan") : (de ? "Als Entwurf speichern" : "Als concept opslaan")}</button>
+          <button type="button" onClick={saveDraft} disabled={saving || reviewing || snapshotBusy || isDemo} className="min-h-11 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? (de ? "Speichern…" : "Opslaan…") : activeDraft ? (de ? "Änderungen speichern" : "Wijzigingen opslaan") : (de ? "Als Entwurf speichern" : "Als concept opslaan")}</button>
         </div>
         {activeDraft && <div className="space-y-3 rounded-xl border border-line p-4">
           <h3 className="font-semibold">{de ? "Original und Adressen prüfen" : "Origineel en adressen controleren"}</h3>
           <p className="text-sm leading-relaxed text-mute">{de ? "Speichern Sie beide Adressen und sehen Sie sich alle Seiten an. Diese Prüfung ist noch keine Druckfreigabe und löst keine Bestellung aus." : "Sla beide adressen op en bekijk alle pagina’s. Deze controle is nog geen drukakkoord en start geen bestelling."}</p>
           <p className="text-sm text-mute">{de ? `Geprüfte Seiten: ${viewed.pages.length} / ${viewed.total || "–"}` : `Bekeken pagina’s: ${viewed.pages.length} / ${viewed.total || "–"}`}</p>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={acknowledged} disabled={!addressesSaved || !allPagesViewed || reviewing} onChange={(event) => setAcknowledged(event.target.checked)} className="mt-1" /><span>{de ? "Ich habe alle Seiten des Originals sowie Absender und Empfänger geprüft." : "Ik heb alle pagina’s van het origineel en de verzender en ontvanger gecontroleerd."}</span></label>
-          <button type="button" onClick={reviewSource} disabled={!addressesSaved || !allPagesViewed || !acknowledged || reviewing || saving} className="min-h-11 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{reviewing ? (de ? "Wird gespeichert…" : "Opslaan…") : (de ? "Prüfung speichern" : "Controle opslaan")}</button>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={acknowledged} disabled={!addressesSaved || !allPagesViewed || reviewing || snapshotBusy} onChange={(event) => setAcknowledged(event.target.checked)} className="mt-1" /><span>{de ? "Ich habe alle Seiten des Originals sowie Absender und Empfänger geprüft." : "Ik heb alle pagina’s van het origineel en de verzender en ontvanger gecontroleerd."}</span></label>
+          <button type="button" onClick={reviewSource} disabled={!addressesSaved || !allPagesViewed || !acknowledged || reviewing || saving || snapshotBusy} className="min-h-11 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{reviewing ? (de ? "Wird gespeichert…" : "Opslaan…") : (de ? "Prüfung speichern" : "Controle opslaan")}</button>
           {activeDraft.reviewed && addressesSaved && <p role="status" className="text-sm text-mint-deep">{de ? "Original und Adressen geprüft; keine Druckfreigabe." : "Origineel en adressen gecontroleerd; geen drukakkoord."}</p>}
         </div>}
+        {activeDraft && file && <SourceSnapshots key={activeDraft.id} draftId={activeDraft.id} revision={activeDraft.revision} file={file} reviewed={activeDraft.reviewed} addressesSaved={addressesSaved} busy={busy || saving || reviewing || Boolean(opening)} de={de} onPendingChange={setSnapshotBusy} />}
         <p className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{de ? "Der erkannte Text ist keine fertige Druckvorlage. Layout, Bilder und Unterschriften können fehlen. Prüfen Sie immer die Originaldatei." : "De herkende tekst is geen definitieve drukproef. Opmaak, afbeeldingen en handtekeningen kunnen ontbreken. Controleer altijd het originele bestand."}</p>
       </section>}
       <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{de ? "Gespeicherte Entwürfe" : "Opgeslagen concepten"}</h2>
         {drafts.isLoading ? <p className="text-sm text-mute">{de ? "Wird geladen…" : "Laden…"}</p> : drafts.status === "error" ? <p role="alert" className="text-sm text-rose-700">{de ? "Entwürfe konnten nicht geladen werden." : "Concepten konden niet worden geladen."}</p> : drafts.items.length === 0 ? <p className="text-sm text-mute">{de ? "Keine gespeicherten Entwürfe." : "Geen opgeslagen concepten."}</p> : <ul className="space-y-3">{drafts.items.map((draft) => <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
           <span className="min-w-0 break-all text-sm">{draft.filename} · {draft.pageCount} {de ? "Seite(n)" : "pagina('s)"}</span>
-          <span className="flex flex-wrap gap-3 text-sm font-semibold"><button type="button" disabled={Boolean(opening) || busy || saving || reviewing} onClick={() => openDraft(draft)} className="text-accent underline disabled:opacity-50">{opening === draft.id ? (de ? "Öffnen…" : "Openen…") : (de ? "Öffnen" : "Openen")}</button><button type="button" onClick={() => downloadDraft(draft.id)} className="text-accent underline">{de ? "Herunterladen" : "Downloaden"}</button><button type="button" disabled={reviewing || saving || Boolean(opening) || busy} onClick={() => deleteDraft(draft.id)} className="text-rose-700 underline disabled:opacity-50">{de ? "Löschen" : "Verwijderen"}</button></span>
+          <span className="flex flex-wrap gap-3 text-sm font-semibold"><button type="button" disabled={Boolean(opening) || busy || saving || reviewing || snapshotBusy} onClick={() => openDraft(draft)} className="text-accent underline disabled:opacity-50">{opening === draft.id ? (de ? "Öffnen…" : "Openen…") : (de ? "Öffnen" : "Openen")}</button><button type="button" onClick={() => downloadDraft(draft.id)} className="text-accent underline">{de ? "Herunterladen" : "Downloaden"}</button><button type="button" disabled={reviewing || saving || Boolean(opening) || busy || snapshotBusy} onClick={() => deleteDraft(draft.id)} className="text-rose-700 underline disabled:opacity-50">{de ? "Löschen" : "Verwijderen"}</button></span>
         </li>)}</ul>}
         {draftError && <p role="alert" className="text-sm text-rose-700">{draftError}</p>}
         {draftMessage && <p role="status" className="text-sm text-mint-deep">{draftMessage}</p>}

@@ -38,6 +38,10 @@ export async function PATCH(req: Request) {
   const cleaned: Record<string, unknown> = { ...data, updatedAt: now };
   try {
     for (const key of [
+      "deutschePostClientId",
+      "deutschePostClientSecret",
+      "deutschePostUsername",
+      "deutschePostPassword",
       "openaiApiKey",
       "stripeSecretKey",
       "stripeWebhookSecret",

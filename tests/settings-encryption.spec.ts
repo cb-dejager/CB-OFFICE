@@ -25,6 +25,8 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     "Requires an isolated local DB plus test-only admin/encryption values",
   );
   try {
+    expect((await request.get("/api/admin/settings")).status()).toBe(401);
+    expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
     const login = await request.post("/api/admin/login", {
       data: { password },
     });
@@ -34,6 +36,11 @@ test("admin settings encrypt provider secrets before database persistence", asyn
       stripeSecretKey: "sk_test_synthetic_only",
       stripeWebhookSecret: "whsec_synthetic_only",
       smtpPass: "synthetic-smtp-password",
+      deutschePostClientId: "synthetic-dp-client",
+      deutschePostClientSecret: "synthetic-dp-secret",
+      deutschePostUsername: "dp-user@example.invalid",
+      deutschePostPassword: "synthetic-password",
+
     };
     const saved = await request.patch("/api/admin/settings", {
       data: {
@@ -43,12 +50,23 @@ test("admin settings encrypt provider secrets before database persistence", asyn
       },
     });
     expect(saved.status()).toBe(200);
+    const savedText = await saved.text();
+    for (const value of Object.values(values)) expect(savedText).not.toContain(value);
+    const dto = JSON.parse(savedText);
+    expect(dto.deutschePostClientIdConfigured).toBe(true);
+    expect(dto.deutschePostClientSecretConfigured).toBe(true);
+    expect(dto.deutschePostUsernameConfigured).toBe(true);
+    expect(dto.deutschePostPasswordConfigured).toBe(true);
 
     const [row] = await db
       .select({
         stripeSecretKey: systemSettings.stripeSecretKey,
         stripeWebhookSecret: systemSettings.stripeWebhookSecret,
         smtpPass: systemSettings.smtpPass,
+        deutschePostClientId: systemSettings.deutschePostClientId,
+        deutschePostClientSecret: systemSettings.deutschePostClientSecret,
+        deutschePostUsername: systemSettings.deutschePostUsername,
+        deutschePostPassword: systemSettings.deutschePostPassword,
       })
       .from(systemSettings)
       .where(eq(systemSettings.id, "default"))
@@ -64,6 +82,49 @@ test("admin settings encrypt provider secrets before database persistence", asyn
       values.stripeWebhookSecret,
     );
     expect(decryptStoredSecret(row?.smtpPass)).toBe(values.smtpPass);
+    for (const key of ["deutschePostClientId", "deutschePostClientSecret", "deutschePostUsername", "deutschePostPassword"] as const) {
+      expect(row?.[key]).toMatch(/^enc:v1:/);
+      expect(decryptStoredSecret(row?.[key])).toBe(values[key]);
+    }
+    expect((await request.patch("/api/admin/settings", { data: { deutschePostPassword: "x".repeat(23) } })).status()).toBe(422);
+    const cleared = await request.patch("/api/admin/settings", { data: { deutschePostClientSecret: "" } });
+    expect(cleared.status()).toBe(200);
+    expect((await cleared.json()).deutschePostClientSecretConfigured).toBe(false);
+    const [after] = await db.select().from(systemSettings).where(eq(systemSettings.id, "default"));
+    expect(after.deutschePostClientSecret).toBeNull();
+    expect(decryptStoredSecret(after.deutschePostPassword)).toBe(values.deutschePostPassword);
+  } finally {
+    await db.delete(systemSettings).where(eq(systemSettings.id, "default"));
+    invalidateSettingsCache();
+  }
+});
+
+test("admin can save and remove Deutsche Post credentials without showing them again", async ({ page }) => {
+  test.skip(!localDatabase || !process.env.ADMIN_PASSWORD || !process.env.POSTAI_SETTINGS_ENCRYPTION_KEY, "Requires isolated local test settings");
+  try {
+    expect((await page.request.post("/api/admin/login", { data: { password: process.env.ADMIN_PASSWORD } })).status()).toBe(200);
+    await page.context().addCookies([{ name: "postai_locale", value: "de", url: baseURL }]);
+    await page.goto("/admin#deutsche-post");
+    await expect(page.getByRole("heading", { name: "Deutsche Post INTERNETMARKE / Products API" })).toBeVisible();
+    await expect(page.getByText("Nicht getestet · nicht aktiv")).toBeVisible();
+    await page.locator("#deutschePostClientId").fill("synthetic-ui-client");
+    await page.locator("#deutschePostClientSecret").fill("synthetic-ui-secret");
+    await page.locator("#deutschePostUsername").fill("synthetic-ui@example.invalid");
+    await page.locator("#deutschePostPassword").fill("synthetic-ui-pass");
+    await page.getByRole("button", { name: "Instellingen Opslaan in Database" }).click();
+    await expect(page.locator("#deutschePostClientId")).toHaveValue("");
+    await expect(page.locator("#deutschePostPassword")).toHaveValue("");
+    await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();
+    await expect(page.locator("#deutschePostClientId")).toHaveValue("");
+    await page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" }).check();
+    await expect(page.locator("#deutschePostClientId")).toBeDisabled();
+    await page.getByRole("button", { name: "Instellingen Opslaan in Database" }).click();
+    await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toHaveCount(0);
+    const [stored] = await db.select().from(systemSettings).where(eq(systemSettings.id, "default"));
+    expect(stored.deutschePostClientId).toBeNull();
+    expect(decryptStoredSecret(stored.deutschePostPassword)).toBe("synthetic-ui-pass");
   } finally {
     await db.delete(systemSettings).where(eq(systemSettings.id, "default"));
     invalidateSettingsCache();
