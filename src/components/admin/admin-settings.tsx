@@ -27,6 +27,7 @@ import { api, describeError } from "@/lib/api-client";
 import type { SystemSettingsDto } from "@/lib/types";
 import { DeutschePostCatalogue } from "@/components/admin/deutsche-post-catalogue";
 import { DeutschePostDryRun } from "@/components/admin/deutsche-post-dry-run";
+import { InternetmarkeFormats } from "@/components/admin/internetmarke-formats";
 
 type DeutschePostField = "deutschePostClientId" | "deutschePostClientSecret" | "deutschePostUsername" | "deutschePostPassword";
 const emptyDeutschePost = (): Record<DeutschePostField, string> => ({ deutschePostClientId: "", deutschePostClientSecret: "", deutschePostUsername: "", deutschePostPassword: "" });
@@ -408,6 +409,7 @@ export function AdminSettings() {
             <p className="text-xs text-mute">{de ? "Nur Anmeldung mit den gespeicherten Daten; kein Kauf. Vorher Änderungen speichern." : "Alleen aanmelden met de opgeslagen gegevens; geen aankoop. Sla wijzigingen eerst op."}</p>
             {markeResult && <p role="status" className="text-sm text-mute">{markeResult}</p>}
           </div>
+          <InternetmarkeFormats key={settings?.updatedAt ?? "unconfigured"} de={de} disabled={saving || !settings?.deutschePostClientIdConfigured || !settings?.deutschePostClientSecretConfigured || !settings?.deutschePostUsernameConfigured || !settings?.deutschePostPasswordConfigured} />
           <DeutschePostCatalogue de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
           <DeutschePostDryRun de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
         </Card>

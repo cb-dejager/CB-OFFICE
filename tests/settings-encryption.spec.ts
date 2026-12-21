@@ -28,6 +28,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-internetmarke")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/internetmarke-formats")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/deutsche-post-products")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/deutsche-post-products/dry-run", { data: {} })).status()).toBe(401);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
@@ -109,6 +110,9 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     const authProbe = await request.post("/api/admin/settings/test-internetmarke");
     expect(await authProbe.json()).toEqual({ ok: false, reason: "not_configured" });
     expect(authProbe.headers()["cache-control"]).toContain("no-store");
+    const formatProbe = await request.post("/api/admin/settings/internetmarke-formats");
+    expect(await formatProbe.json()).toEqual({ ok: false, reason: "not_configured" });
+    expect(formatProbe.headers()["cache-control"]).toContain("no-store");
     const [after] = await db.select().from(systemSettings).where(eq(systemSettings.id, "default"));
     expect(after.deutschePostClientSecret).toBeNull();
     expect(decryptStoredSecret(after.deutschePostPassword)).toBe(values.deutschePostPassword);
@@ -146,6 +150,10 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.route("**/api/admin/settings/test-internetmarke", (route) => route.fulfill({ json: { ok: true } }));
     await page.getByRole("button", { name: "Portokasse-Anmeldung testen" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Portokasse-Anmeldung erfolgreich" })).toBeVisible();
+    await page.route("**/api/admin/settings/internetmarke-formats", (route) => route.fulfill({ json: { ok: true, count: 1, truncated: false, formats: [{ id: 12, name: "Testformat A4", pageType: "REGULARPAGE", addressPossible: true, widthMm: 210, heightMm: 297, orientation: "PORTRAIT", columns: 2, rows: 3 }] } }));
+    await page.getByRole("button", { name: "Druckformate abrufen" }).click();
+    await expect(page.getByText("Testformat A4")).toBeVisible();
+    await expect(page.getByText(/Seite in mm: 210 × 297/)).toBeVisible();
     await expect(page.getByText(/priceThrough/)).toBeVisible();
     await page.route("**/api/admin/settings/deutsche-post-products/dry-run", (route) => route.fulfill({ json: { ok: false, reason: "missing_fields", invalidFields: ["priceThrough"], referenceDay: "2026-06-15" } }));
     for (const [field, value] of Object.entries({ externalId: "405", weightG: "20", lengthMm: "235", widthMm: "125", heightMm: "5" })) await page.locator(`#dp-dry-${field}`).fill(value);
