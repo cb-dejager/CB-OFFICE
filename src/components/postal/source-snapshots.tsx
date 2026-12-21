@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { api, ApiError, getFallbackSessionToken, USER_SESSION_HEADER } from "@/lib/api-client";
+import { StoredPrintPreview } from "@/components/postal/stored-print-preview";
 
 type Snapshot = {
   id: string;
   revision: number;
+  sourceSha256: string;
   senderAddress: string;
   recipientAddress: string;
   createdAt: string;
@@ -86,6 +88,7 @@ export function SourceSnapshots({ draftId, revision, file, reviewed, addressesSa
       <details className="mt-2"><summary className="cursor-pointer font-semibold">{de ? "Gespeicherte Adressen anzeigen" : "Opgeslagen adressen tonen"}</summary><div className="mt-2 grid gap-3 sm:grid-cols-2"><div><span className="font-semibold">{de ? "Absender" : "Verzender"}</span><p className="whitespace-pre-wrap break-words">{item.senderAddress}</p></div><div><span className="font-semibold">{de ? "Empfänger" : "Ontvanger"}</span><p className="whitespace-pre-wrap break-words">{item.recipientAddress}</p></div></div></details>
       <button type="button" disabled={Boolean(downloadId)} onClick={() => downloadSnapshot(item.id)} className="mt-3 min-h-11 font-semibold text-accent underline disabled:opacity-50">{downloadId === item.id ? (de ? "Wird geladen…" : "Downloaden…") : (de ? "Original dieser Version herunterladen" : "Origineel van deze versie downloaden")}</button>
     </li>)}</ul>}
+    <StoredPrintPreview key={`${draftId}-${revision}`} draftId={draftId} snapshot={items.find((item) => item.revision === revision)} reviewed={reviewed} addressesSaved={addressesSaved} busy={busy || creating || loading} de={de} onPendingChange={onPendingChange} />
     {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
     {message && <p role="status" className="text-sm text-mint-deep">{message}</p>}
   </div>;

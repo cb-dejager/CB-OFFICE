@@ -48,8 +48,8 @@ export default async function LegalPage() {
             </li>
             <li>
               {isDe
-                ? "Hochgeladene Briefentwürfe: Das Original-PDF und die eingegebenen Adressen werden nur auf Ihren ausdrücklichen Wunsch in Ihrem Konto gespeichert. Optional gespeicherte Kontrollversionen enthalten auch frühere Adressen und bleiben bis zum Löschen des Entwurfs gespeichert. Sie können den Entwurf und seine Kontrollversionen jederzeit löschen; Sicherungskopien können länger bestehen. Im gemeinsamen Demokonto ist die Speicherung deaktiviert."
-                : "Geüploade briefconcepten: de originele PDF en de ingevulde adressen worden alleen op jouw verzoek in je account opgeslagen. Optioneel opgeslagen controleversies bevatten ook eerdere adressen en blijven bewaard tot je het concept verwijdert. Je kunt het concept en de controleversies verwijderen; back-ups kunnen langer bestaan. Opslaan is uitgeschakeld in het gedeelde demo-account."}
+                ? "Hochgeladene Briefentwürfe: Das Original-PDF und die eingegebenen Adressen werden nur auf Ihren ausdrücklichen Wunsch in Ihrem Konto gespeichert. Optional gespeicherte Kontrollversionen enthalten auch frühere Adressen und bleiben bis zum Löschen des Entwurfs gespeichert. Ein optional gespeichertes PDF-Probeexemplar wird bei Adressänderung oder Löschung des Entwurfs aus der Datenbank entfernt. Sie können den Entwurf und seine Kontrollversionen jederzeit löschen; Sicherungskopien können länger bestehen. Im gemeinsamen Demokonto ist die Speicherung deaktiviert."
+                : "Geüploade briefconcepten: de originele PDF en de ingevulde adressen worden alleen op jouw verzoek in je account opgeslagen. Optioneel opgeslagen controleversies bevatten ook eerdere adressen en blijven bewaard tot je het concept verwijdert. Een optioneel opgeslagen PDF-proefvoorbeeld wordt bij adreswijziging of verwijdering van het concept uit de database verwijderd. Je kunt het concept en de controleversies verwijderen; back-ups kunnen langer bestaan. Opslaan is uitgeschakeld in het gedeelde demo-account."}
             </li>
             <li>
               {isDe

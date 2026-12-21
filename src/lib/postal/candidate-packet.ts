@@ -12,7 +12,7 @@ const A4_HEIGHT = 297 * 72 / 25.4;
 const EPSILON = 72 / 25.4;
 
 /**
- * Experimental browser-only assembly. A new cover page precedes copied pages.
+ * Experimental assembly. A new cover page precedes copied pages.
  * PDF metadata and interactive features are not preserved; never use this as a
  * final proof, production PDF or order artifact. The preview does not prove
  * fonts, images, crop, margins, page content or printer output are faithful.
