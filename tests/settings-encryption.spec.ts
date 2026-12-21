@@ -28,6 +28,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/deutsche-post-products")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/deutsche-post-products/dry-run", { data: {} })).status()).toBe(401);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
     const login = await request.post("/api/admin/login", {
       data: { password },
@@ -40,6 +41,11 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     const missingCatalogue = await request.post("/api/admin/settings/deutsche-post-products");
     expect(await missingCatalogue.json()).toEqual({ success: false, reason: "not_configured" });
     expect(missingCatalogue.headers()["cache-control"]).toContain("no-store");
+    const dryData = { externalId: "123", shipment: { weightG: 20, lengthMm: 235, widthMm: 125, heightMm: 5 } };
+    const missingDryRun = await request.post("/api/admin/settings/deutsche-post-products/dry-run", { data: dryData });
+    expect(await missingDryRun.json()).toEqual({ ok: false, reason: "not_configured" });
+    expect(missingDryRun.headers()["cache-control"]).toContain("no-store");
+    expect((await request.post("/api/admin/settings/deutsche-post-products/dry-run", { data: { ...dryData, shipment: { ...dryData.shipment, weightG: 0 } } })).status()).toBe(422);
 
     const values = {
       stripeSecretKey: "sk_test_synthetic_only",
@@ -134,6 +140,10 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await expect(page.getByText("Testbrief")).toBeVisible();
     await expect(page.getByText("1.1 EUR")).toBeVisible();
     await expect(page.getByText(/priceThrough/)).toBeVisible();
+    await page.route("**/api/admin/settings/deutsche-post-products/dry-run", (route) => route.fulfill({ json: { ok: false, reason: "missing_fields", invalidFields: ["priceThrough"], referenceDay: "2026-06-15" } }));
+    for (const [field, value] of Object.entries({ externalId: "405", weightG: "20", lengthMm: "235", widthMm: "125", heightMm: "5" })) await page.locator(`#dp-dry-${field}`).fill(value);
+    await page.getByRole("button", { name: "Produkt testweise prüfen" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "unvollständig oder widersprüchlich" })).toBeVisible();
     await expect(page.getByText("Nicht angegeben").first()).toBeVisible();
     await expect(page.locator("#deutschePostPassword")).toHaveValue("");
     await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();

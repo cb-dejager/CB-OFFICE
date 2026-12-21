@@ -26,6 +26,7 @@ import {
 import { api, describeError } from "@/lib/api-client";
 import type { SystemSettingsDto } from "@/lib/types";
 import { DeutschePostCatalogue } from "@/components/admin/deutsche-post-catalogue";
+import { DeutschePostDryRun } from "@/components/admin/deutsche-post-dry-run";
 
 type DeutschePostField = "deutschePostClientId" | "deutschePostClientSecret" | "deutschePostUsername" | "deutschePostPassword";
 const emptyDeutschePost = (): Record<DeutschePostField, string> => ({ deutschePostClientId: "", deutschePostClientSecret: "", deutschePostUsername: "", deutschePostPassword: "" });
@@ -383,6 +384,7 @@ export function AdminSettings() {
           <Button type="button" variant="secondary" disabled={testingPost || saving || !settings?.deutschePostClientIdConfigured} onClick={testPostProducts}>{testingPost ? (de ? "Test läuft…" : "Testen…") : (de ? "Products API testen" : "Products API testen")}</Button>
           {postResult && <p role="status" className="text-sm text-mute">{postResult}</p>}
           <DeutschePostCatalogue de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
+          <DeutschePostDryRun de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
         </Card>
 
         {/* Stripe Configuration */}
