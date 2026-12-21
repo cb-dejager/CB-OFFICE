@@ -85,6 +85,13 @@
       "when": 1797832317804,
       "tag": "0011_legal_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797833168107,
+      "tag": "0012_black_rattler",
+      "breakpoints": true
     }
   ]
 }

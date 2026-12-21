@@ -101,6 +101,17 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText("Origineel en adressen gecontroleerd; geen drukakkoord.")).toBeVisible();
   await page.getByRole("button", { name: "Controleversie opslaan" }).click();
   await expect(page.getByText("Controleversie opgeslagen.")).toBeVisible();
+  const storedPreview = page.getByRole("region", { name: "Opgeslagen proefvoorbeeld" });
+  await storedPreview.getByRole("button", { name: "Proefvoorbeeld bewaren" }).click();
+  await expect(storedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
+  await expect(storedPreview.getByText("Pagina 1 / 3")).toBeVisible();
+  const savedPdfDownload = page.waitForEvent("download");
+  await storedPreview.getByRole("link", { name: "Bewaard voorbeeld downloaden" }).click();
+  const savedPdfBytes = await readFile(await (await savedPdfDownload).path());
+  const drafts = (await (await page.request.get("/api/letter-drafts")).json()).items;
+  const currentDraft = drafts.find((item: { filename: string }) => item.filename === "eigen-brief.pdf");
+  const serverPdfBytes = await (await page.request.get(`/api/letter-drafts/${currentDraft.id}/print-preview/pdf`)).body();
+  expect(savedPdfBytes).toEqual(serverPdfBytes);
   await expect(page.getByText("Adresversie 1 · huidig opgeslagen")).toBeVisible();
   await page.getByText("Opgeslagen adressen tonen").click();
   await expect(page.getByText("Beispiel GmbH", { exact: false }).last()).toBeVisible();
@@ -118,8 +129,12 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.locator("#sender-hint")).toHaveValue("Anna Meyer\nHauptstrasse 1\n10115 Berlin");
   await expect(page.locator("#recipient-hint")).toHaveValue("Beispiel GmbH\nMusterweg 3\n50667 Köln");
   await expect(page.getByText("Adresversie 1 · huidig opgeslagen")).toBeVisible();
+  const reopenedPreview = page.getByRole("region", { name: "Opgeslagen proefvoorbeeld" });
+  await reopenedPreview.getByRole("button", { name: "Bewaard voorbeeld openen" }).click();
+  await expect(reopenedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
   await page.locator("#recipient-hint").fill("Geprüft\nMusterweg 3\n50667 Köln");
   await expect(page.getByRole("button", { name: "Controleversie opslaan" })).toBeDisabled();
+  await expect(reopenedPreview.locator('canvas[aria-label^="Samengesteld voorbeeld"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Wijzigingen opslaan" }).click();
   await expect(page.getByText("Concept opgeslagen.")).toBeVisible();
   await expect(page.getByText("Origineel en adressen gecontroleerd; geen drukakkoord.")).toHaveCount(0);
@@ -193,6 +208,36 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     expect(snapshotPdf.headers()["cache-control"]).toContain("no-store");
     expect(await snapshotPdf.body()).toEqual(original);
     expect((await (await a.get(snapshotsUrl)).json()).items).toHaveLength(1);
+    const previewUrl = `/api/letter-drafts/${draft.id}/print-preview`;
+    const previewInput = { snapshotId: snapshot.id, revision: 2, sourceSha256: documentHash };
+    expect((await anonymous.post(previewUrl, { data: previewInput })).status()).toBe(401);
+    expect((await b.post(previewUrl, { data: previewInput })).status()).toBe(404);
+    expect((await a.post(previewUrl, { data: { ...previewInput, revision: 1 } })).status()).toBe(409);
+    const previews = await Promise.all([a.post(previewUrl, { data: previewInput }), a.post(previewUrl, { data: previewInput })]);
+    expect(previews.map((response) => response.status()).sort()).toEqual([200, 201]);
+    const [preview, samePreview] = await Promise.all(previews.map((response) => response.json()));
+    expect(preview.id).toBe(samePreview.id);
+    expect(preview.pageCount).toBe(2);
+    expect((await b.get(previewUrl)).status()).toBe(404);
+    expect((await b.get(`${previewUrl}/pdf`)).status()).toBe(404);
+    expect((await anonymous.get(`${previewUrl}/pdf`)).status()).toBe(401);
+    const savedPreview = await a.get(`${previewUrl}/pdf`);
+    expect(savedPreview.headers()["cache-control"]).toContain("no-store");
+    const previewBytes = await savedPreview.body();
+    expect(createHash("sha256").update(previewBytes).digest("hex")).toBe(preview.sha256);
+    expect((await (await a.get(previewUrl)).json()).sha256).toBe(preview.sha256);
+    const { Client } = await import("pg");
+    const testDb = new Client({ connectionString: process.env.DATABASE_URL });
+    await testDb.connect();
+    try {
+      await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [Buffer.from("damaged"), preview.id]);
+      expect((await a.get(`${previewUrl}/pdf`)).status()).toBe(409);
+      await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [previewBytes, preview.id]);
+    } finally { await testDb.end(); }
+    const { extractPdfText } = await import("../src/lib/postal/pdf-text");
+    const extractedPreview = await extractPdfText(previewBytes);
+    expect(extractedPreview.pages).toBe(2);
+    expect(extractedPreview.text).toContain("Mein eigener Brieftext");
 
     const exportedResponse = await a.get("/api/privacy/export");
     expect(exportedResponse.headers()["cache-control"]).toContain("no-store");
@@ -203,6 +248,9 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     const fullExport = await (await a.get("/api/privacy/export")).json();
     expect(fullExport.uploadedLetterSnapshots).toHaveLength(1);
     expect(fullExport.uploadedLetterSnapshots[0].id).toBe(snapshot.id);
+    expect(fullExport.uploadedLetterPreviews).toHaveLength(1);
+    expect(Buffer.from(fullExport.uploadedLetterPreviews[0].pdfBase64, "base64")).toEqual(previewBytes);
+    expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
     expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterSnapshots).toEqual([]);
     expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterDrafts).toEqual([]);
     const edited = await a.patch(`/api/letter-drafts/${draft.id}`, { data: { ...addressEdit, recipientAddress: "Changed", revision: 2 } });
@@ -210,6 +258,9 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     const afterEdit = (await (await a.get("/api/letter-drafts")).json()).items.find((item: { id: string }) => item.id === draft.id);
     expect(afterEdit.sourceReviewedAt).toBeNull();
     expect(afterEdit.sourceReviewedRevision).toBeNull();
+    expect((await a.get(previewUrl)).status()).toBe(404);
+    expect((await a.get(`${previewUrl}/pdf`)).status()).toBe(404);
+    expect((await (await a.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
     expect((await a.post(`/api/letter-drafts/${draft.id}/source-review`, { data: review })).status()).toBe(409);
     expect((await a.post(snapshotsUrl, { data: snapshotInput })).status()).toBe(409);
     expect((await (await a.get(snapshotsUrl)).json()).items[0].recipientAddress).toBe(addressEdit.recipientAddress);
@@ -249,15 +300,44 @@ test("account deletion removes uploaded originals from the database", async ({ r
   const { createHash } = await import("node:crypto");
   const sha256 = createHash("sha256").update(original).digest("hex");
   expect((await request.post(`/api/letter-drafts/${id}/source-review`, { data: { revision: 1, sha256, acknowledged: true } })).status()).toBe(200);
-  expect((await request.post(`/api/letter-drafts/${id}/snapshots`, { data: { revision: 1, sha256 } })).status()).toBe(201);
+  const snapshotResponse = await request.post(`/api/letter-drafts/${id}/snapshots`, { data: { revision: 1, sha256 } });
+  expect(snapshotResponse.status()).toBe(201);
+  const snapshot = await snapshotResponse.json();
+  expect((await request.post(`/api/letter-drafts/${id}/print-preview`, { data: { snapshotId: snapshot.id, revision: 1, sourceSha256: sha256 } })).status()).toBe(201);
   const db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   try {
     expect((await db.query("SELECT id FROM uploaded_letter_drafts WHERE id = $1", [id])).rowCount).toBe(1);
     expect((await db.query("SELECT id FROM uploaded_letter_snapshots WHERE draft_id = $1", [id])).rowCount).toBe(1);
+    expect((await db.query("SELECT id FROM uploaded_letter_previews WHERE draft_id = $1", [id])).rowCount).toBe(1);
     expect((await request.post("/api/privacy/delete", { data: { confirm: "VERWIJDEREN" } })).status()).toBe(200);
     expect((await db.query("SELECT id FROM uploaded_letter_drafts WHERE id = $1", [id])).rowCount).toBe(0);
     expect((await db.query("SELECT id FROM uploaded_letter_snapshots WHERE draft_id = $1", [id])).rowCount).toBe(0);
+    expect((await db.query("SELECT id FROM uploaded_letter_previews WHERE draft_id = $1", [id])).rowCount).toBe(0);
     expect((await request.get("/api/privacy/export")).status()).toBe(401);
   } finally { await db.end(); }
+});
+
+
+test("a concurrent address edit never leaves a stale saved preview", async ({ request }) => {
+  const { randomUUID, createHash } = await import("node:crypto");
+  expect((await request.post("/api/auth/register", { data: { name: "Preview Race", email: `preview-race-${randomUUID()}@example.invalid`, password: randomUUID() } })).status()).toBe(201);
+  const original = makePdf();
+  const sha256 = createHash("sha256").update(original).digest("hex");
+  const uploaded = await request.post("/api/letter-drafts", { multipart: { file: { name: "race.pdf", mimeType: "application/pdf", buffer: original }, senderAddress: "Sender", recipientAddress: "Recipient" } });
+  expect(uploaded.status()).toBe(201);
+  const { id } = await uploaded.json();
+  expect((await request.post(`/api/letter-drafts/${id}/source-review`, { data: { revision: 1, sha256, acknowledged: true } })).status()).toBe(200);
+  const snapshotResponse = await request.post(`/api/letter-drafts/${id}/snapshots`, { data: { revision: 1, sha256 } });
+  expect(snapshotResponse.status()).toBe(201);
+  const snapshot = await snapshotResponse.json();
+  const [preview, edit] = await Promise.all([
+    request.post(`/api/letter-drafts/${id}/print-preview`, { data: { revision: 1, snapshotId: snapshot.id, sourceSha256: sha256 } }),
+    request.patch(`/api/letter-drafts/${id}`, { data: { revision: 1, senderAddress: "Sender", recipientAddress: "Changed" } }),
+  ]);
+  expect(edit.status()).toBe(200);
+  expect([201, 409]).toContain(preview.status());
+  expect((await request.get(`/api/letter-drafts/${id}/print-preview`)).status()).toBe(404);
+  expect((await request.get(`/api/letter-drafts/${id}/print-preview/pdf`)).status()).toBe(404);
+  expect((await (await request.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
 });

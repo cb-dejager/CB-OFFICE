@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { uploadedLetterDrafts } from "@/db/schema";
+import { uploadedLetterDrafts, uploadedLetterPreviews } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 import { UUID_RE } from "@/lib/validation";
@@ -36,10 +36,14 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   const parsed = updateDraftAddressSchema.safeParse(body.value);
   if (!parsed.success) return apiError("invalid_input", 422);
   const { revision, senderAddress, recipientAddress } = parsed.data;
-  const [updated] = await db.update(uploadedLetterDrafts)
-    .set({ senderAddress, recipientAddress, revision: sql`${uploadedLetterDrafts.revision} + 1`, sourceReviewedAt: null, sourceReviewedRevision: null, sourceReviewedSha256: null })
-    .where(and(eq(uploadedLetterDrafts.id, id), eq(uploadedLetterDrafts.userId, user.id), eq(uploadedLetterDrafts.revision, revision)))
-    .returning({ id: uploadedLetterDrafts.id, senderAddress: uploadedLetterDrafts.senderAddress, recipientAddress: uploadedLetterDrafts.recipientAddress, revision: uploadedLetterDrafts.revision });
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(uploadedLetterDrafts)
+      .set({ senderAddress, recipientAddress, revision: sql`${uploadedLetterDrafts.revision} + 1`, sourceReviewedAt: null, sourceReviewedRevision: null, sourceReviewedSha256: null })
+      .where(and(eq(uploadedLetterDrafts.id, id), eq(uploadedLetterDrafts.userId, user.id), eq(uploadedLetterDrafts.revision, revision)))
+      .returning({ id: uploadedLetterDrafts.id, senderAddress: uploadedLetterDrafts.senderAddress, recipientAddress: uploadedLetterDrafts.recipientAddress, revision: uploadedLetterDrafts.revision });
+    if (row) await tx.delete(uploadedLetterPreviews).where(eq(uploadedLetterPreviews.draftId, id));
+    return row;
+  });
   if (!updated) {
     const [owned] = await db.select({ id: uploadedLetterDrafts.id }).from(uploadedLetterDrafts)
       .where(and(eq(uploadedLetterDrafts.id, id), eq(uploadedLetterDrafts.userId, user.id))).limit(1);

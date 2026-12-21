@@ -192,6 +192,19 @@ export const uploadedLetterSnapshots = pgTable("uploaded_letter_snapshots", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("uploaded_letter_snapshots_draft_revision_idx").on(table.draftId, table.revision)]);
 
+/** Private, replaceable experimental PDF. Never use for orders or fulfilment. */
+export const uploadedLetterPreviews = pgTable("uploaded_letter_previews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  draftId: uuid("draft_id").notNull().references(() => uploadedLetterDrafts.id, { onDelete: "cascade" }),
+  snapshotId: uuid("snapshot_id").notNull().references(() => uploadedLetterSnapshots.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  pdfData: bytea("pdf_data").notNull(),
+  pdfSize: integer("pdf_size").notNull(),
+  pageCount: integer("page_count").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("uploaded_letter_previews_draft_idx").on(table.draftId)]);
+
 export const contacts = pgTable(
   "contacts",
   {
