@@ -51,6 +51,8 @@ export function AdminSettings() {
   const [testingOllama, setTestingOllama] = useState(false);
   const [testingStripe, setTestingStripe] = useState(false);
   const [testingPost, setTestingPost] = useState(false);
+  const [testingMarke, setTestingMarke] = useState(false);
+  const [markeResult, setMarkeResult] = useState<string | null>(null);
   const [postResult, setPostResult] = useState<string | null>(null);
   const [openAITestResult, setOpenAITestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [ollamaTestResult, setOllamaTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -130,6 +132,23 @@ export function AdminSettings() {
     };
   }, [t, toast]);
 
+  async function testInternetmarke() {
+    setTestingMarke(true);
+    setMarkeResult(null);
+    try {
+      const result = await api<{ ok: boolean; reason?: string }>("/api/admin/settings/test-internetmarke", { method: "POST" });
+      const messages: Record<string, string> = {
+        not_configured: de ? "Bitte zuerst alle vier Zugangsdaten speichern." : "Sla eerst alle vier de inloggegevens op.",
+        access_denied: de ? "Zugriff abgelehnt. Zugangsdaten und Freigabe der Geschäftsanwendung in der Portokasse prüfen." : "Toegang geweigerd. Controleer de gegevens en de goedkeuring van de zakelijke applicatie in de Portokasse.",
+        network_error: de ? "Netzwerkfehler beim Zugriff auf INTERNETMARKE." : "Netwerkfout bij verbinding met INTERNETMARKE.",
+        provider_error: de ? "INTERNETMARKE meldet einen Fehler; später erneut versuchen." : "INTERNETMARKE meldt een fout; probeer later opnieuw.",
+        invalid_response: de ? "INTERNETMARKE lieferte eine ungültige Antwort." : "INTERNETMARKE gaf een ongeldig antwoord.",
+      };
+      setMarkeResult(result.ok ? (de ? "Portokasse-Anmeldung erfolgreich. Kein Porto gekauft oder Druck geprüft." : "Portokasse-aanmelding geslaagd. Geen porto gekocht of druk gecontroleerd.") : messages[result.reason ?? ""] ?? (de ? "Test fehlgeschlagen." : "Test mislukt."));
+    } catch { setMarkeResult(de ? "Test fehlgeschlagen. Bitte später erneut versuchen." : "Test mislukt. Probeer het later opnieuw."); }
+    finally { setTestingMarke(false); }
+  }
+
   async function testPostProducts() {
     setTestingPost(true);
     setPostResult(null);
@@ -162,6 +181,7 @@ export function AdminSettings() {
     setSaving(true);
     setTestResult(null);
     setPostResult(null);
+    setMarkeResult(null);
     try {
       const updated = await api<SystemSettingsDto>("/api/admin/settings", {
         method: "PATCH",
@@ -383,6 +403,11 @@ export function AdminSettings() {
           <p className="text-xs text-mute">{de ? "Leere Felder behalten vorhandene Werte; zum Entfernen das jeweilige Kontrollkästchen markieren und unten speichern. Vor dem Test Änderungen speichern. Der Test verwendet nur den gespeicherten API-Key und prüft weder Portokasse noch Tarife für eine Bestellung." : "Lege velden behouden bestaande waarden; vink voor verwijderen het betreffende vakje aan en sla onderaan op. Sla wijzigingen vóór de test op. De test gebruikt alleen de opgeslagen API-key en controleert geen Portokasse of tarieven voor een bestelling."}</p>
           <Button type="button" variant="secondary" disabled={testingPost || saving || !settings?.deutschePostClientIdConfigured} onClick={testPostProducts}>{testingPost ? (de ? "Test läuft…" : "Testen…") : (de ? "Products API testen" : "Products API testen")}</Button>
           {postResult && <p role="status" className="text-sm text-mute">{postResult}</p>}
+          <div className="space-y-2">
+            <Button type="button" variant="secondary" disabled={testingMarke || saving || !settings?.deutschePostClientIdConfigured || !settings?.deutschePostClientSecretConfigured || !settings?.deutschePostUsernameConfigured || !settings?.deutschePostPasswordConfigured} onClick={testInternetmarke}>{testingMarke ? (de ? "Anmeldung wird geprüft…" : "Aanmelding controleren…") : (de ? "Portokasse-Anmeldung testen" : "Portokasse-aanmelding testen")}</Button>
+            <p className="text-xs text-mute">{de ? "Nur Anmeldung mit den gespeicherten Daten; kein Kauf. Vorher Änderungen speichern." : "Alleen aanmelden met de opgeslagen gegevens; geen aankoop. Sla wijzigingen eerst op."}</p>
+            {markeResult && <p role="status" className="text-sm text-mute">{markeResult}</p>}
+          </div>
           <DeutschePostCatalogue de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
           <DeutschePostDryRun de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
         </Card>

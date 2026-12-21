@@ -27,6 +27,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
   try {
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/test-internetmarke")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/deutsche-post-products")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/deutsche-post-products/dry-run", { data: {} })).status()).toBe(401);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "not-authorized" } })).status()).toBe(401);
@@ -105,6 +106,9 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     const cleared = await request.patch("/api/admin/settings", { data: { deutschePostClientSecret: "" } });
     expect(cleared.status()).toBe(200);
     expect((await cleared.json()).deutschePostClientSecretConfigured).toBe(false);
+    const authProbe = await request.post("/api/admin/settings/test-internetmarke");
+    expect(await authProbe.json()).toEqual({ ok: false, reason: "not_configured" });
+    expect(authProbe.headers()["cache-control"]).toContain("no-store");
     const [after] = await db.select().from(systemSettings).where(eq(systemSettings.id, "default"));
     expect(after.deutschePostClientSecret).toBeNull();
     expect(decryptStoredSecret(after.deutschePostPassword)).toBe(values.deutschePostPassword);
@@ -139,6 +143,9 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.getByRole("button", { name: "Produktübersicht abrufen" }).click();
     await expect(page.getByText("Testbrief")).toBeVisible();
     await expect(page.getByText("1.1 EUR")).toBeVisible();
+    await page.route("**/api/admin/settings/test-internetmarke", (route) => route.fulfill({ json: { ok: true } }));
+    await page.getByRole("button", { name: "Portokasse-Anmeldung testen" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Portokasse-Anmeldung erfolgreich" })).toBeVisible();
     await expect(page.getByText(/priceThrough/)).toBeVisible();
     await page.route("**/api/admin/settings/deutsche-post-products/dry-run", (route) => route.fulfill({ json: { ok: false, reason: "missing_fields", invalidFields: ["priceThrough"], referenceDay: "2026-06-15" } }));
     for (const [field, value] of Object.entries({ externalId: "405", weightG: "20", lengthMm: "235", widthMm: "125", heightMm: "5" })) await page.locator(`#dp-dry-${field}`).fill(value);
