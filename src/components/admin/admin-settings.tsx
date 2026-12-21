@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 import { api, describeError } from "@/lib/api-client";
 import type { SystemSettingsDto } from "@/lib/types";
+import { DeutschePostCatalogue } from "@/components/admin/deutsche-post-catalogue";
 
 type DeutschePostField = "deutschePostClientId" | "deutschePostClientSecret" | "deutschePostUsername" | "deutschePostPassword";
 const emptyDeutschePost = (): Record<DeutschePostField, string> => ({ deutschePostClientId: "", deutschePostClientSecret: "", deutschePostUsername: "", deutschePostPassword: "" });
@@ -381,6 +382,7 @@ export function AdminSettings() {
           <p className="text-xs text-mute">{de ? "Leere Felder behalten vorhandene Werte; zum Entfernen das jeweilige Kontrollkästchen markieren und unten speichern. Vor dem Test Änderungen speichern. Der Test verwendet nur den gespeicherten API-Key und prüft weder Portokasse noch Tarife für eine Bestellung." : "Lege velden behouden bestaande waarden; vink voor verwijderen het betreffende vakje aan en sla onderaan op. Sla wijzigingen vóór de test op. De test gebruikt alleen de opgeslagen API-key en controleert geen Portokasse of tarieven voor een bestelling."}</p>
           <Button type="button" variant="secondary" disabled={testingPost || saving || !settings?.deutschePostClientIdConfigured} onClick={testPostProducts}>{testingPost ? (de ? "Test läuft…" : "Testen…") : (de ? "Products API testen" : "Products API testen")}</Button>
           {postResult && <p role="status" className="text-sm text-mute">{postResult}</p>}
+          <DeutschePostCatalogue de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
         </Card>
 
         {/* Stripe Configuration */}

@@ -54,3 +54,22 @@ test("connectivity accepts both documented field naming conventions without clai
   assert.deepEqual(await checkProductsConnection("test-key", async () => Response.json({ shortSalesProducts: [{ productid: "1" }, { prodwsid: "2" }] })), { count: 2 });
   await assert.rejects(checkProductsConnection("test-key", async () => Response.json({ error: "oops" })), code("unexpected_catalogue"));
 });
+
+test("inspection projects only documented display fields without guessing or returning secrets", async () => {
+  const { inspectProductsCatalogue, projectProduct } = await import("../src/lib/postal/deutsche-post/products");
+  const product = projectProduct({ extProductid: "123", ext_id: "different", extProductname: "Brief", grossprice: "0.95", currency: "EUR", minWeight: 1, minweight: 2, unexpected: "private" });
+  assert.equal(product.code, null);
+  assert.equal(product.grossPrice, null);
+  assert.equal(product.minWeight, null);
+  assert.equal(product.name, "Brief");
+  assert.ok(!JSON.stringify(product).includes("private"));
+  const result = await inspectProductsCatalogue("test-key", async () => Response.json({ shortSalesProducts: Array.from({ length: 201 }, () => ({ ext_id: "2", name: "Brief", grossprice: 1.1, currency: "EUR", maxweight: 20 })) }));
+  assert.equal(result.count, 201);
+  assert.equal(result.products.length, 200);
+  assert.equal(result.truncated, true);
+  assert.equal(result.products[0].code, "2");
+  assert.equal(result.products[0].grossPrice, 1.1);
+  assert.equal(result.products[0].maxWeight, 20);
+  assert.equal(projectProduct({ name: "bad\nname", grossprice: -1 }).name, null);
+  assert.equal(projectProduct({ grossprice: -1 }).grossPrice, null);
+});
