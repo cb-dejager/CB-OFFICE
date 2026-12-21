@@ -129,10 +129,11 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.route("**/api/admin/settings/test-deutsche-post", (route) => route.fulfill({ json: { success: false, reason: "access_denied" } }));
     await page.getByRole("button", { name: "Products API testen" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Zugriff abgelehnt (401/403)" })).toBeVisible();
-    await page.route("**/api/admin/settings/deutsche-post-products", (route) => route.fulfill({ json: { success: true, count: 1, truncated: false, retrievedAt: "2026-01-01T12:00:00Z", products: [{ code: "405", name: "Testbrief", transport: "national", grossPrice: 1.1, currency: "EUR", startDate: null, endDate: null, priceStartDate: null, priceEndDate: null, minWeight: 0, maxWeight: 20 }] } }));
+    await page.route("**/api/admin/settings/deutsche-post-products", (route) => route.fulfill({ json: { success: true, count: 1, truncated: false, retrievedAt: "2026-01-01T12:00:00Z", products: [{ code: "405", name: "Testbrief", transport: "national", grossPrice: 1.1, currency: "EUR", startDate: null, endDate: null, priceStartDate: null, priceEndDate: null, minWeight: 0, maxWeight: 20, mappingInvalidFields: ["priceThrough"] }] } }));
     await page.getByRole("button", { name: "Produktübersicht abrufen" }).click();
     await expect(page.getByText("Testbrief")).toBeVisible();
     await expect(page.getByText("1.1 EUR")).toBeVisible();
+    await expect(page.getByText(/priceThrough/)).toBeVisible();
     await expect(page.getByText("Nicht angegeben").first()).toBeVisible();
     await expect(page.locator("#deutschePostPassword")).toHaveValue("");
     await expect(page.getByRole("checkbox", { name: "API client ID / API key beim Speichern löschen" })).toBeVisible();

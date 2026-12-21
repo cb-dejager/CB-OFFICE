@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mapProviderCandidate, type MappingField } from "@/lib/postal/deutsche-post/provider-mapping";
 
 /**
  * Deutsche Post Products API, read-only short catalogue. Server-side only.
@@ -90,6 +91,7 @@ export interface InspectedProduct {
   priceEndDate: string | null;
   minWeight: number | null;
   maxWeight: number | null;
+  mappingInvalidFields: MappingField[];
 }
 
 // Do not guess between conflicting aliases or convert strings to numbers.
@@ -104,7 +106,9 @@ function numberField(entry: Record<string, unknown>, keys: string[]): number | n
   return present[0] as number;
 }
 export function projectProduct(entry: Record<string, unknown>): InspectedProduct {
+  const mapped = mapProviderCandidate(entry);
   return {
+    mappingInvalidFields: mapped.ok ? [] : mapped.invalidFields,
     code: textField(entry, ["extProductid", "ext_id"], 100),
     name: textField(entry, ["extProductname", "name"], 500),
     transport: textField(entry, ["transport"], 100),
