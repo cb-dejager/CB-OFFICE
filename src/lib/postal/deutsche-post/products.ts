@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { mapProviderCandidate, type MappingField } from "@/lib/postal/deutsche-post/provider-mapping";
+import { validDay } from "@/lib/agenda/dates";
 
 /**
  * Deutsche Post Products API, read-only short catalogue. Server-side only.
@@ -22,11 +24,13 @@ export class ProductsApiError extends Error {
 }
 
 /** No secrets or response bodies are exposed in errors. No redirects or retries. */
-async function fetchEntries(apiKey: string, fetcher: typeof fetch): Promise<Record<string, unknown>[]> {
+async function fetchEntries(apiKey: string, fetcher: typeof fetch, referenceDay?: string): Promise<Record<string, unknown>[]> {
   if (!apiKey || apiKey !== apiKey.trim() || /[\r\n]/.test(apiKey)) throw new ProductsApiError("not_configured");
+  if (referenceDay !== undefined && !validDay(referenceDay)) throw new ProductsApiError("unexpected_catalogue");
+  const url = referenceDay ? `${PRODUCTS_URL}&date=${referenceDay}` : PRODUCTS_URL;
   let response: Response;
   try {
-    response = await fetcher(PRODUCTS_URL, {
+    response = await fetcher(url, {
       method: "GET", headers: { "dhl-api-key": apiKey, accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -90,6 +94,7 @@ export interface InspectedProduct {
   priceEndDate: string | null;
   minWeight: number | null;
   maxWeight: number | null;
+  mappingInvalidFields: MappingField[];
 }
 
 // Do not guess between conflicting aliases or convert strings to numbers.
@@ -104,7 +109,9 @@ function numberField(entry: Record<string, unknown>, keys: string[]): number | n
   return present[0] as number;
 }
 export function projectProduct(entry: Record<string, unknown>): InspectedProduct {
+  const mapped = mapProviderCandidate(entry);
   return {
+    mappingInvalidFields: mapped.ok ? [] : mapped.invalidFields,
     code: textField(entry, ["extProductid", "ext_id"], 100),
     name: textField(entry, ["extProductname", "name"], 500),
     transport: textField(entry, ["transport"], 100),
@@ -121,4 +128,10 @@ export function projectProduct(entry: Record<string, unknown>): InspectedProduct
 export async function inspectProductsCatalogue(apiKey: string, fetcher: typeof fetch = fetch): Promise<{ count: number; truncated: boolean; products: InspectedProduct[] }> {
   const entries = await fetchEntries(apiKey, fetcher);
   return { count: entries.length, truncated: entries.length > 200, products: entries.slice(0, 200).map(projectProduct) };
+}
+
+
+/** Request-scoped read-only data for an admin dry run, never a pricing source. */
+export async function fetchProductsForDay(apiKey: string, referenceDay: string, fetcher: typeof fetch = fetch): Promise<Record<string, unknown>[]> {
+  return fetchEntries(apiKey, fetcher, referenceDay);
 }

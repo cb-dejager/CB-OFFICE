@@ -40,6 +40,7 @@ export function DeutschePostCatalogue({ de, disabled }: { de: boolean; disabled:
             <div><dt className="inline font-medium">{de ? "Produktgültigkeit: " : "Productgeldigheid: "}</dt><dd className="inline">{product.startDate ?? missing} – {product.endDate ?? missing}</dd></div>
             <div><dt className="inline font-medium">{de ? "Preisgültigkeit: " : "Prijsgeldigheid: "}</dt><dd className="inline">{product.priceStartDate ?? missing} – {product.priceEndDate ?? missing}</dd></div>
           </dl>
+          <p className="mt-2 text-xs text-mute">{product.mappingInvalidFields.length ? (de ? `Für die experimentelle Feldzuordnung fehlen oder widersprechen sich: ${product.mappingInvalidFields.join(", ")}.` : `Voor de experimentele veldkoppeling ontbreken of conflicteren: ${product.mappingInvalidFields.join(", ")}.`) : (de ? "Feldzuordnung vollständig; Gültigkeit und Eignung nicht geprüft." : "Veldkoppeling volledig; geldigheid en geschiktheid niet gecontroleerd.")}</p>
         </article>)}
       </div>
     </div>}
