@@ -1,0 +1,72 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { expect, test } from "@playwright/test";
+import type Stripe from "stripe";
+import { db } from "../src/db";
+import { orders, postalPostageJobs, users } from "../src/db/schema";
+import { flagPostageAttemptUnknown, reservePostageAttempt } from "../src/lib/postal/postage-reservation";
+
+const account = "acct_SyntheticOnly";
+const uuidpart = () => randomUUID().replace(/-/g, "");
+function fakeStripe(input: { orderId: string; userId: string; session: string; intent: string; charge: string; beforeReturn?: () => Promise<void>; paid?: boolean }): Stripe {
+  const intent = { id: input.intent, object: "payment_intent", livemode: true, status: "succeeded", amount: 495, amount_received: 495, currency: "eur", transfer_data: null, on_behalf_of: null, application_fee_amount: null, latest_charge: { id: input.charge, object: "charge", livemode: true, paid: true, captured: true, refunded: false, disputed: false, amount_refunded: 0, amount: 495, amount_captured: 495, currency: "eur", payment_intent: input.intent } };
+  return { accounts: { retrieve: async () => ({ id: account }) }, checkout: { sessions: { retrieve: async () => {
+    if (input.beforeReturn) await input.beforeReturn();
+    return { id: input.session, livemode: true, mode: "payment", status: "complete", payment_status: input.paid === false ? "unpaid" : "paid", amount_total: 495, currency: "eur", metadata: { kind: "postal_upload", orderId: input.orderId, userId: input.userId }, payment_intent: intent };
+  } } } } as unknown as Stripe;
+}
+async function fixture() {
+  const [user] = await db.insert(users).values({ email: `reservation-${randomUUID()}@example.invalid`, name: "Fixture", passwordHash: "not-a-real-login" }).returning();
+  const session = `cs_live_${uuidpart()}`;
+  const [order] = await db.insert(orders).values({ userId: user.id, carrier: "deutschepost", shippingMethod: "standard", amountCents: 495, currency: "EUR", status: "paid", paidAt: new Date(), paymentMethod: "card", stripeSessionId: session, snapshot: { title: "Fixture", sender: { name: "Sender", street: "Test 1", postalCode: "10115", city: "Berlin", country: "DE", email: "a@example.invalid", phone: "" }, recipient: { name: "Receiver", line1: "Test 2", line2: "Berlin" }, reference: "", subject: "", body: "Test", letterDate: "2026-01-01" } }).returning();
+  const [job] = await db.insert(postalPostageJobs).values({ orderId: order.id, stripeSessionId: session }).returning();
+  return { user, order, job, session, intent: `pi_${uuidpart()}`, charge: `ch_${uuidpart()}` };
+}
+
+test("reservation is atomic and an uncertain outcome is never automatically retried", async () => {
+  const f = await fixture();
+  try {
+    const stripe = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id });
+    const results = await Promise.all(Array.from({ length: 12 }, () => reservePostageAttempt(f.job.id, stripe, account)));
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    const [started] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, f.job.id));
+    expect(started).toMatchObject({ state: "attempting", paymentIntentId: f.intent, chargeId: f.charge });
+    expect(started.startedAt).toBeTruthy();
+    expect(await flagPostageAttemptUnknown(f.job.id)).toBe(true);
+    expect(await flagPostageAttemptUnknown(f.job.id)).toBe(false);
+    expect(await reservePostageAttempt(f.job.id, stripe, account)).toEqual({ ok: false, reason: "not_ready" });
+    await expect(db.insert(postalPostageJobs).values({ orderId: f.order.id, stripeSessionId: f.session })).rejects.toThrow();
+    await expect(db.update(postalPostageJobs).set({ state: "ready" }).where(eq(postalPostageJobs.id, f.job.id))).rejects.toThrow();
+  } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
+});
+
+test("unpaid, demo, and changes during Stripe verification are refused", async () => {
+  const f = await fixture();
+  try {
+    const stripe = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id, paid: false });
+    expect(await reservePostageAttempt(f.job.id, stripe, account)).toEqual({ ok: false, reason: "payment_not_verified" });
+    await db.update(orders).set({ paymentMethod: "demo" }).where(eq(orders.id, f.order.id));
+    expect(await reservePostageAttempt(f.job.id, stripe, account)).toEqual({ ok: false, reason: "not_ready" });
+    await db.update(orders).set({ paymentMethod: "card" }).where(eq(orders.id, f.order.id));
+    const racing = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id, beforeReturn: async () => { await db.update(orders).set({ status: "cancelled" }).where(eq(orders.id, f.order.id)); } });
+    expect(await reservePostageAttempt(f.job.id, racing, account)).toEqual({ ok: false, reason: "not_ready" });
+    const [job] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, f.job.id));
+    expect(job.state).toBe("ready");
+  } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
+});
+
+test("the same Stripe charge cannot reserve two jobs and deletion cascades", async () => {
+  const a = await fixture();
+  const b = await fixture();
+  try {
+    expect(await reservePostageAttempt(a.job.id, fakeStripe({ ...a, orderId: a.order.id, userId: a.user.id }), account)).toEqual({ ok: true });
+    expect(await reservePostageAttempt(b.job.id, fakeStripe({ ...b, orderId: b.order.id, userId: b.user.id, intent: a.intent, charge: a.charge }), account)).toEqual({ ok: false, reason: "unavailable" });
+    const [job] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, b.job.id));
+    expect(job.state).toBe("ready");
+    await db.delete(users).where(eq(users.id, a.user.id));
+    expect(await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, a.job.id))).toHaveLength(0);
+  } finally {
+    await db.delete(users).where(eq(users.id, a.user.id));
+    await db.delete(users).where(eq(users.id, b.user.id));
+  }
+});
