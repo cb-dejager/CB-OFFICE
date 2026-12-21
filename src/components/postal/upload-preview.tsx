@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
+import { AlertTriangle, FileText, Upload } from "lucide-react";
+import { useI18n } from "@/i18n/provider";
+import { useAppUser } from "@/components/auth/app-session";
+import { ApiError, api, getFallbackSessionToken, USER_SESSION_HEADER } from "@/lib/api-client";
+import { useCollection } from "@/hooks/use-collection";
+import { OriginalPreview } from "@/components/postal/original-preview";
+import { labelledAddressHints } from "@/lib/postal/address-hints";
+
+const subscribeNoop = () => () => {};
+
+const MAX_FILE = 10 * 1024 * 1024;
+type Result = { text: string; pages: number };
+type SavedDraft = { id: string; filename: string; pdfSize: number; pageCount: number; createdAt: string; senderAddress: string; recipientAddress: string; revision: number; sourceReviewedAt: string | null; sourceReviewedRevision: number | null };
+
+/** An inspection prototype, not an order or a print-ready conversion. */
+export function UploadPreview() {
+  const { locale } = useI18n();
+  const user = useAppUser();
+  const isDemo = user?.email.toLowerCase() === "demo@postai.app";
+  const de = locale === "de";
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const [file, setFile] = useState<File | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sender, setSender] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [activeDraft, setActiveDraft] = useState<{ id: string; revision: number; sender: string; recipient: string; reviewed: boolean } | null>(null);
+  const [viewed, setViewed] = useState<{ total: number; pages: number[] }>({ total: 0, pages: [] });
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [draftError, setDraftError] = useState("");
+  const [draftMessage, setDraftMessage] = useState("");
+  const [opening, setOpening] = useState<string | null>(null);
+  const drafts = useCollection<SavedDraft>("/api/letter-drafts");
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  const recordPage = useCallback((page: number, total: number) => {
+    setViewed((current) => {
+      if (current.total === total && current.pages.includes(page)) return current;
+      return { total, pages: [...(current.total === total ? current.pages : []), page] };
+    });
+  }, []);
+
+  async function inspect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || busy || saving || opening || reviewing) return;
+    setError("");
+    setResult(null);
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const data = await api<Result>("/api/letter-import", { method: "POST", body });
+      setResult(data);
+      if (!activeDraft && !sender && !recipient) {
+        const hints = labelledAddressHints(data.text);
+        setSender(hints.sender ?? "");
+        setRecipient(hints.recipient ?? "");
+      }
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "";
+      setError(code === "no_text"
+        ? (de ? "Dieses PDF enthält keinen lesbaren Text. Gescannte Dokumente werden noch nicht unterstützt." : "Deze PDF bevat geen leesbare tekst. Gescande documenten worden nog niet ondersteund.")
+        : (de ? "Das PDF konnte nicht verarbeitet werden. Prüfen Sie Datei und Seitenzahl und versuchen Sie es erneut." : "De PDF kon niet worden verwerkt. Controleer het bestand en het aantal pagina’s en probeer opnieuw."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveDraft() {
+    if (!file || !result || saving || reviewing || isDemo) return;
+    setSaving(true); setDraftError(""); setDraftMessage("");
+    try {
+      if (activeDraft) {
+        const updated = await api<{ id: string; revision: number }>(`/api/letter-drafts/${activeDraft.id}`, {
+          method: "PATCH", json: { senderAddress: sender, recipientAddress: recipient, revision: activeDraft.revision },
+        });
+        setActiveDraft({ id: updated.id, revision: updated.revision, sender, recipient, reviewed: false });
+      } else {
+        const body = new FormData();
+        body.append("file", file); body.append("senderAddress", sender); body.append("recipientAddress", recipient);
+        const created = await api<SavedDraft>("/api/letter-drafts", { method: "POST", body });
+        setActiveDraft({ id: created.id, revision: created.revision, sender, recipient, reviewed: false });
+      }
+      setAcknowledged(false);
+      setDraftMessage(de ? "Entwurf gespeichert." : "Concept opgeslagen.");
+      await drafts.reload();
+    } catch (err) {
+      setDraftError(err instanceof ApiError && err.code === "draft_limit"
+        ? (de ? "Maximal fünf Entwürfe. Löschen Sie zuerst einen Entwurf." : "Maximaal vijf concepten. Verwijder eerst een concept.")
+        : err instanceof ApiError && err.code === "draft_changed"
+          ? (de ? "Der Entwurf wurde anderweitig geändert. Öffnen Sie ihn erneut; kopieren Sie zuvor ungespeicherte Änderungen." : "Dit concept is elders gewijzigd. Open het opnieuw; kopieer eerst eventuele niet-opgeslagen wijzigingen.")
+          : (de ? "Speichern fehlgeschlagen. Bitte versuchen Sie es erneut." : "Opslaan mislukt. Probeer het opnieuw."));
+      if (err instanceof ApiError && err.code === "draft_changed") await drafts.reload();
+    } finally { setSaving(false); }
+  }
+
+  async function deleteDraft(id: string) {
+    if (reviewing || saving || opening || busy) return;
+    if (!window.confirm(de ? "Diesen Entwurf dauerhaft löschen?" : "Dit concept definitief verwijderen?")) return;
+    setDraftError(""); setDraftMessage("");
+    try {
+      await api(`/api/letter-drafts/${id}`, { method: "DELETE" });
+      if (activeDraft?.id === id) setActiveDraft(null);
+      setDraftMessage(de ? "Entwurf gelöscht." : "Concept verwijderd.");
+      await drafts.reload();
+    } catch { setDraftError(de ? "Löschen fehlgeschlagen." : "Verwijderen mislukt."); }
+  }
+
+  async function fetchDraft(id: string): Promise<Blob> {
+    const headers = new Headers();
+    const token = getFallbackSessionToken();
+    if (token) headers.set(USER_SESSION_HEADER, token);
+    const response = await fetch(`/api/letter-drafts/${id}`, { headers, credentials: "same-origin", cache: "no-store", redirect: "error" });
+    if (!response.ok) throw new Error("download failed");
+    return response.blob();
+  }
+
+  async function openDraft(draft: SavedDraft) {
+    if (opening || busy || saving || reviewing) return;
+    setOpening(draft.id); setDraftError(""); setDraftMessage("");
+    try {
+      const blob = await fetchDraft(draft.id);
+      const original = new File([blob], draft.filename, { type: "application/pdf" });
+      setResult(null); setSender(draft.senderAddress); setRecipient(draft.recipientAddress); setError("");
+      setViewed({ total: 0, pages: [] }); setAcknowledged(false);
+      setFile(original); setUrl(URL.createObjectURL(original)); setActiveDraft({ id: draft.id, revision: draft.revision, sender: draft.senderAddress, recipient: draft.recipientAddress, reviewed: draft.sourceReviewedRevision === draft.revision && Boolean(draft.sourceReviewedAt) });
+      setDraftMessage(de ? "Original geöffnet. Prüfen Sie den Text erneut, um Adressen zu sehen." : "Origineel geopend. Controleer de tekst opnieuw om adressen te zien.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch { setDraftError(de ? "Öffnen fehlgeschlagen." : "Openen mislukt."); }
+    finally { setOpening(null); }
+  }
+
+  const addressesSaved = Boolean(activeDraft && activeDraft.sender === sender && activeDraft.recipient === recipient && sender.trim() && recipient.trim());
+  const allPagesViewed = viewed.total > 0 && viewed.pages.length === viewed.total;
+
+  async function reviewSource() {
+    if (!file || !activeDraft || !result || !addressesSaved || !allPagesViewed || !acknowledged || reviewing) return;
+    setReviewing(true); setDraftError(""); setDraftMessage("");
+    try {
+      if (!globalThis.crypto?.subtle) throw new Error("secure context required");
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      await api(`/api/letter-drafts/${activeDraft.id}/source-review`, {
+        method: "POST", json: { revision: activeDraft.revision, sha256, acknowledged: true },
+      });
+      setActiveDraft({ ...activeDraft, reviewed: true });
+      setDraftMessage(de ? "Original und Adressen als geprüft markiert. Noch keine Druckfreigabe." : "Origineel en adressen als gecontroleerd gemarkeerd. Nog geen drukakkoord.");
+      await drafts.reload();
+    } catch (err) {
+      setDraftError(err instanceof ApiError && err.code === "review_not_current"
+        ? (de ? "Der Entwurf oder das Original wurde geändert. Öffnen und prüfen Sie ihn erneut." : "Het concept of origineel is gewijzigd. Open en controleer het opnieuw.")
+        : (de ? "Die Prüfung konnte nicht gespeichert werden. Bitte HTTPS verwenden und erneut versuchen." : "De controle kon niet worden opgeslagen. Gebruik HTTPS en probeer opnieuw."));
+      if (err instanceof ApiError && err.code === "review_not_current") await drafts.reload();
+    } finally { setReviewing(false); }
+  }
+
+  async function downloadDraft(id: string) {
+    setDraftError("");
+    try {
+      const objectUrl = URL.createObjectURL(await fetchDraft(id));
+      const link = document.createElement("a"); link.href = objectUrl; link.download = "brief.pdf"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch { setDraftError(de ? "Herunterladen fehlgeschlagen." : "Downloaden mislukt."); }
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 pb-10">
+      <div>
+        <p className="eyebrow">{de ? "Vorschau · noch nicht bestellbar" : "Voorbeeld · nog niet bestelbaar"}</p>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{de ? "Eigenen Brief hochladen" : "Eigen brief uploaden"}</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{de ? "Laden Sie Ihren selbst verfassten Brief hoch. Es wird kein Brief für Sie geschrieben." : "Upload je zelf geschreven brief. Er wordt geen brief voor je geschreven."}</p>
+      </div>
+      <div role="status" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+        <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
+        <p>{de ? "Dies ist eine Vorschau. Nur wenn Sie ausdrücklich speichern, werden Ihr Original-PDF und die Adressen in Ihrem Konto gespeichert. Es wird nichts gedruckt, bezahlt oder versendet." : "Dit is een voorbeeld. Alleen als je expliciet opslaat worden je originele PDF en adressen in je account bewaard. Er wordt niets geprint, betaald of verstuurd. Bestellen is hier nog niet mogelijk."}</p>
+      </div>
+      <form onSubmit={inspect} className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <label htmlFor="letter-pdf" className="block font-semibold">{de ? "Ihr Brief als PDF" : "Je brief als PDF"}</label>
+        <p id="pdf-help" className="text-sm text-mute">{de ? "Digitales PDF mit auswählbarem Text, maximal 10 MB und 20 Seiten. Für die Textprüfung wird die Datei an PostAI übertragen; dauerhaft gespeichert wird sie nur, wenn Sie anschließend ausdrücklich speichern." : "Digitale PDF met selecteerbare tekst, maximaal 10 MB en 20 pagina’s. Voor de tekstcontrole wordt het bestand naar PostAI gestuurd; het wordt alleen blijvend opgeslagen als je daarna expliciet opslaat."}</p>
+        <input id="letter-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" disabled={busy || saving || reviewing || Boolean(opening) || !hydrated} className="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-accent" onChange={(event) => {
+          const selected = event.target.files?.[0] ?? null;
+          setResult(null); setSender(""); setRecipient(""); setUrl(null); setActiveDraft(null); setViewed({ total: 0, pages: [] }); setAcknowledged(false); setDraftError(""); setDraftMessage("");
+          if (selected && (selected.type !== "application/pdf" || selected.size > MAX_FILE || selected.size === 0)) {
+            setFile(null);
+            setError(de ? "Bitte wählen Sie eine PDF-Datei bis 10 MB." : "Kies een PDF-bestand van maximaal 10 MB.");
+          } else { setFile(selected); setUrl(selected ? URL.createObjectURL(selected) : null); setError(""); }
+        }} />
+        <button type="submit" disabled={!file || busy || saving || reviewing || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+          <Upload size={16} aria-hidden />{busy ? (de ? "Wird gelesen…" : "Bezig met lezen…") : (de ? "Text prüfen" : "Tekst controleren")}
+        </button>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      </form>
+      {file && url && <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><FileText size={19} aria-hidden />{de ? "Originaldatei" : "Origineel bestand"}</h2>
+        <p className="break-all text-sm text-mute">{file.name}</p>
+        <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent underline">{de ? "Original-PDF öffnen" : "Originele PDF openen"}</a>
+        <OriginalPreview key={url} file={file} onPageRendered={recordPage} />
+      </section>}
+      {result && <section className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <h2 className="text-lg font-semibold">{de ? "Erkennung kontrollieren" : "Herkenning controleren"} · {result.pages} {result.pages === 1 ? (de ? "Seite" : "pagina") : (de ? "Seiten" : "pagina’s")}</h2>
+        <p className="text-sm leading-relaxed text-mute">{de ? "Vorschläge können fehlen oder falsch sein. Bitte gleichen Sie alle Angaben mit dem Original ab. Änderungen werden erst gespeichert, wenn Sie den Entwurf speichern." : "Suggesties kunnen ontbreken of onjuist zijn. Vergelijk alle gegevens met het origineel. Aanpassingen worden pas opgeslagen als je het concept opslaat."}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label htmlFor="sender-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Absender" : "Verzender"}</span><textarea id="sender-hint" rows={4} maxLength={1000} disabled={saving || reviewing} value={sender} onChange={(event) => { setSender(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
+          <label htmlFor="recipient-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Empfänger" : "Ontvanger"}</span><textarea id="recipient-hint" rows={4} maxLength={1000} disabled={saving || reviewing} value={recipient} onChange={(event) => { setRecipient(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>
+        </div>
+        <details className="text-sm"><summary className="cursor-pointer font-semibold">{de ? "Erkannten Text anzeigen" : "Herkende tekst tonen"}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-canvas p-4 font-sans text-xs leading-relaxed">{result.text}</pre></details>
+        <div className="space-y-3 rounded-xl border border-line p-4">
+          <p className="text-sm leading-relaxed text-mute">{de ? "Optional: Speichern Sie das Original-PDF und die oben eingegebenen Adressen in Ihrem Konto (höchstens fünf Dateien). Sie bleiben bis zum Löschen gespeichert; Sicherungskopien können länger bestehen." : "Optioneel: bewaar de originele PDF en bovenstaande adressen in je account (maximaal vijf bestanden). Ze blijven bewaard tot je ze verwijdert; back-ups kunnen langer bestaan."}</p>
+          {isDemo && <p className="text-sm text-amber-800">{de ? "Das Demo-Konto ist gemeinsam genutzt. Speichern ist dort deaktiviert; bitte keine echten persönlichen Daten verwenden." : "Het demo-account is gedeeld. Opslaan is daar uitgeschakeld; gebruik geen echte persoonsgegevens."}</p>}
+          <button type="button" onClick={saveDraft} disabled={saving || reviewing || isDemo} className="min-h-11 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? (de ? "Speichern…" : "Opslaan…") : activeDraft ? (de ? "Änderungen speichern" : "Wijzigingen opslaan") : (de ? "Als Entwurf speichern" : "Als concept opslaan")}</button>
+        </div>
+        {activeDraft && <div className="space-y-3 rounded-xl border border-line p-4">
+          <h3 className="font-semibold">{de ? "Original und Adressen prüfen" : "Origineel en adressen controleren"}</h3>
+          <p className="text-sm leading-relaxed text-mute">{de ? "Speichern Sie beide Adressen und sehen Sie sich alle Seiten an. Diese Prüfung ist noch keine Druckfreigabe und löst keine Bestellung aus." : "Sla beide adressen op en bekijk alle pagina’s. Deze controle is nog geen drukakkoord en start geen bestelling."}</p>
+          <p className="text-sm text-mute">{de ? `Geprüfte Seiten: ${viewed.pages.length} / ${viewed.total || "–"}` : `Bekeken pagina’s: ${viewed.pages.length} / ${viewed.total || "–"}`}</p>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={acknowledged} disabled={!addressesSaved || !allPagesViewed || reviewing} onChange={(event) => setAcknowledged(event.target.checked)} className="mt-1" /><span>{de ? "Ich habe alle Seiten des Originals sowie Absender und Empfänger geprüft." : "Ik heb alle pagina’s van het origineel en de verzender en ontvanger gecontroleerd."}</span></label>
+          <button type="button" onClick={reviewSource} disabled={!addressesSaved || !allPagesViewed || !acknowledged || reviewing || saving} className="min-h-11 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{reviewing ? (de ? "Wird gespeichert…" : "Opslaan…") : (de ? "Prüfung speichern" : "Controle opslaan")}</button>
+          {activeDraft.reviewed && addressesSaved && <p role="status" className="text-sm text-mint-deep">{de ? "Original und Adressen geprüft; keine Druckfreigabe." : "Origineel en adressen gecontroleerd; geen drukakkoord."}</p>}
+        </div>}
+        <p className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{de ? "Der erkannte Text ist keine fertige Druckvorlage. Layout, Bilder und Unterschriften können fehlen. Prüfen Sie immer die Originaldatei." : "De herkende tekst is geen definitieve drukproef. Opmaak, afbeeldingen en handtekeningen kunnen ontbreken. Controleer altijd het originele bestand."}</p>
+      </section>}
+      <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <h2 className="text-lg font-semibold">{de ? "Gespeicherte Entwürfe" : "Opgeslagen concepten"}</h2>
+        {drafts.isLoading ? <p className="text-sm text-mute">{de ? "Wird geladen…" : "Laden…"}</p> : drafts.status === "error" ? <p role="alert" className="text-sm text-rose-700">{de ? "Entwürfe konnten nicht geladen werden." : "Concepten konden niet worden geladen."}</p> : drafts.items.length === 0 ? <p className="text-sm text-mute">{de ? "Keine gespeicherten Entwürfe." : "Geen opgeslagen concepten."}</p> : <ul className="space-y-3">{drafts.items.map((draft) => <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
+          <span className="min-w-0 break-all text-sm">{draft.filename} · {draft.pageCount} {de ? "Seite(n)" : "pagina('s)"}</span>
+          <span className="flex flex-wrap gap-3 text-sm font-semibold"><button type="button" disabled={Boolean(opening) || busy || saving || reviewing} onClick={() => openDraft(draft)} className="text-accent underline disabled:opacity-50">{opening === draft.id ? (de ? "Öffnen…" : "Openen…") : (de ? "Öffnen" : "Openen")}</button><button type="button" onClick={() => downloadDraft(draft.id)} className="text-accent underline">{de ? "Herunterladen" : "Downloaden"}</button><button type="button" disabled={reviewing || saving || Boolean(opening) || busy} onClick={() => deleteDraft(draft.id)} className="text-rose-700 underline disabled:opacity-50">{de ? "Löschen" : "Verwijderen"}</button></span>
+        </li>)}</ul>}
+        {draftError && <p role="alert" className="text-sm text-rose-700">{draftError}</p>}
+        {draftMessage && <p role="status" className="text-sm text-mint-deep">{draftMessage}</p>}
+      </section>
+      <Link href="/dashboard" className="inline-block text-sm font-semibold text-accent underline">{de ? "Zurück zum Dashboard" : "Terug naar dashboard"}</Link>
+    </div>
+  );
+}
