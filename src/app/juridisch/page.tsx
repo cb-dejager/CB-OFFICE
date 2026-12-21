@@ -48,6 +48,11 @@ export default async function LegalPage() {
             </li>
             <li>
               {isDe
+                ? "Hochgeladene Briefentwürfe: Das Original-PDF und die eingegebenen Adressen werden nur auf Ihren ausdrücklichen Wunsch in Ihrem Konto gespeichert. Sie können es jederzeit löschen; Sicherungskopien können länger bestehen. Im gemeinsamen Demokonto ist die Speicherung deaktiviert."
+                : "Geüploade briefconcepten: de originele PDF en de ingevulde adressen worden alleen op jouw verzoek in je account opgeslagen. Je kunt die verwijderen; back-ups kunnen langer bestaan. Opslaan is uitgeschakeld in het gedeelde demo-account."}
+            </li>
+            <li>
+              {isDe
                 ? "Absenderprofile, Briefe & Bestellungen: werden verschlüsselt übertragen und in PostgreSQL gespeichert, geschützt durch httpOnly-Sitzungen."
                 : "Afzenderprofielen, brieven en bestellingen: worden beveiligd opgeslagen in PostgreSQL, afgeschermd met httpOnly-sessiecookies."}
             </li>

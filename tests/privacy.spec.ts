@@ -16,7 +16,7 @@ test("privacy export returns everything stored for the account", async ({ reques
   expect(res.status()).toBe(200);
   const data = await res.json();
   expect(Object.keys(data)).toEqual(
-    expect.arrayContaining(["account", "letters", "contacts", "clientProfiles", "orders", "deadlines"]),
+    expect.arrayContaining(["account", "letters", "contacts", "clientProfiles", "orders", "deadlines", "uploadedLetterDrafts"]),
   );
   expect(data.account.email).toBe("demo@postai.app");
   expect(Array.isArray(data.letters)).toBe(true);

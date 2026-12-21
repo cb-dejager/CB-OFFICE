@@ -161,6 +161,24 @@ export const deadlines = pgTable(
 );
 export type DeadlineRow = typeof deadlines.$inferSelect;
 
+/** Private source PDFs; never used for fulfilment until a separately approved print artefact exists. */
+export const uploadedLetterDrafts = pgTable("uploaded_letter_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 180 }).notNull(),
+  pdfData: bytea("pdf_data").notNull(),
+  pdfSize: integer("pdf_size").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  pageCount: integer("page_count").notNull(),
+  senderAddress: text("sender_address").notNull().default(""),
+  recipientAddress: text("recipient_address").notNull().default(""),
+  revision: integer("revision").notNull().default(1),
+  sourceReviewedAt: timestamp("source_reviewed_at", { withTimezone: true }),
+  sourceReviewedRevision: integer("source_reviewed_revision"),
+  sourceReviewedSha256: varchar("source_reviewed_sha256", { length: 64 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("uploaded_letter_drafts_user_idx").on(table.userId)]);
+
 export const contacts = pgTable(
   "contacts",
   {
