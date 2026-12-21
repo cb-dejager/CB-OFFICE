@@ -58,7 +58,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   const signedIn = isLoggedIn || tabActive;
   const accountUrl = signedIn ? "/dashboard" : "/login";
   const accountLabel = t(signedIn ? "nav.toDashboard" : "nav.login");
-  const startUrl = signedIn ? "/generator" : "/login?mode=register&next=/generator";
+  const startUrl = "/start";
   const startLabel = t(signedIn ? "nav.generator" : "nav.startFree");
 
   useEffect(() => {

@@ -79,7 +79,7 @@ export function LandingPage() {
 
   return (
     <>
-      <PostHero startUrl={registerHref("/generator")} />
+      <PostHero startUrl="/start" />
       <AgendaExample />
 
       {/* ── Forms: photo in, filled form out ───────────────── */}

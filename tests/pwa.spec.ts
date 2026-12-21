@@ -45,9 +45,9 @@ test("the web manifest and install metadata are complete", async ({ page, reques
   expect(manifest.short_name).toBe("PostAI");
   expect(manifest.display).toBe("standalone");
   expect(manifest.scope).toBe("/");
-  expect(manifest.start_url).toBe("/");
-  expect(manifest.background_color).toBe("#f2f1ee");
-  expect(manifest.theme_color).toBe("#f2f1ee");
+  expect(manifest.start_url).toBe("/start");
+  expect(manifest.background_color).toBe("#241259");
+  expect(manifest.theme_color).toBe("#241259");
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
   expect(manifest.icons.some((icon: { purpose: string }) => icon.purpose === "maskable")).toBe(true);
   for (const icon of manifest.icons as { src: string }[]) {

@@ -1798,13 +1798,13 @@ export const messages = {
   "auth.continueBtn": { nl: "Verder", de: "Weiter" },
   "auth.passkeyTitle": { nl: "Inloggen met je passkey", de: "Mit Passkey anmelden" },
   "auth.passkeyText": {
-    nl: "Je browser vraagt om je vingerafdruk, gezicht of beveiligingssleutel.",
-    de: "Ihr Browser fragt nach Fingerabdruck, Gesicht oder Sicherheitsschlüssel.",
+    nl: "Tik op de knop om je vingerafdruk, gezicht of beveiligingssleutel te gebruiken.",
+    de: "Tippen Sie auf die Schaltfläche, um Fingerabdruck, Gesicht oder Sicherheitsschlüssel zu verwenden.",
   },
   "auth.passkeyPending": { nl: "Wacht op je passkey…", de: "Warte auf Ihren Passkey…" },
   "auth.passkeyFailed": {
-    nl: "Dat lukte niet. Probeer opnieuw of gebruik je wachtwoord.",
-    de: "Das hat nicht geklappt. Versuchen Sie es erneut oder verwenden Sie Ihr Passwort.",
+    nl: "Dat lukte niet. Probeer opnieuw of gebruik je wachtwoord als je er een hebt ingesteld.",
+    de: "Das hat nicht geklappt. Versuchen Sie es erneut oder verwenden Sie Ihr Passwort, falls Sie eines eingerichtet haben.",
   },
   "auth.passkeyRetry": { nl: "Opnieuw proberen", de: "Erneut versuchen" },
   "auth.usePassword": { nl: "Wachtwoord gebruiken", de: "Passwort verwenden" },
@@ -1814,6 +1814,7 @@ export const messages = {
     nl: "Je e-mailadres is nieuw. In één stap een account met een passkey — geen wachtwoord nodig.",
     de: "Ihre E-Mail-Adresse ist neu. In einem Schritt ein Konto mit einem Passkey – kein Passwort nötig.",
   },
+  "auth.preparePasskey": { nl: "Passkey voorbereiden", de: "Passkey vorbereiten" },
   "auth.setupPasskey": { nl: "Passkey instellen", de: "Passkey einrichten" },
   "auth.nameStepTitle": { nl: "Hoe heet je?", de: "Wie heißt du?" },
   "auth.nameStepText": {

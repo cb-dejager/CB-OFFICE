@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { testDatabaseUrl } from "./global-setup";
 
 test("unknown e-mail signs up with a passkey and only then asks the first name", async ({
   page,
@@ -32,8 +34,23 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Account aanmaken" })).toBeVisible();
 
-    // Step 1: the passkey is the account's only credential.
+    // A failed preparation is recoverable, and the final tap does not fetch
+    // another challenge before calling the authenticator.
+    let preparationRequests = 0;
+    await page.route("**/api/auth/passkey/register/options", async (route) => {
+      preparationRequests++;
+      if (preparationRequests === 1) {
+        await route.fulfill({ status: 503, json: { error: "generic" } });
+      } else {
+        await route.continue();
+      }
+    });
+    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(dialog.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Passkey instellen" }).click();
+    expect(preparationRequests).toBe(2);
 
     // Step 2: only after the passkey exists does the casual first-name
     // question appear — it feeds the dashboard greeting and mail salutation.
@@ -41,6 +58,26 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await dialog.locator("#signup-first-name").fill("Sanne");
     await dialog.getByRole("button", { name: "Opslaan", exact: true }).click();
 
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page.getByRole("heading", { name: "Hallo, Sanne" })).toBeVisible();
+    // Authenticators can report multiple transports; preserve them as separate values.
+    const pool = new Pool({ connectionString: testDatabaseUrl() });
+    try {
+      await pool.query("UPDATE webauthn_credentials SET transports = $1 WHERE user_id = (SELECT id FROM users WHERE email = $2)", ["internal,hybrid", email]);
+    } finally {
+      await pool.end();
+    }
+    const options = await page.request.post("/api/auth/passkey/login/options", { data: { email } });
+    expect((await options.json()).options.allowCredentials[0].transports).toEqual(["internal", "hybrid"]);
+
+    // Sign out and exercise the real assertion ceremony, not just registration.
+    await page.evaluate(async () => { await fetch("/api/auth/logout", { method: "POST" }); });
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.locator("#auth-email").fill(email);
+    await page.getByRole("button", { name: "Verder" }).click();
+    const loginButton = page.getByRole("button", { name: "Inloggen met je passkey" });
+    await expect(loginButton).toBeEnabled();
+    await loginButton.click();
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole("heading", { name: "Hallo, Sanne" })).toBeVisible();
   } finally {
@@ -108,6 +145,8 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
     // Password-era account → the progressive passkey nudge.
     const prompt = page.getByText("Inloggen met één tik", { exact: true });
     await expect(prompt).toBeVisible();
+    await page.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(page.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
     await page.getByRole("button", { name: "Passkey instellen" }).click();
     await expect(
       page.getByText("Klaar! De volgende keer log je in met je passkey.", { exact: true }),
@@ -121,4 +160,13 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
       .send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
       .catch(() => {});
   }
+});
+
+test("mobile sign-in uses focused app chrome and stays within the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/login", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Welkom terug" })).toBeVisible();
+  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.locator(".auth-app-header")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

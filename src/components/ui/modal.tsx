@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 
 export function Modal({
-  open, onClose, title, description, children, footer, size = "md",
+  open, onClose, title, description, children, footer, size = "md", placement = "center",
 }: {
   open: boolean;
   onClose: () => void;
@@ -14,6 +14,7 @@ export function Modal({
   children?: ReactNode;
   footer?: ReactNode;
   size?: "sm" | "md" | "lg";
+  placement?: "center" | "bottom";
 }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -61,10 +62,11 @@ export function Modal({
   const sizeClass = size === "sm" ? "max-w-md" : size === "lg" ? "max-w-3xl" : "max-w-xl";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div className={`fixed inset-0 z-50 flex items-end justify-center ${placement === "center" ? "sm:items-center sm:p-4" : ""}`}>
       <div className="animate-fade-in absolute inset-0 bg-ink/45 backdrop-blur-sm" onClick={onClose} aria-hidden />
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined} tabIndex={-1}
-        className={`animate-modal-in relative flex max-h-[94dvh] w-full flex-col ${sizeClass} overflow-y-auto rounded-t-[1.6rem] border border-line bg-white p-5 shadow-[0_26px_70px_-24px_#16151a57,0_2px_6px_#16151a0d] outline-none! sm:rounded-[1.5rem] sm:p-7`}>
+        className={`animate-modal-in relative flex max-h-[94dvh] w-full flex-col ${sizeClass} overflow-y-auto rounded-t-[1.6rem] border border-line bg-white p-5 shadow-[0_26px_70px_-24px_#16151a57,0_2px_6px_#16151a0d] outline-none! sm:p-7 ${placement === "center" ? "sm:rounded-[1.5rem]" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
+        {placement === "bottom" && <span aria-hidden className="mx-auto mb-4 h-1 w-10 shrink-0 rounded-full bg-slate-300" />}
         <div className="flex shrink-0 items-start justify-between gap-4">
           <div className="min-w-0">
             <h2 id={titleId} className="line-clamp-2 text-lg font-bold tracking-[-.02em] text-ink">{title}</h2>

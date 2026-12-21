@@ -63,6 +63,7 @@ export function AuthForm({
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [passkeyFailed, setPasskeyFailed] = useState(false);
+  const [passkeyOptions, setPasskeyOptions] = useState<Parameters<typeof startAuthentication>[0]["optionsJSON"] | null>(null);
   const [flowError, setFlowError] = useState<MessageKey | null>(null);
   const demoEnabled = process.env.NODE_ENV !== "production";
   const hasSocial = Boolean(social?.google || social?.apple);
@@ -100,7 +101,7 @@ export function AuthForm({
     if (loginStep === "password") {
       void signIn("login", { email, password });
     }
-    // The passkey step signs in automatically; it has no submit button.
+    // The passkey step has an explicit button to preserve user activation.
   }
 
   /** Email-first routing: unknown → sign-up overlay, known → passkey or password. */
@@ -125,7 +126,7 @@ export function AuthForm({
       }
       if (status.hasPasskey && (await browserSupportsPasskeys())) {
         setLoginStep("passkey");
-        void runPasskeyLogin();
+        await preparePasskey();
         return;
       }
       setLoginStep("password");
@@ -137,10 +138,11 @@ export function AuthForm({
     }
   }
 
-  async function runPasskeyLogin() {
+  // Fetch the challenge before the tap: Safari may require the WebAuthn call
+  // itself to run within a user gesture, rather than after a network request.
+  async function preparePasskey() {
     setPasskeyPending(true);
-    setPasskeyFailed(false);
-    clearError();
+    setPasskeyOptions(null);
     try {
       const status = await api<{
         available: boolean;
@@ -154,7 +156,24 @@ export function AuthForm({
         setLoginStep("password");
         return;
       }
-      const response = await startAuthentication({ optionsJSON: status.options });
+      setPasskeyOptions(status.options);
+    } catch {
+      setPasskeyFailed(true);
+    } finally {
+      setPasskeyPending(false);
+    }
+  }
+
+  async function runPasskeyLogin() {
+    if (!passkeyOptions) {
+      void preparePasskey();
+      return;
+    }
+    setPasskeyPending(true);
+    setPasskeyFailed(false);
+    clearError();
+    try {
+      const response = await startAuthentication({ optionsJSON: passkeyOptions });
       const result = await api<{ ok: boolean; token: string; user: SessionUser }>(
         "/api/auth/passkey/login",
         { method: "POST", json: { email: email.trim().toLowerCase(), response }, cookieOnly: true },
@@ -163,9 +182,9 @@ export function AuthForm({
       await establishSession(result.token, result.user);
       router.replace(next);
     } catch {
-      // Cancellation (NotAllowedError) and API failures both land here: show
-      // the fallback options instead of trapping the user.
       setPasskeyFailed(true);
+      // The old challenge may have expired or already been consumed.
+      await preparePasskey();
     } finally {
       setPasskeyPending(false);
     }
@@ -273,7 +292,7 @@ export function AuthForm({
                     disabled={passkeyPending}
                     onClick={() => void runPasskeyLogin()}
                   >
-                    {t("auth.passkeyRetry")}
+                    {t(passkeyFailed ? "auth.passkeyRetry" : "auth.passkeyTitle")}
                   </Button>
                   <Button
                     type="button"
@@ -478,8 +497,8 @@ export function AuthForm({
         )}
         <div className="mt-5 text-center">
           <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-mute hover:text-ink"
+            href="/start"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:text-white/80"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {t("auth.backHome")}
