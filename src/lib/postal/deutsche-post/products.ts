@@ -35,7 +35,7 @@ const catalogueSchema = z.object({
 export type ProductsCatalogue = z.infer<typeof catalogueSchema>;
 
 export class ProductsApiError extends Error {
-  constructor(public readonly code: "not_configured" | "unavailable" | "invalid_response") {
+  constructor(public readonly code: "not_configured" | "network_error" | "timeout" | "access_denied" | "rate_limited" | "provider_error" | "unexpected_status" | "invalid_response") {
     super(`Deutsche Post products: ${code}`);
   }
 }
@@ -49,8 +49,16 @@ export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fet
       method: "GET", headers: { "dhl-api-key": apiKey, accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch { throw new ProductsApiError("unavailable"); }
-  if (!response.ok) throw new ProductsApiError("unavailable");
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
+    throw new ProductsApiError(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error");
+  }
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw new ProductsApiError("access_denied");
+    if (response.status === 429) throw new ProductsApiError("rate_limited");
+    if (response.status >= 500) throw new ProductsApiError("provider_error");
+    throw new ProductsApiError("unexpected_status");
+  }
   if (!/^application\/(?:[\w.+-]*\+)?json(?:\s*;|\s*$)/i.test(response.headers.get("content-type") ?? "")) throw new ProductsApiError("invalid_response");
   const length = response.headers.get("content-length");
   if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_RESPONSE_BYTES)) throw new ProductsApiError("invalid_response");
@@ -71,7 +79,7 @@ export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fet
     }
   } catch (error) {
     if (error instanceof ProductsApiError) throw error;
-    throw new ProductsApiError("unavailable");
+    throw new ProductsApiError("network_error");
   } finally { reader.releaseLock(); }
   let parsed: unknown;
   try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")); }

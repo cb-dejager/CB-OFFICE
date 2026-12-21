@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const catalogue = await fetchProductsCatalogue(deutschePostClientId);
     return NextResponse.json({ success: true, count: catalogue.shortSalesProducts.length }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    const reason = error instanceof ProductsApiError ? error.code : "unavailable";
+    const reason = error instanceof ProductsApiError ? error.code : "network_error";
     return NextResponse.json({ success: false, reason }, { headers: { "Cache-Control": "private, no-store" } });
   }
 }
