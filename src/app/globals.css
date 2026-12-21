@@ -629,3 +629,10 @@
 }
 @media (max-width: 360px) { .guided-price { display: none; } }
 @media (prefers-reduced-motion: reduce) { .guided-choice, .guided-primary, .guided-secondary { transition: none; } }
+
+/* Focused app chrome: safe-area aware and separate from marketing navigation. */
+.auth-app-shell { min-height: 100dvh; background: radial-gradient(ellipse at top left, #7652c5, transparent 55%), linear-gradient(145deg, #241259, #36215f 65%, #1d1838); padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+.auth-app-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 72rem; margin: auto; padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0; }
+.app-mobile-header { padding: env(safe-area-inset-top) 1rem 0; background: #f8f7f4ed; border-bottom: 1px solid #e7e5e4; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+.app-mobile-header-inner { max-width: 72rem; margin: auto; }
+.app-mobile-header-row { display: flex; min-height: 4rem; align-items: center; justify-content: space-between; gap: .5rem; }

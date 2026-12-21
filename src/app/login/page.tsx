@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { MarketingShell } from "@/components/layout/marketing-shell";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthForm } from "@/components/auth/auth-form";
 import { getSocialLoginFlags } from "@/lib/auth/social";
 
@@ -32,8 +32,8 @@ export default async function LoginPage({
   const social = await getSocialLoginFlags();
 
   return (
-    <MarketingShell isLoggedIn={false}>
+    <AuthShell>
       <AuthForm key={`${params.mode}:${next}`} initialMode={params.mode === "register" ? "register" : "login"} next={next} social={social} />
-    </MarketingShell>
+    </AuthShell>
   );
 }

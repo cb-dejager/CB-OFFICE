@@ -205,9 +205,9 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
       </aside>
 
       {/* Mobile top bar */}
-      <header className="site-header-shell sticky top-0 z-30 lg:hidden">
-        <div className="wrap">
-          <div className="site-header-inner">
+      <header className="app-mobile-header sticky top-0 z-30 lg:hidden">
+        <div className="app-mobile-header-inner">
+          <div className="app-mobile-header-row">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}

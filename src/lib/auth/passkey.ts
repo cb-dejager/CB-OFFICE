@@ -161,10 +161,11 @@ export async function authenticationOptions(
 ): Promise<{ options: Awaited<ReturnType<typeof generateAuthenticationOptions>>; challenge: string }> {
   const options = await generateAuthenticationOptions({
     rpID: passkeyRpId(req),
-    allowCredentials: credentialIds.map((id, index) => ({
-      id,
-      transports: transports[index] ? [transports[index] as string] : undefined,
-    })),
+    allowCredentials: credentialIds.map((id, index) => {
+      const supported = transports[index]?.split(",").map((value) => value.trim())
+        .filter((value) => ["usb", "nfc", "ble", "internal", "hybrid", "smart-card"].includes(value));
+      return { id, transports: supported?.length ? supported : undefined };
+    }),
     userVerification: "preferred",
   });
   return { options, challenge: options.challenge };
