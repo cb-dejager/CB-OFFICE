@@ -35,6 +35,8 @@ test("import endpoint requires authentication and rejects invalid PDF files", as
 });
 
 test("mobile visitor can inspect an own PDF without creating an order", async ({ page }) => {
+  const missingFonts: string[] = [];
+  page.on("console", (message) => { if (/Cannot load system font|Unable to load font|failed to fetch.*font/i.test(message.text())) missingFonts.push(message.text()); });
   await page.setViewportSize({ width: 375, height: 812 });
   const { randomUUID } = await import("node:crypto");
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
@@ -43,7 +45,9 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText(/Bestellen is hier nog niet mogelijk/)).toBeVisible();
   await expect(page.locator("#letter-pdf")).toBeEnabled();
   const mobilePdf = makePdf(false, true);
+  const fontResponse = page.waitForResponse((response) => response.url().includes("/api/pdf-standard-fonts/LiberationSans-Regular.ttf"));
   await page.locator("#letter-pdf").setInputFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
+  expect((await fontResponse).status()).toBe(200);
   await expect(page.getByText("eigen-brief.pdf")).toBeVisible();
   const canvas = page.locator('canvas[aria-label="Originele PDF, pagina 1"]');
   await expect(canvas).toBeVisible();
@@ -107,6 +111,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(storedPreview.getByText("Pagina 1 / 3")).toBeVisible();
   const savedPdfDownload = page.waitForEvent("download");
   await storedPreview.getByRole("link", { name: "Bewaard voorbeeld downloaden" }).click();
+  expect(missingFonts).toEqual([]);
   const savedPdfBytes = await readFile(await (await savedPdfDownload).path());
   const drafts = (await (await page.request.get("/api/letter-drafts")).json()).items;
   const currentDraft = drafts.find((item: { filename: string }) => item.filename === "eigen-brief.pdf");
@@ -340,4 +345,20 @@ test("a concurrent address edit never leaves a stale saved preview", async ({ re
   expect((await request.get(`/api/letter-drafts/${id}/print-preview`)).status()).toBe(404);
   expect((await request.get(`/api/letter-drafts/${id}/print-preview/pdf`)).status()).toBe(404);
   expect((await (await request.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
+});
+
+
+test("PDF standard fonts and licence files are same-origin allowlisted assets", async ({ request }) => {
+  const { createRequire } = await import("node:module");
+  const { readFile } = await import("node:fs/promises");
+  const require = createRequire(`${process.cwd()}/package.json`);
+  for (const name of ["LiberationSans-Regular.ttf", "FoxitSerif.pfb", "LICENSE_FOXIT", "LICENSE_LIBERATION"]) {
+    const response = await request.get(`/api/pdf-standard-fonts/${name}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(await response.body()).toEqual(await readFile(require.resolve(`pdfjs-dist/standard_fonts/${name}`)));
+  }
+  for (const name of ["other.ttf", "package.json", "FoxitSerif.pfb.bak", "%2e%2e%2fpackage.json"]) {
+    expect((await request.get(`/api/pdf-standard-fonts/${name}`)).status()).toBe(404);
+  }
 });
