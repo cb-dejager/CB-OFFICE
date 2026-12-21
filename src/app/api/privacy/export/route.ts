@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, contacts, deadlines, letters, orders, users } from "@/db/schema";
+import { clientProfiles, contacts, deadlines, letters, orders, uploadedLetterDrafts, users } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 
@@ -23,12 +23,13 @@ export async function GET() {
     .where(eq(users.id, user.id))
     .limit(1);
 
-  const [letterRows, contactRows, profileRows, orderRows, deadlineRows] = await Promise.all([
+  const [letterRows, contactRows, profileRows, orderRows, deadlineRows, draftRows] = await Promise.all([
     db.select().from(letters).where(eq(letters.userId, user.id)).orderBy(desc(letters.updatedAt)),
     db.select().from(contacts).where(eq(contacts.userId, user.id)),
     db.select().from(clientProfiles).where(eq(clientProfiles.userId, user.id)),
     db.select().from(orders).where(eq(orders.userId, user.id)).orderBy(desc(orders.createdAt)),
     db.select().from(deadlines).where(eq(deadlines.userId, user.id)),
+    db.select().from(uploadedLetterDrafts).where(eq(uploadedLetterDrafts.userId, user.id)).orderBy(desc(uploadedLetterDrafts.createdAt)),
   ]);
 
   return NextResponse.json(
@@ -43,6 +44,10 @@ export async function GET() {
       clientProfiles: profileRows,
       orders: orderRows,
       deadlines: deadlineRows,
+      // JSON has no binary type. Base64 preserves the exact bytes for portable export.
+      uploadedLetterDrafts: draftRows.map(({ pdfData, ...draft }) => ({
+        ...draft, pdfBase64: Buffer.from(pdfData).toString("base64"),
+      })),
     },
     {
       headers: {

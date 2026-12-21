@@ -125,6 +125,13 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     const confirmed = await a.post(`/api/letter-drafts/${draft.id}/source-review`, { data: review });
     expect(confirmed.status()).toBe(200);
     expect((await confirmed.json()).sourceReviewedRevision).toBe(2);
+    const exportedResponse = await a.get("/api/privacy/export");
+    expect(exportedResponse.headers()["cache-control"]).toContain("no-store");
+    const exported = (await exportedResponse.json()).uploadedLetterDrafts;
+    expect(exported).toHaveLength(1);
+    expect(exported[0]).toMatchObject({ id: draft.id, senderAddress: addressEdit.senderAddress, recipientAddress: addressEdit.recipientAddress, revision: 2, sourceReviewedRevision: 2, sourceReviewedSha256: documentHash, sha256: documentHash });
+    expect(Buffer.from(exported[0].pdfBase64, "base64")).toEqual(original);
+    expect((await (await b.get("/api/privacy/export")).json()).uploadedLetterDrafts).toEqual([]);
     const edited = await a.patch(`/api/letter-drafts/${draft.id}`, { data: { ...addressEdit, recipientAddress: "Changed", revision: 2 } });
     expect(edited.status()).toBe(200);
     const afterEdit = (await (await a.get("/api/letter-drafts")).json()).items.find((item: { id: string }) => item.id === draft.id);
@@ -143,4 +150,22 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     expect((await a.delete(`/api/letter-drafts/${draft.id}`)).status()).toBe(200);
     expect((await a.get(`/api/letter-drafts/${draft.id}`)).status()).toBe(404);
   } finally { await Promise.all([a.dispose(), b.dispose(), anonymous.dispose()]); }
+});
+
+test("account deletion removes uploaded originals from the database", async ({ request }) => {
+  const { randomUUID } = await import("node:crypto");
+  const { Client } = await import("pg");
+  const registration = await request.post("/api/auth/register", { data: { name: "Delete Test", email: `delete-draft-${randomUUID()}@example.invalid`, password: randomUUID() } });
+  expect(registration.status()).toBe(201);
+  const uploaded = await request.post("/api/letter-drafts", { multipart: { file: { name: "delete.pdf", mimeType: "application/pdf", buffer: makePdf() } } });
+  expect(uploaded.status()).toBe(201);
+  const { id } = await uploaded.json();
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    expect((await db.query("SELECT id FROM uploaded_letter_drafts WHERE id = $1", [id])).rowCount).toBe(1);
+    expect((await request.post("/api/privacy/delete", { data: { confirm: "VERWIJDEREN" } })).status()).toBe(200);
+    expect((await db.query("SELECT id FROM uploaded_letter_drafts WHERE id = $1", [id])).rowCount).toBe(0);
+    expect((await request.get("/api/privacy/export")).status()).toBe(401);
+  } finally { await db.end(); }
 });
