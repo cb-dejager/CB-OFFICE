@@ -126,3 +126,43 @@ test("preview enforces declared and streamed size and pixel dimension limits", a
     assert.deepEqual(result, { ok: false, reason: "invalid_response" });
   }
 });
+
+test("cart observation uses only the documented read request and returns no provider secrets", async () => {
+  const { observeInternetmarkeCart } = await import("../src/lib/postal/deutsche-post/internetmarke-auth");
+  let count = 0;
+  const result = await observeInternetmarkeCart(credentials, "order_123", async (url, init) => {
+    count++;
+    if (count === 1) return Response.json({ access_token: "private-token" });
+    assert.equal(url, "https://api-eu.dhl.com/post/de/shipping/im/v1/app/shoppingcart/order_123");
+    assert.equal(init?.method, "GET");
+    assert.equal(init?.body, undefined);
+    assert.equal(init?.redirect, "error");
+    assert.equal(init?.cache, "no-store");
+    assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
+    return Response.json({ type: "CheckoutShoppingCartAppResponse", link: "https://sensitive.invalid/private", walletBallance: 12345, shoppingCart: { shopOrderId: "order_123", voucherList: [{ voucherId: "id-secret", trackId: "tracking-secret" }] } });
+  });
+  assert.deepEqual(result, { ok: true, voucherCount: 1 });
+  assert.equal(count, 2);
+  assert.ok(!JSON.stringify(result).includes("secret"));
+});
+
+test("cart observation rejects traversal, mismatch, malformed and inconclusive responses", async () => {
+  const { observeInternetmarkeCart } = await import("../src/lib/postal/deutsche-post/internetmarke-auth");
+  for (const id of [".", "..", "../user", "https://evil.invalid", "a/b", "a?x", "x".repeat(19), ""]) {
+    assert.deepEqual(await observeInternetmarkeCart(credentials, id, async () => { throw new Error("unexpected"); }), { ok: false, reason: "invalid_input" });
+  }
+  const withResponse = (response: Response): typeof fetch => {
+    let calls = 0;
+    return async () => ++calls === 1 ? Response.json({ access_token: "private-token" }) : response;
+  };
+  for (const body of [
+    { type: "CheckoutShoppingCartAppResponse", shoppingCart: { shopOrderId: "wrong", voucherList: [{ voucherId: "a" }] } },
+    { type: "other", shoppingCart: { shopOrderId: "order1", voucherList: [{ voucherId: "a" }] } },
+    { type: "CheckoutShoppingCartAppResponse", shoppingCart: { shopOrderId: "order1", voucherList: [] } },
+    { type: "CheckoutShoppingCartAppResponse", shoppingCart: { shopOrderId: "order1", voucherList: [{ voucherId: "\n" }] } },
+    { type: "CheckoutShoppingCartAppResponse", shoppingCart: { shopOrderId: "order1", voucherList: Array.from({ length: 101 }, () => ({ voucherId: "a" })) } },
+  ]) assert.deepEqual(await observeInternetmarkeCart(credentials, "order1", withResponse(Response.json(body))), { ok: false, reason: "invalid_response" });
+  assert.deepEqual(await observeInternetmarkeCart(credentials, "order1", withResponse(new Response(null, { status: 404 }))), { ok: false, reason: "provider_error" });
+  assert.deepEqual(await observeInternetmarkeCart(credentials, "order1", withResponse(new Response(null, { status: 302, headers: { location: "https://evil.invalid" } }))), { ok: false, reason: "provider_error" });
+  assert.deepEqual(await observeInternetmarkeCart(credentials, "order1", withResponse(new Response("x".repeat(256 * 1024 + 1), { headers: { "content-type": "application/json" } }))), { ok: false, reason: "invalid_response" });
+});

@@ -188,3 +188,27 @@ test("diagnostics truncates at 100 and indicates additional rows", async ({ requ
     expect(data.truncated).toBe(true);
   } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
 });
+
+test("provider observation accepts only a recorded checkout or unknown cart and never changes the ledger", async ({ request }) => {
+  const f = await fixture();
+  try {
+    expect((await request.post("/api/admin/settings/postage-observation", { data: { jobId: f.job.id } })).status()).toBe(401);
+    expect((await request.post("/api/admin/login", { data: { password: process.env.ADMIN_PASSWORD } })).status()).toBe(200);
+    const post = (data: object) => request.post("/api/admin/settings/postage-observation", { data });
+    expect((await post({ jobId: f.job.id, cartId: "injected" })).status()).toBe(422);
+    expect(await (await post({ jobId: f.job.id })).json()).toEqual({ ok: false, reason: "not_available" });
+    const stripe = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id });
+    expect((await reservePostageAttempt(f.job.id, stripe, account)).ok).toBe(true);
+    expect(await recordPostageCart(f.job.id, "private-cart")).toBe(true);
+    expect(await (await post({ jobId: f.job.id })).json()).toEqual({ ok: false, reason: "not_available" });
+    expect(await flagPostageAttemptUnknown(f.job.id)).toBe(true);
+    // The isolated test DB has no credentials, so no external request can run.
+    const response = await post({ jobId: f.job.id });
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(await response.json()).toEqual({ ok: false, reason: "not_configured" });
+    const [after] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, f.job.id));
+    expect(after.state).toBe("unknown");
+    expect(after.providerCartId).toBe("private-cart");
+    expect(after.checkoutStartedAt).toBeNull();
+  } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
+});

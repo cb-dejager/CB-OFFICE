@@ -27,6 +27,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
   try {
     expect((await request.get("/api/admin/settings")).status()).toBe(401);
     expect((await request.get("/api/admin/settings/postage-diagnostics")).status()).toBe(401);
+    expect((await request.post("/api/admin/settings/postage-observation", { data: { jobId: "00000000-0000-4000-8000-000000000000" } })).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-deutsche-post")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/test-internetmarke")).status()).toBe(401);
     expect((await request.post("/api/admin/settings/internetmarke-formats")).status()).toBe(401);
@@ -39,6 +40,7 @@ test("admin settings encrypt provider secrets before database persistence", asyn
     });
     expect(login.status()).toBe(200);
     expect((await request.patch("/api/admin/settings", { data: { deutschePostClientId: "" } })).status()).toBe(200);
+    expect((await request.post("/api/admin/settings/postage-observation", { data: { jobId: "bad", cartId: "untrusted" } })).status()).toBe(422);
     const missing = await request.post("/api/admin/settings/test-deutsche-post");
     expect(await missing.json()).toEqual({ success: false, reason: "not_configured" });
     expect(missing.headers()["cache-control"]).toContain("no-store");
@@ -156,10 +158,17 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await page.route("**/api/admin/settings/test-internetmarke", (route) => route.fulfill({ json: { ok: true } }));
     await page.getByRole("button", { name: "Portokasse-Anmeldung testen" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Portokasse-Anmeldung erfolgreich" })).toBeVisible();
-    await page.route("**/api/admin/settings/postage-diagnostics", (route) => route.fulfill({ json: { items: [{ id: "synthetic-job", orderId: "synthetic-order", state: "unknown", startedAt: "2026-01-01T00:00:00Z", cartRecordedAt: null, checkoutStartedAt: null, unknownAt: "2026-01-01T00:01:00Z" }], truncated: true } }));
+    await page.route("**/api/admin/settings/postage-diagnostics", (route) => route.fulfill({ json: { items: [{ id: "synthetic-job", orderId: "synthetic-order", state: "unknown", startedAt: "2026-01-01T00:00:00Z", cartRecordedAt: "2026-01-01T00:00:10Z", checkoutStartedAt: null, unknownAt: "2026-01-01T00:01:00Z" }], truncated: true } }));
     await page.getByRole("button", { name: "Protokoll anzeigen" }).click();
     await expect(page.getByText("Order: synthetic-order · Job: synthetic-job")).toBeVisible();
     await expect(page.getByText(/weitere vorhanden/)).toBeVisible();
+    await page.route("**/api/admin/settings/postage-observation", (route) => route.fulfill({ json: { ok: true, voucherCount: 1 } }));
+    await page.getByRole("button", { name: "DHL-Warenkorb nur lesen" }).click();
+    await expect(page.getByText(/Passende Warenkorb-Antwort mit 1 Marken-ID/)).toBeVisible();
+    await page.unroute("**/api/admin/settings/postage-observation");
+    await page.route("**/api/admin/settings/postage-observation", (route) => route.fulfill({ status: 503, json: { ok: false, reason: "unavailable" } }));
+    await page.getByRole("button", { name: "DHL-Warenkorb nur lesen" }).click();
+    await expect(page.getByText("Abruf ergebnislos; nicht erneut kaufen.")).toBeVisible();
     await page.route("**/api/admin/settings/internetmarke-formats", (route) => route.fulfill({ json: { ok: true, count: 1, truncated: false, formats: [{ id: 12, name: "Testformat A4", pageType: "REGULARPAGE", addressPossible: true, widthMm: 210, heightMm: 297, orientation: "PORTRAIT", columns: 2, rows: 3 }] } }));
     await expect(page.getByRole("button", { name: "Druckformate abrufen" })).toHaveCount(1);
     await expect(page.getByRole("button", { name: "DHL-Muster abrufen" })).toHaveCount(1);

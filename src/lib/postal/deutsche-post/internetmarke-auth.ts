@@ -151,3 +151,34 @@ export async function previewInternetmarke(credentials: InternetmarkeCredentials
   if (!width || !height || width > 4096 || height > 4096 || width * height > 8_000_000) return { ok: false, reason: "invalid_response" };
   return { ok: true, imageBase64: bytes.toString("base64") };
 }
+
+/**
+ * Experimental, read-only observation of a previously recorded provider cart.
+ * It is not proof of payment, ownership, label validity, or absence of purchase.
+ * Never fetch links, expose provider data, change job state, or retry checkout.
+ */
+export async function observeInternetmarkeCart(credentials: InternetmarkeCredentials, cartId: string, fetcher: typeof fetch = fetch): Promise<{ ok: true; voucherCount: number } | { ok: false; reason: InternetmarkeErrorReason | "invalid_input" }> {
+  // A strict subset of provider IDs also excludes path traversal and URL syntax.
+  if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,17}$/.test(cartId)) return { ok: false, reason: "invalid_input" };
+  const auth = await getInternetmarkeToken(credentials, fetcher);
+  if (!auth.ok) return auth;
+  let response: Response;
+  try {
+    response = await fetcher(`https://api-eu.dhl.com/post/de/shipping/im/v1/app/shoppingcart/${encodeURIComponent(cartId)}`, {
+      method: "GET", headers: { accept: "application/json", authorization: `Bearer ${auth.value}` },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+  } catch { return { ok: false, reason: "network_error" }; }
+  // A 404, denial, network failure or malformed response is inconclusive, not
+  // evidence that checkout did not happen or that a fresh attempt is safe.
+  const json = await readProviderJson(response, 256 * 1024);
+  if (!json.ok) return json;
+  const data = object(json.value);
+  const cart = object(data.shoppingCart);
+  const vouchers = cart.voucherList;
+  if (data.type !== "CheckoutShoppingCartAppResponse" || cart.shopOrderId !== cartId || !Array.isArray(vouchers) || vouchers.length < 1 || vouchers.length > 100 || vouchers.some((voucher) => {
+    const id = object(voucher).voucherId;
+    return typeof id !== "string" || id.length < 1 || id.length > 100 || !/^[\x21-\x7e]+$/.test(id);
+  })) return { ok: false, reason: "invalid_response" };
+  return { ok: true, voucherCount: vouchers.length };
+}
