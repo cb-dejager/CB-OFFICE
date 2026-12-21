@@ -204,6 +204,8 @@ export const uploadedLetterPreviews = pgTable("uploaded_letter_previews", {
   pdfData: bytea("pdf_data").notNull(),
   pdfSize: integer("pdf_size").notNull(),
   pageCount: integer("page_count").notNull(),
+  /** User-reported preliminary preview review only, NOT final print approval. */
+  reviewAcknowledgedAt: timestamp("review_acknowledged_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("uploaded_letter_previews_draft_idx").on(table.draftId)]);
 

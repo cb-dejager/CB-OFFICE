@@ -1,0 +1,1 @@
+ALTER TABLE "uploaded_letter_previews" ADD COLUMN "review_acknowledged_at" timestamp with time zone;
