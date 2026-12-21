@@ -94,3 +94,60 @@ export async function inspectInternetmarkeFormats(credentials: InternetmarkeCred
   });
   return { ok: true, count: entries.length, truncated: entries.length > 200, formats };
 }
+
+const PREVIEW_URL = "https://api-eu.dhl.com/post/de/shipping/im/v1/app/shoppingcart/png?validate=true&directCheckout=false";
+const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Request only the provider's documented validate/preview operation; it does
+ * not provide addresses and cannot switch to a purchase request. The returned
+ * provider URL remains server-side. Output is an unverified, non-postage preview.
+ */
+export async function previewInternetmarke(credentials: InternetmarkeCredentials, productCode: number, fetcher: typeof fetch = fetch): Promise<{ ok: true; imageBase64: string } | { ok: false; reason: InternetmarkeErrorReason | "invalid_input" }> {
+  if (!Number.isSafeInteger(productCode) || productCode < 1 || productCode > 2_147_483_647) return { ok: false, reason: "invalid_input" };
+  const auth = await getInternetmarkeToken(credentials, fetcher);
+  if (!auth.ok) return auth;
+  let response: Response;
+  try {
+    response = await fetcher(PREVIEW_URL, {
+      method: "POST", headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${auth.value}` },
+      body: JSON.stringify({ type: "AppShoppingCartPreviewPNGRequest", productCode, voucherLayout: "ADDRESS_ZONE", dpi: "DPI300" }),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    });
+  } catch { return { ok: false, reason: "network_error" }; }
+  const result = await readProviderJson(response, 64 * 1024);
+  if (!result.ok) return result;
+  const link = object(result.value).link;
+  if (typeof link !== "string" || link.length > 4096) return { ok: false, reason: "invalid_response" };
+  let url: URL;
+  try { url = new URL(link); } catch { return { ok: false, reason: "invalid_response" }; }
+  // Exact documented host and path; never follow redirects or forward credentials.
+  // Other provider delivery hosts/formats require explicit review before use.
+  if (url.protocol !== "https:" || url.hostname !== "pcf-next.tcb.deutschepost.de" || url.port || url.username || url.password || url.pathname !== "/PcfExtensionWeb/document" || url.hash) return { ok: false, reason: "invalid_response" };
+  let image: Response;
+  try { image = await fetcher(url.href, { method: "GET", headers: { accept: "image/png" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000) }); }
+  catch { return { ok: false, reason: "network_error" }; }
+  if (!image.ok) return { ok: false, reason: "provider_error" };
+  if (!/^image\/png(?:\s*;|\s*$)/i.test(image.headers.get("content-type") ?? "") || !image.body) return { ok: false, reason: "invalid_response" };
+  const declared = image.headers.get("content-length");
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > MAX_PREVIEW_BYTES)) return { ok: false, reason: "invalid_response" };
+  const reader = image.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_PREVIEW_BYTES) { await reader.cancel().catch(() => undefined); return { ok: false, reason: "invalid_response" }; }
+      chunks.push(value);
+    }
+  } catch { return { ok: false, reason: "network_error" }; }
+  finally { reader.releaseLock(); }
+  const bytes = Buffer.concat(chunks);
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (bytes.length < 33 || !bytes.subarray(0, 8).equals(pngSignature) || bytes.readUInt32BE(8) !== 13 || bytes.toString("ascii", 12, 16) !== "IHDR") return { ok: false, reason: "invalid_response" };
+  const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+  if (!width || !height || width > 4096 || height > 4096 || width * height > 8_000_000) return { ok: false, reason: "invalid_response" };
+  return { ok: true, imageBase64: bytes.toString("base64") };
+}
