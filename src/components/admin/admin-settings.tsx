@@ -133,11 +133,19 @@ export function AdminSettings() {
     setPostResult(null);
     try {
       const result = await api<{ success: boolean; count?: number; reason?: string }>("/api/admin/settings/test-deutsche-post", { method: "POST" });
+      const messages: Record<string, string> = {
+        not_configured: de ? "Bitte zuerst den API-Key speichern." : "Sla eerst de API-key op.",
+        network_error: de ? "Netzwerkfehler: Der Server konnte die Products API nicht erreichen. DNS, ausgehende HTTPS-Verbindungen und Firewall prüfen." : "Netwerkfout: de server kon de Products API niet bereiken. Controleer DNS, uitgaand HTTPS-verkeer en firewall.",
+        timeout: de ? "Zeitüberschreitung: Die Products API hat nicht rechtzeitig geantwortet. Später erneut versuchen und das Servernetzwerk prüfen." : "Time-out: de Products API antwoordde niet op tijd. Probeer later opnieuw en controleer het servernetwerk.",
+        access_denied: de ? "Zugriff abgelehnt (401/403). API-Key und Freigabe für die Products API im DHL Developer Portal prüfen." : "Toegang geweigerd (401/403). Controleer de API-key en toegang tot de Products API in het DHL-developerportaal.",
+        rate_limited: de ? "DHL begrenzt Anfragen (429). Später erneut versuchen." : "DHL beperkt aanvragen (429). Probeer het later opnieuw.",
+        provider_error: de ? "Die Products API meldet einen Serverfehler. Später erneut versuchen." : "De Products API meldt een serverfout. Probeer het later opnieuw.",
+        unexpected_status: de ? "Die Products API meldet einen unerwarteten HTTP-Status. API-Konfiguration prüfen." : "De Products API geeft een onverwachte HTTP-status. Controleer de API-configuratie.",
+        invalid_response: de ? "Die Antwort der Products API hat ein unerwartetes Format oder ist zu groß. Die Integration muss überprüft werden." : "Het antwoord van de Products API heeft een onverwacht formaat of is te groot. De integratie moet worden gecontroleerd.",
+      };
       setPostResult(result.success
         ? (de ? `Products API erreichbar: ${result.count} Produkte empfangen. Keine Portokasse- oder Bestellprüfung.` : `Products API bereikbaar: ${result.count} producten ontvangen. Geen Portokasse- of besteltest.`)
-        : result.reason === "not_configured"
-          ? (de ? "Bitte zuerst den API-Key speichern." : "Sla eerst de API-key op.")
-          : (de ? "Products API nicht erreichbar oder Antwort ungültig. API-Zugang und Servernetzwerk prüfen." : "Products API niet bereikbaar of ongeldig antwoord. Controleer API-toegang en servernetwerk."));
+        : messages[result.reason ?? ""] ?? (de ? "Test fehlgeschlagen." : "Test mislukt."));
     } catch {
       setPostResult(de ? "Test fehlgeschlagen. Bitte später erneut versuchen." : "Test mislukt. Probeer het later opnieuw.");
     } finally { setTestingPost(false); }

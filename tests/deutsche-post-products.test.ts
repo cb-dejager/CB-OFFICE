@@ -25,9 +25,9 @@ test("products client sends a read-only fixed request, and returns unselected ca
 
 test("products client rejects errors, redirects, oversized and malformed responses without leaking secrets", async () => {
   await assert.rejects(fetchProductsCatalogue("", async () => { throw new Error("should not call"); }), code("not_configured"));
-  await assert.rejects(fetchProductsCatalogue("test-key", async () => { throw new Error("test-key private"); }), (e: unknown) => code("unavailable")(e) && !(e as Error).message.includes("test-key"));
-  await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response("denied", { status: 401 })), code("unavailable"));
-  await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response(null, { status: 302, headers: { location: "https://example.invalid" } })), code("unavailable"));
+  await assert.rejects(fetchProductsCatalogue("test-key", async () => { throw new Error("test-key private"); }), (e: unknown) => code("network_error")(e) && !(e as Error).message.includes("test-key"));
+  await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response("denied", { status: 401 })), code("access_denied"));
+  await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response(null, { status: 302, headers: { location: "https://example.invalid" } })), code("unexpected_status"));
   await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response("{}", { headers: { "content-type": "text/plain" } })), code("invalid_response"));
   await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response("{}", { headers: { "content-type": "application/json", "content-length": String(9 * 1024 * 1024) } })), code("invalid_response"));
   await assert.rejects(fetchProductsCatalogue("test-key", async () => Response.json({ ...catalogue, shortSalesProducts: [{ ...catalogue.shortSalesProducts[0], grossprice: -1 }] })), code("invalid_response"));
@@ -37,4 +37,12 @@ test("products client rejects errors, redirects, oversized and malformed respons
 test("products client enforces stream size even without a content length", async () => {
   const bytes = new Uint8Array(8 * 1024 * 1024 + 1);
   await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response(bytes, { headers: { "content-type": "application/json" } })), code("invalid_response"));
+});
+
+
+test("diagnostics classify provider and network failures without exposing sensitive details", async () => {
+  for (const [status, expected] of [[403, "access_denied"], [429, "rate_limited"], [500, "provider_error"], [404, "unexpected_status"]] as const) {
+    await assert.rejects(fetchProductsCatalogue("test-key", async () => new Response("private body test-key", { status })), (e: unknown) => code(expected)(e) && !(e as Error).message.includes("test-key"));
+  }
+  await assert.rejects(fetchProductsCatalogue("test-key", async () => { throw new DOMException("private test-key", "TimeoutError"); }), code("timeout"));
 });
