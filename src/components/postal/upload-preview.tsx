@@ -13,7 +13,7 @@ import { labelledAddressHints } from "@/lib/postal/address-hints";
 const subscribeNoop = () => () => {};
 
 const MAX_FILE = 10 * 1024 * 1024;
-type Result = { text: string; pages: number };
+type Result = { text: string; pages: number; inspection: { nonA4PortraitPages: number[]; pagesWithAnnotations: number[]; hasDocumentActions: boolean } };
 type SavedDraft = { id: string; filename: string; pdfSize: number; pageCount: number; createdAt: string; senderAddress: string; recipientAddress: string; revision: number; sourceReviewedAt: string | null; sourceReviewedRevision: number | null };
 
 /** An inspection prototype, not an order or a print-ready conversion. */
@@ -207,6 +207,15 @@ export function UploadPreview() {
       </section>}
       {result && <section className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{de ? "Erkennung kontrollieren" : "Herkenning controleren"} · {result.pages} {result.pages === 1 ? (de ? "Seite" : "pagina") : (de ? "Seiten" : "pagina’s")}</h2>
+        <div className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950" role="status">
+          <p className="font-semibold">{de ? "Technische Vorprüfung (keine Druckfreigabe)" : "Technische voorcontrole (geen drukakkoord)"}</p>
+          <p>{result.inspection.nonA4PortraitPages.length
+            ? (de ? `Nicht A4-Hochformat: Seite(n) ${result.inspection.nonA4PortraitPages.join(", ")}.` : `Geen A4-staand: pagina('s) ${result.inspection.nonA4PortraitPages.join(", ")}.`)
+            : (de ? "Die Seitenmaße entsprechen A4-Hochformat." : "De paginaformaten komen overeen met A4-staand.")}</p>
+          {result.inspection.pagesWithAnnotations.length > 0 && <p>{de ? `Anmerkungen oder Formularfelder auf Seite(n) ${result.inspection.pagesWithAnnotations.join(", ")}: Darstellung beim Drucken kann abweichen.` : `Annotaties of formuliervelden op pagina('s) ${result.inspection.pagesWithAnnotations.join(", ")}: de afdruk kan afwijken.`}</p>}
+          {result.inspection.hasDocumentActions && <p>{de ? "Das PDF enthält Dokumentaktionen, die nicht ausgeführt werden." : "De PDF bevat documentacties die niet worden uitgevoerd."}</p>}
+          <p>{de ? "Ränder, Schriftarten, Bilder und vollständige Druckdarstellung sind damit nicht geprüft." : "Marges, lettertypen, afbeeldingen en volledige drukweergave zijn hiermee niet gecontroleerd."}</p>
+        </div>
         <p className="text-sm leading-relaxed text-mute">{de ? "Vorschläge können fehlen oder falsch sein. Bitte gleichen Sie alle Angaben mit dem Original ab. Änderungen werden erst gespeichert, wenn Sie den Entwurf speichern." : "Suggesties kunnen ontbreken of onjuist zijn. Vergelijk alle gegevens met het origineel. Aanpassingen worden pas opgeslagen als je het concept opslaat."}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label htmlFor="sender-hint" className="space-y-2 text-sm font-semibold"><span>{de ? "Absender" : "Verzender"}</span><textarea id="sender-hint" rows={4} maxLength={1000} disabled={saving || reviewing} value={sender} onChange={(event) => { setSender(event.target.value); setAcknowledged(false); }} className="block w-full rounded-xl border border-line p-3 font-normal" /></label>

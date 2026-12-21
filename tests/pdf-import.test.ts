@@ -22,3 +22,16 @@ test("rejects blank, invalid, oversized and excessively long PDFs", async () => 
   await assert.rejects(extractPdfText(new Uint8Array(MAX_IMPORT_BYTES + 1)), (error: unknown) => error instanceof PdfImportError && error.code === "invalid_pdf");
   await assert.rejects(extractPdfText(pdfWith(Array(21).fill("Text"))), (error: unknown) => error instanceof PdfImportError && error.code === "too_many_pages");
 });
+
+
+test("reports page format and annotations without treating inspection as print approval", async () => {
+  const pdf = new jsPDF({ format: "a4", orientation: "portrait" });
+  pdf.text("First", 20, 20);
+  pdf.link(20, 20, 20, 10, { url: "https://example.invalid/" });
+  pdf.addPage("a4", "landscape");
+  pdf.text("Second", 20, 20);
+  const inspected = await extractPdfText(new Uint8Array(pdf.output("arraybuffer")));
+  assert.deepEqual(inspected.inspection.nonA4PortraitPages, [2]);
+  assert.deepEqual(inspected.inspection.pagesWithAnnotations, [1]);
+  assert.equal(inspected.inspection.hasDocumentActions, false);
+});

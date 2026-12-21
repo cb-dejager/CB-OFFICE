@@ -23,7 +23,10 @@ test("import endpoint requires authentication and rejects invalid PDF files", as
   const valid = await request.post("/api/letter-import", { headers, multipart: { file: { name: "brief.pdf", mimeType: "application/pdf", buffer: makePdf() } } });
   expect(valid.status()).toBe(200);
   expect(valid.headers()["cache-control"]).toContain("no-store");
-  expect((await valid.json()).text).toContain("Mein eigener Brieftext.");
+  const inspected = await valid.json();
+  expect(inspected.text).toContain("Mein eigener Brieftext.");
+  expect(inspected.inspection.nonA4PortraitPages).toEqual([]);
+  expect(inspected.inspection.pagesWithAnnotations).toEqual([]);
   const blank = await request.post("/api/letter-import", { headers, multipart: { file: { name: "blank.pdf", mimeType: "application/pdf", buffer: makePdf(true) } } });
   expect(blank.status()).toBe(422);
   expect((await blank.json()).error).toBe("no_text");
@@ -58,6 +61,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await page.locator("#sender-hint").fill("Anna Meyer\nHauptstrasse 1\n10115 Berlin");
   await page.locator("#recipient-hint").fill("Beispiel GmbH\nMusterweg 3\n50667 Köln");
   await page.getByRole("button", { name: "Als concept opslaan" }).click();
+  await expect(page.getByText("Technische voorcontrole (geen drukakkoord)")).toBeVisible();
   await expect(page.getByText("Concept opgeslagen.")).toBeVisible();
   await page.getByRole("checkbox", { name: /Ik heb alle pagina/ }).check();
   await page.getByRole("button", { name: "Controle opslaan" }).click();
