@@ -142,3 +142,49 @@ test("privacy export includes only the account owner's reservation records", asy
     await db.delete(users).where(eq(users.id, f.user.id));
   }
 });
+
+test("admin diagnostics is read-only, bounded and exposes no payment or provider references", async ({ request }) => {
+  const ready = await fixture();
+  const active = await fixture();
+  const unknown = await fixture();
+  try {
+    const stripe = fakeStripe({ ...active, orderId: active.order.id, userId: active.user.id });
+    const stripe2 = fakeStripe({ ...unknown, orderId: unknown.order.id, userId: unknown.user.id });
+    expect((await reservePostageAttempt(active.job.id, stripe, account)).ok).toBe(true);
+    expect((await reservePostageAttempt(unknown.job.id, stripe2, account)).ok).toBe(true);
+    expect(await recordPostageCart(unknown.job.id, "private-cart")).toBe(true);
+    expect(await flagPostageAttemptUnknown(unknown.job.id)).toBe(true);
+    expect((await request.get("/api/admin/settings/postage-diagnostics")).status()).toBe(401);
+    expect((await request.post("/api/admin/login", { data: { password: process.env.ADMIN_PASSWORD } })).status()).toBe(200);
+    const response = await request.get("/api/admin/settings/postage-diagnostics");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const result = await response.json();
+    expect(result.truncated).toBe(false);
+    expect(result.items.map((item: { id: string }) => item.id)).not.toContain(ready.job.id);
+    const selected = result.items.filter((item: { id: string }) => [active.job.id, unknown.job.id].includes(item.id));
+    expect(selected.map((item: { state: string }) => item.state).sort()).toEqual(["attempting", "unknown"]);
+    expect(Object.keys(selected[0]).sort()).toEqual(["cartRecordedAt", "checkoutStartedAt", "id", "orderId", "startedAt", "state", "unknownAt"]);
+    expect(JSON.stringify(result)).not.toContain(active.session);
+    expect(JSON.stringify(result)).not.toContain(active.charge);
+    expect(JSON.stringify(result)).not.toContain("private-cart");
+    const [after] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, unknown.job.id));
+    expect(after.state).toBe("unknown");
+    expect(after.providerCartId).toBe("private-cart");
+    expect((await request.post("/api/admin/settings/postage-diagnostics")).status()).toBe(405);
+  } finally {
+    for (const f of [ready, active, unknown]) await db.delete(users).where(eq(users.id, f.user.id));
+  }
+});
+
+test("diagnostics truncates at 100 and indicates additional rows", async ({ request }) => {
+  const f = await fixture();
+  try {
+    const rows = await db.insert(orders).values(Array.from({ length: 101 }, (_, i) => ({ userId: f.user.id, carrier: "deutschepost", shippingMethod: "standard", amountCents: 495, currency: "EUR", status: "paid", paymentMethod: "card", stripeSessionId: `cs_test_${randomUUID()}`, snapshot: f.order.snapshot, paidAt: new Date(), trackingCode: `${i}` }))).returning({ id: orders.id, session: orders.stripeSessionId });
+    await db.insert(postalPostageJobs).values(rows.map((row) => ({ orderId: row.id, stripeSessionId: row.session!, state: "attempting", startedAt: new Date(), paymentIntentId: `pi_${randomUUID()}`, chargeId: `ch_${randomUUID()}` })));
+    expect((await request.post("/api/admin/login", { data: { password: process.env.ADMIN_PASSWORD } })).status()).toBe(200);
+    const data = await (await request.get("/api/admin/settings/postage-diagnostics")).json();
+    expect(data.items).toHaveLength(100);
+    expect(data.truncated).toBe(true);
+  } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
+});

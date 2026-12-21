@@ -28,6 +28,7 @@ import type { SystemSettingsDto } from "@/lib/types";
 import { DeutschePostCatalogue } from "@/components/admin/deutsche-post-catalogue";
 import { DeutschePostDryRun } from "@/components/admin/deutsche-post-dry-run";
 import { InternetmarkeFormats } from "@/components/admin/internetmarke-formats";
+import { PostageDiagnostics } from "@/components/admin/postage-diagnostics";
 import { InternetmarkePreview } from "@/components/admin/internetmarke-preview";
 
 type DeutschePostField = "deutschePostClientId" | "deutschePostClientSecret" | "deutschePostUsername" | "deutschePostPassword";
@@ -412,6 +413,7 @@ export function AdminSettings() {
           </div>
           <InternetmarkeFormats key={`formats-${settings?.updatedAt ?? "unconfigured"}`} de={de} disabled={saving || !settings?.deutschePostClientIdConfigured || !settings?.deutschePostClientSecretConfigured || !settings?.deutschePostUsernameConfigured || !settings?.deutschePostPasswordConfigured} />
           <InternetmarkePreview key={`preview-${settings?.updatedAt ?? "unconfigured"}`} de={de} disabled={saving || !settings?.deutschePostClientIdConfigured || !settings?.deutschePostClientSecretConfigured || !settings?.deutschePostUsernameConfigured || !settings?.deutschePostPasswordConfigured} />
+          <PostageDiagnostics de={de} />
           <DeutschePostCatalogue de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
           <DeutschePostDryRun de={de} disabled={saving || !settings?.deutschePostClientIdConfigured} />
         </Card>
