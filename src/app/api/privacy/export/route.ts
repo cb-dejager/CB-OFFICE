@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, contacts, deadlines, letters, orders, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, users } from "@/db/schema";
+import { clientProfiles, contacts, deadlines, letters, orders, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 
@@ -23,7 +23,7 @@ export async function GET() {
     .where(eq(users.id, user.id))
     .limit(1);
 
-  const [letterRows, contactRows, profileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows] = await Promise.all([
+  const [letterRows, contactRows, profileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows, postageJobRows] = await Promise.all([
     db.select().from(letters).where(eq(letters.userId, user.id)).orderBy(desc(letters.updatedAt)),
     db.select().from(contacts).where(eq(contacts.userId, user.id)),
     db.select().from(clientProfiles).where(eq(clientProfiles.userId, user.id)),
@@ -32,6 +32,7 @@ export async function GET() {
     db.select().from(uploadedLetterDrafts).where(eq(uploadedLetterDrafts.userId, user.id)).orderBy(desc(uploadedLetterDrafts.createdAt)),
     db.select({ snapshot: uploadedLetterSnapshots }).from(uploadedLetterSnapshots).innerJoin(uploadedLetterDrafts, eq(uploadedLetterSnapshots.draftId, uploadedLetterDrafts.id)).where(eq(uploadedLetterDrafts.userId, user.id)),
     db.select({ preview: uploadedLetterPreviews }).from(uploadedLetterPreviews).innerJoin(uploadedLetterDrafts, eq(uploadedLetterPreviews.draftId, uploadedLetterDrafts.id)).where(eq(uploadedLetterDrafts.userId, user.id)),
+    db.select({ job: postalPostageJobs }).from(postalPostageJobs).innerJoin(orders, eq(postalPostageJobs.orderId, orders.id)).where(eq(orders.userId, user.id)),
   ]);
 
   return NextResponse.json(
@@ -45,6 +46,7 @@ export async function GET() {
       contacts: contactRows,
       clientProfiles: profileRows,
       orders: orderRows,
+      postalPostageJobs: postageJobRows.map(({ job }) => job),
       deadlines: deadlineRows,
       // JSON has no binary type. Base64 preserves the exact bytes for portable export.
       uploadedLetterSnapshots: snapshotRows.map(({ snapshot }) => snapshot),

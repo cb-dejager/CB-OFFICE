@@ -279,9 +279,12 @@ export const postalPostageJobs = pgTable("postal_postage_jobs", {
   stripeSessionId: varchar("stripe_session_id", { length: 255 }).notNull(),
   paymentIntentId: varchar("payment_intent_id", { length: 255 }),
   chargeId: varchar("charge_id", { length: 255 }),
-  /** ready | attempting | unknown. No automatic transition back to ready. */
+  /** ready | attempting | cart_ready | checkout_started | unknown. No automatic retry. */
   state: varchar("state", { length: 20 }).notNull().default("ready"),
   startedAt: timestamp("started_at", { withTimezone: true }),
+  providerCartId: varchar("provider_cart_id", { length: 18 }),
+  cartRecordedAt: timestamp("cart_recorded_at", { withTimezone: true }),
+  checkoutStartedAt: timestamp("checkout_started_at", { withTimezone: true }),
   unknownAt: timestamp("unknown_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -289,7 +292,13 @@ export const postalPostageJobs = pgTable("postal_postage_jobs", {
   uniqueIndex("postal_postage_jobs_session_idx").on(table.stripeSessionId),
   uniqueIndex("postal_postage_jobs_intent_idx").on(table.paymentIntentId),
   uniqueIndex("postal_postage_jobs_charge_idx").on(table.chargeId),
-  check("postal_postage_jobs_state_check", sql`(${table.state} = 'ready' AND ${table.startedAt} IS NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NULL AND ${table.chargeId} IS NULL) OR (${table.state} = 'attempting' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL) OR (${table.state} = 'unknown' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NOT NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL)`),
+  uniqueIndex("postal_postage_jobs_cart_idx").on(table.providerCartId),
+  check("postal_postage_jobs_state_check", sql`
+    (${table.state} = 'ready' AND ${table.startedAt} IS NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NULL AND ${table.chargeId} IS NULL AND ${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'attempting' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'cart_ready' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL AND ${table.checkoutStartedAt} IS NULL)
+    OR (${table.state} = 'checkout_started' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL AND ${table.checkoutStartedAt} IS NOT NULL)
+    OR (${table.state} = 'unknown' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NOT NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ((${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL) OR (${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL)))`),
 ]);
 
 export const clientProfiles = pgTable(

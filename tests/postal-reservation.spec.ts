@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { expect, test } from "@playwright/test";
+import { expect, test, request as playwrightRequest } from "@playwright/test";
 import type Stripe from "stripe";
 import { db } from "../src/db";
 import { orders, postalPostageJobs, users } from "../src/db/schema";
-import { flagPostageAttemptUnknown, reservePostageAttempt } from "../src/lib/postal/postage-reservation";
+import { beginPostageCheckout, flagPostageAttemptUnknown, recordPostageCart, reservePostageAttempt } from "../src/lib/postal/postage-reservation";
 
 const account = "acct_SyntheticOnly";
 const uuidpart = () => randomUUID().replace(/-/g, "");
@@ -68,5 +68,77 @@ test("the same Stripe charge cannot reserve two jobs and deletion cascades", asy
   } finally {
     await db.delete(users).where(eq(users.id, a.user.id));
     await db.delete(users).where(eq(users.id, b.user.id));
+  }
+});
+
+
+test("a recorded cart is unique and checkout can be started only once", async () => {
+  const a = await fixture();
+  const b = await fixture();
+  try {
+    const stripeA = fakeStripe({ ...a, orderId: a.order.id, userId: a.user.id });
+    const stripeB = fakeStripe({ ...b, orderId: b.order.id, userId: b.user.id });
+    expect(await reservePostageAttempt(a.job.id, stripeA, account)).toEqual({ ok: true });
+    expect(await reservePostageAttempt(b.job.id, stripeB, account)).toEqual({ ok: true });
+    expect(await recordPostageCart(a.job.id, "bad&cart")).toBe(false);
+    expect(await recordPostageCart(a.job.id, "cart-123")).toBe(true);
+    expect(await recordPostageCart(a.job.id, "different")).toBe(false);
+    expect(await recordPostageCart(b.job.id, "cart-123")).toBe(false);
+    const results = await Promise.all(Array.from({ length: 10 }, () => beginPostageCheckout(a.job.id, stripeA, account)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const [row] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, a.job.id));
+    expect(row).toMatchObject({ state: "checkout_started", providerCartId: "cart-123" });
+    expect(row.cartRecordedAt).toBeTruthy();
+    expect(row.checkoutStartedAt).toBeTruthy();
+    expect(await flagPostageAttemptUnknown(a.job.id)).toBe(true);
+    expect(await beginPostageCheckout(a.job.id, stripeA, account)).toBe(false);
+    const [unknown] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, a.job.id));
+    expect(unknown).toMatchObject({ state: "unknown", providerCartId: "cart-123" });
+    expect(unknown.checkoutStartedAt).toBeTruthy();
+  } finally {
+    await db.delete(users).where(eq(users.id, a.user.id));
+    await db.delete(users).where(eq(users.id, b.user.id));
+  }
+});
+
+test("checkout rechecks payment and refuses cancelled or changed orders", async () => {
+  const f = await fixture();
+  try {
+    const stripe = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id });
+    expect(await reservePostageAttempt(f.job.id, stripe, account)).toEqual({ ok: true });
+    expect(await recordPostageCart(f.job.id, "cart-456")).toBe(true);
+    expect(await beginPostageCheckout(f.job.id, fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id, paid: false }), account)).toBe(false);
+    const racing = fakeStripe({ ...f, orderId: f.order.id, userId: f.user.id, beforeReturn: async () => { await db.update(orders).set({ status: "cancelled" }).where(eq(orders.id, f.order.id)); } });
+    expect(await beginPostageCheckout(f.job.id, racing, account)).toBe(false);
+    const [job] = await db.select().from(postalPostageJobs).where(eq(postalPostageJobs.id, f.job.id));
+    expect(job.state).toBe("cart_ready");
+    expect(job.checkoutStartedAt).toBeNull();
+  } finally { await db.delete(users).where(eq(users.id, f.user.id)); }
+});
+
+test("privacy export includes only the account owner's reservation records", async ({ request }) => {
+  const f = await fixture();
+  let firstId = ""; let secondId = "";
+  const other = await playwrightRequest.newContext({ baseURL: "http://localhost:3000" });
+  try {
+    const one = await request.post("/api/auth/register", { data: { name: "Privacy Fixture", email: `privacy-${randomUUID()}@example.invalid`, password: randomUUID() } });
+    expect(one.status()).toBe(201);
+    firstId = (await one.json()).user.id;
+    const two = await other.post("/api/auth/register", { data: { name: "Other Fixture", email: `privacy-${randomUUID()}@example.invalid`, password: randomUUID() } });
+    expect(two.status()).toBe(201);
+    secondId = (await two.json()).user.id;
+    await db.update(orders).set({ userId: firstId }).where(eq(orders.id, f.order.id));
+    const own = await request.get("/api/privacy/export");
+    expect(own.status()).toBe(200);
+    const ownData = await own.json();
+    expect(ownData.postalPostageJobs).toHaveLength(1);
+    expect(ownData.postalPostageJobs[0].id).toBe(f.job.id);
+    const otherData = await (await other.get("/api/privacy/export")).json();
+    expect(otherData.postalPostageJobs).toEqual([]);
+  } finally {
+    await other.dispose();
+    if (firstId) await db.delete(users).where(eq(users.id, firstId));
+    if (secondId) await db.delete(users).where(eq(users.id, secondId));
+    await db.delete(users).where(eq(users.id, f.user.id));
   }
 });
