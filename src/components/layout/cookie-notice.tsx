@@ -52,7 +52,7 @@ export function CookieNotice() {
     <aside
       role="region"
       aria-label={t("cookie.title")}
-      className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-xl rounded-2xl border border-line bg-white/95 p-4 shadow-[0_18px_60px_-30px_rgba(21,31,61,0.55)] backdrop-blur sm:inset-x-6 sm:p-5"
+      className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-xl rounded-2xl border border-line bg-white/95 p-4 shadow-[0_18px_60px_-30px_rgba(21,31,61,0.55)] backdrop-blur sm:inset-x-6 sm:p-5"
     >
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mute">
         {t("cookie.title")}

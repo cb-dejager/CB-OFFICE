@@ -15,6 +15,7 @@ import {
   Menu,
   Package,
   ShieldCheck,
+  Send,
   Sparkles,
   UserRound,
   Users,
@@ -27,6 +28,7 @@ import { AgendaEditor } from "@/components/agenda/deadline-editor";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { ReadinessNotice } from "@/components/layout/readiness-notice";
+import { BottomDock } from "@/components/layout/bottom-dock";
 import { CookieNotice } from "@/components/layout/cookie-notice";
 import { BrandMark } from "@/components/layout/marketing-shell";
 import { api, clearFallbackSessionToken } from "@/lib/api-client";
@@ -88,6 +90,10 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
       <p className="px-3 pb-2 pt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-faint">
         {t("nav.sectionMain")}
       </p>
+      <Link href="/start" onClick={onNavigate} className="group flex min-h-10 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] font-semibold text-ink-2 transition hover:bg-brand-50 hover:text-accent">
+        <Send className="h-[18px] w-[18px] text-mute" aria-hidden="true" />
+        {locale === "de" ? "Senden" : "Versturen"}
+      </Link>
       {mainNav.map((item) => {
         const active = isActive(item.href);
         const Icon = item.icon;
@@ -255,12 +261,13 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
         </div>
       ) : null}
 
-      <div className="lg:pl-72">
+      <div className="pb-28 lg:pb-0 lg:pl-72">
         <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
           <ReadinessNotice />
           {children}
         </main>
       </div>
+      <div className="lg:hidden"><BottomDock signedIn /></div>
     </div>
   );
 }
