@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
-import { fetchProductsCatalogue, ProductsApiError } from "@/lib/postal/deutsche-post/products";
+import { checkProductsConnection, ProductsApiError } from "@/lib/postal/deutsche-post/products";
 import { getResolvedSettings } from "@/lib/system-settings";
 import { rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 
@@ -16,8 +16,8 @@ export async function POST(req: Request) {
   const { deutschePostClientId } = await getResolvedSettings();
   if (!deutschePostClientId) return NextResponse.json({ success: false, reason: "not_configured" }, { headers: { "Cache-Control": "private, no-store" } });
   try {
-    const catalogue = await fetchProductsCatalogue(deutschePostClientId);
-    return NextResponse.json({ success: true, count: catalogue.shortSalesProducts.length }, { headers: { "Cache-Control": "private, no-store" } });
+    const { count } = await checkProductsConnection(deutschePostClientId);
+    return NextResponse.json({ success: true, count }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const reason = error instanceof ProductsApiError ? error.code : "network_error";
     return NextResponse.json({ success: false, reason }, { headers: { "Cache-Control": "private, no-store" } });

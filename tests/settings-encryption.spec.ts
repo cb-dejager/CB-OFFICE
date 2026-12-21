@@ -120,7 +120,7 @@ test("admin can save and remove Deutsche Post credentials without showing them a
     await expect(page.locator("#deutschePostClientId")).toHaveValue("");
     await page.route("**/api/admin/settings/test-deutsche-post", (route) => route.fulfill({ json: { success: true, count: 123 } }));
     await page.getByRole("button", { name: "Products API testen" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "123 Produkte empfangen" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "123 Produkteinträge empfangen" })).toBeVisible();
     await page.unroute("**/api/admin/settings/test-deutsche-post");
     await page.route("**/api/admin/settings/test-deutsche-post", (route) => route.fulfill({ json: { success: false, reason: "access_denied" } }));
     await page.getByRole("button", { name: "Products API testen" }).click();
