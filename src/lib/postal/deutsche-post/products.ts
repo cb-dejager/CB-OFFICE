@@ -8,40 +8,21 @@ import { z } from "zod";
 const PRODUCTS_URL = "https://api-eu.dhl.com/post/de/information/products/v1/products?profile=IM-PARTNER&shortVersion=true";
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
-const productSchema = z.object({
-  productid: z.string().min(1).max(100),
-  extProductid: z.string().min(1).max(100),
-  extProductname: z.string().min(1).max(500),
-  transport: z.string().min(1).max(100),
-  startDate: z.string().min(1).max(50),
-  endDate: z.string().min(1).max(50),
-  startdatePrice: z.string().min(1).max(50),
-  grossprice: z.number().finite().nonnegative(),
-  currency: z.string().min(1).max(10),
-  minLength: z.number().finite().nonnegative().optional(),
-  maxLength: z.number().finite().nonnegative().optional(),
-  minWidth: z.number().finite().nonnegative().optional(),
-  maxWidth: z.number().finite().nonnegative().optional(),
-  minHeight: z.number().finite().nonnegative().optional(),
-  maxHeight: z.number().finite().nonnegative().optional(),
-  minWeight: z.number().finite().nonnegative().optional(),
-  maxWeight: z.number().finite().nonnegative().optional(),
-});
+// This operation is a connectivity check only: neither the example nor the
+// OpenAPI schema guarantees the full set of fields on every catalogue entry.
+// Never use this shallow structural check for pricing or product selection.
 const catalogueSchema = z.object({
-  type: z.literal("PwsProducts"),
-  date: z.string().min(1).max(100),
-  shortSalesProducts: z.array(productSchema).max(20_000),
+  shortSalesProducts: z.array(z.record(z.string(), z.unknown())).max(20_000),
 });
-export type ProductsCatalogue = z.infer<typeof catalogueSchema>;
 
 export class ProductsApiError extends Error {
-  constructor(public readonly code: "not_configured" | "network_error" | "timeout" | "access_denied" | "rate_limited" | "provider_error" | "unexpected_status" | "invalid_response") {
+  constructor(public readonly code: "not_configured" | "network_error" | "timeout" | "access_denied" | "rate_limited" | "provider_error" | "unexpected_status" | "unexpected_content_type" | "response_too_large" | "invalid_json" | "unexpected_catalogue") {
     super(`Deutsche Post products: ${code}`);
   }
 }
 
 /** No secrets or response bodies are exposed in errors. No redirects or retries. */
-export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fetch = fetch): Promise<ProductsCatalogue> {
+export async function checkProductsConnection(apiKey: string, fetcher: typeof fetch = fetch): Promise<{ count: number }> {
   if (!apiKey || apiKey !== apiKey.trim() || /[\r\n]/.test(apiKey)) throw new ProductsApiError("not_configured");
   let response: Response;
   try {
@@ -59,10 +40,11 @@ export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fet
     if (response.status >= 500) throw new ProductsApiError("provider_error");
     throw new ProductsApiError("unexpected_status");
   }
-  if (!/^application\/(?:[\w.+-]*\+)?json(?:\s*;|\s*$)/i.test(response.headers.get("content-type") ?? "")) throw new ProductsApiError("invalid_response");
+  if (!/^application\/(?:[\w.+-]*\+)?json(?:\s*;|\s*$)/i.test(response.headers.get("content-type") ?? "")) throw new ProductsApiError("unexpected_content_type");
   const length = response.headers.get("content-length");
-  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_RESPONSE_BYTES)) throw new ProductsApiError("invalid_response");
-  if (!response.body) throw new ProductsApiError("invalid_response");
+  if (length !== null && !/^\d+$/.test(length)) throw new ProductsApiError("unexpected_catalogue");
+  if (length !== null && Number(length) > MAX_RESPONSE_BYTES) throw new ProductsApiError("response_too_large");
+  if (!response.body) throw new ProductsApiError("unexpected_catalogue");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -73,7 +55,7 @@ export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fet
       size += value.byteLength;
       if (size > MAX_RESPONSE_BYTES) {
         await reader.cancel().catch(() => undefined);
-        throw new ProductsApiError("invalid_response");
+        throw new ProductsApiError("response_too_large");
       }
       chunks.push(value);
     }
@@ -83,8 +65,8 @@ export async function fetchProductsCatalogue(apiKey: string, fetcher: typeof fet
   } finally { reader.releaseLock(); }
   let parsed: unknown;
   try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
-  catch { throw new ProductsApiError("invalid_response"); }
+  catch { throw new ProductsApiError("invalid_json"); }
   const result = catalogueSchema.safeParse(parsed);
-  if (!result.success) throw new ProductsApiError("invalid_response");
-  return result.data;
+  if (!result.success) throw new ProductsApiError("unexpected_catalogue");
+  return { count: result.data.shortSalesProducts.length };
 }

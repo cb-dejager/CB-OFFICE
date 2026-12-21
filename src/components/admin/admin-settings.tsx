@@ -141,10 +141,14 @@ export function AdminSettings() {
         rate_limited: de ? "DHL begrenzt Anfragen (429). Später erneut versuchen." : "DHL beperkt aanvragen (429). Probeer het later opnieuw.",
         provider_error: de ? "Die Products API meldet einen Serverfehler. Später erneut versuchen." : "De Products API meldt een serverfout. Probeer het later opnieuw.",
         unexpected_status: de ? "Die Products API meldet einen unerwarteten HTTP-Status. API-Konfiguration prüfen." : "De Products API geeft een onverwachte HTTP-status. Controleer de API-configuratie.",
-        invalid_response: de ? "Die Antwort der Products API hat ein unerwartetes Format oder ist zu groß. Die Integration muss überprüft werden." : "Het antwoord van de Products API heeft een onverwacht formaat of is te groot. De integratie moet worden gecontroleerd.",
+        unexpected_content_type: de ? "Die Products API hat keinen JSON-Inhaltstyp gemeldet." : "De Products API gaf geen JSON-contenttype terug.",
+        response_too_large: de ? "Die Antwort der Products API überschreitet das Limit von 8 MiB." : "Het antwoord van de Products API overschrijdt de limiet van 8 MiB.",
+        invalid_json: de ? "Die Antwort der Products API enthält kein gültiges JSON." : "Het antwoord van de Products API bevat geen geldige JSON.",
+        unexpected_catalogue: de ? "Die JSON-Antwort enthält keine gültige Produktliste im erwarteten Format." : "Het JSON-antwoord bevat geen geldige productlijst in het verwachte formaat.",
+        invalid_response: de ? "Das Antwortformat ist ungültig oder die Antwort ist zu groß." : "Het antwoordformaat is ongeldig of het antwoord is te groot.",
       };
       setPostResult(result.success
-        ? (de ? `Products API erreichbar: ${result.count} Produkte empfangen. Keine Portokasse- oder Bestellprüfung.` : `Products API bereikbaar: ${result.count} producten ontvangen. Geen Portokasse- of besteltest.`)
+        ? (de ? `Products API erreichbar: ${result.count} Produkteinträge empfangen. Keine Preis-, Portokasse- oder Bestellprüfung.` : `Products API bereikbaar: ${result.count} productvermeldingen ontvangen. Geen prijs-, Portokasse- of besteltest.`)
         : messages[result.reason ?? ""] ?? (de ? "Test fehlgeschlagen." : "Test mislukt."));
     } catch {
       setPostResult(de ? "Test fehlgeschlagen. Bitte später erneut versuchen." : "Test mislukt. Probeer het later opnieuw.");
