@@ -30,6 +30,10 @@ export interface ResolvedSystemSettings {
   stripeVerifiedAt: string | null;
   stripeWebhookVerifiedAt: string | null;
   smtpVerifiedAt: string | null;
+  deutschePostClientId: string | null;
+  deutschePostClientSecret: string | null;
+  deutschePostUsername: string | null;
+  deutschePostPassword: string | null;
   stripePublishableKey: string | null;
   stripeSecretKey: string | null;
   stripeWebhookSecret: string | null;
@@ -124,6 +128,12 @@ export async function getResolvedSettings(): Promise<ResolvedSystemSettings> {
     stripeVerifiedAt: dbRow?.stripeVerifiedAt?.toISOString() ?? null,
     stripeWebhookVerifiedAt: dbRow?.stripeWebhookVerifiedAt?.toISOString() ?? null,
     smtpVerifiedAt: dbRow?.smtpVerifiedAt?.toISOString() ?? null,
+    // These credentials never fall back to environment variables: clearing a
+    // field really removes it and cannot silently select a different account.
+    deutschePostClientId: readSecret(dbRow?.deutschePostClientId),
+    deutschePostClientSecret: readSecret(dbRow?.deutschePostClientSecret),
+    deutschePostUsername: readSecret(dbRow?.deutschePostUsername),
+    deutschePostPassword: readSecret(dbRow?.deutschePostPassword),
     stripePublishableKey:
       dbRow?.stripePublishableKey ||
       process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ||
@@ -183,6 +193,10 @@ export async function getSystemSettingsDto(): Promise<SystemSettingsDto> {
     openaiApiKeyMasked: maskSecret(s.openaiApiKey),
     openaiModel: s.openaiModel,
     openaiVerifiedAt: s.openaiVerifiedAt,
+    deutschePostClientIdConfigured: Boolean(s.deutschePostClientId),
+    deutschePostClientSecretConfigured: Boolean(s.deutschePostClientSecret),
+    deutschePostUsernameConfigured: Boolean(s.deutschePostUsername),
+    deutschePostPasswordConfigured: Boolean(s.deutschePostPassword),
     stripeConfigured: Boolean(s.stripeSecretKey),
     stripeLiveMode: Boolean(s.stripeSecretKey?.startsWith("sk_live_")),
     stripeWebhookConfigured: Boolean(s.stripeWebhookSecret),

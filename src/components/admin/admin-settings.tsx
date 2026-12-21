@@ -26,6 +26,10 @@ import {
 import { api, describeError } from "@/lib/api-client";
 import type { SystemSettingsDto } from "@/lib/types";
 
+type DeutschePostField = "deutschePostClientId" | "deutschePostClientSecret" | "deutschePostUsername" | "deutschePostPassword";
+const emptyDeutschePost = (): Record<DeutschePostField, string> => ({ deutschePostClientId: "", deutschePostClientSecret: "", deutschePostUsername: "", deutschePostPassword: "" });
+const noDeutschePostClears = (): Record<DeutschePostField, boolean> => ({ deutschePostClientId: false, deutschePostClientSecret: false, deutschePostUsername: false, deutschePostPassword: false });
+
 const VERIFIED_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const recentlyVerified = (value: string | null | undefined) => {
   if (!value) return false;
@@ -34,7 +38,8 @@ const recentlyVerified = (value: string | null | undefined) => {
 };
 
 export function AdminSettings() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const de = locale === "de";
   const toast = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -58,6 +63,8 @@ export function AdminSettings() {
   const [openaiApiKey, setOpenaiApiKey] = useState("");
   const [openaiModel, setOpenaiModel] = useState("gpt-4o");
   const [ollamaModel, setOllamaModel] = useState("");
+  const [deutschePost, setDeutschePost] = useState(emptyDeutschePost);
+  const [clearDeutschePost, setClearDeutschePost] = useState(noDeutschePostClears);
   const [stripePublishableKey, setStripePublishableKey] = useState("");
   const [stripeSecretKey, setStripeSecretKey] = useState("");
   const [stripeWebhookSecret, setStripeWebhookSecret] = useState("");
@@ -131,6 +138,10 @@ export function AdminSettings() {
           ollamaModel: ollamaModel.trim(),
           openaiApiKey: openaiApiKey.includes("••••") ? undefined : openaiApiKey.trim(),
           openaiModel: openaiModel.trim() || undefined,
+          deutschePostClientId: clearDeutschePost.deutschePostClientId ? "" : deutschePost.deutschePostClientId.trim() || undefined,
+          deutschePostClientSecret: clearDeutschePost.deutschePostClientSecret ? "" : deutschePost.deutschePostClientSecret || undefined,
+          deutschePostUsername: clearDeutschePost.deutschePostUsername ? "" : deutschePost.deutschePostUsername.trim() || undefined,
+          deutschePostPassword: clearDeutschePost.deutschePostPassword ? "" : deutschePost.deutschePostPassword || undefined,
           stripePublishableKey: stripePublishableKey.trim() || undefined,
           stripeSecretKey: stripeSecretKey.includes("••••") ? undefined : stripeSecretKey.trim(),
           stripeWebhookSecret: stripeWebhookSecret.includes("••••") ? undefined : stripeWebhookSecret.trim(),
@@ -156,6 +167,8 @@ export function AdminSettings() {
       setOpenAITestResult(null);
       setOllamaTestResult(null);
       setStripeTestResult(null);
+      setDeutschePost(emptyDeutschePost());
+      setClearDeutschePost(noDeutschePostClears());
       setStripeSecretKey(updated.stripeSecretKeyMasked);
       setStripeWebhookSecret(updated.stripeWebhookSecretMasked);
       setSmtpPass(updated.smtpPassMasked);
@@ -261,7 +274,7 @@ export function AdminSettings() {
       <PageHeader
         eyebrow="Systeem & Credentials"
         title="Systeeminstellingen"
-        description="Beheer OpenAI/Ollama, Stripe en SMTP. Ollama gebruikt uitsluitend de serverinterne OLLAMA_BASE_URL; providerwissels vallen niet automatisch terug op een andere dienst."
+        description="Beheer OpenAI/Ollama, Stripe, SMTP en de voorbereidende Deutsche Post-instellingen. Ollama gebruikt uitsluitend de serverinterne OLLAMA_BASE_URL; providerwissels vallen niet automatisch terug op een andere dienst."
       />
 
       {settings?.settingsEncryptionBroken ? (
@@ -313,6 +326,29 @@ export function AdminSettings() {
           <p className="text-xs text-mute">Sla wijzigingen onderaan eerst op. De Ollama-test controleert of het model al aanwezig is en een korte tekst-/JSON-test uitvoert; er wordt niets gedownload. Scans worden vóór de tekst-AI lokaal met OCR verwerkt.</p>
           {openAITestResult ? <p role="status" className={`rounded-xl p-3 text-xs font-medium ${openAITestResult.success ? "bg-mint text-mint-deep" : "bg-[#fff1f2] text-[#be123c]"}`}>{openAITestResult.message}</p> : null}
           {ollamaTestResult ? <p role="status" className={`rounded-xl p-3 text-xs font-medium ${ollamaTestResult.success ? "bg-mint text-mint-deep" : "bg-[#fff1f2] text-[#be123c]"}`}>{ollamaTestResult.message}</p> : null}
+        </Card>
+
+        <Card id="deutsche-post" className="scroll-mt-24 space-y-6 p-6 sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
+            <div><h2 className="text-base font-bold text-ink">Deutsche Post INTERNETMARKE / Products API</h2>
+              <p className="mt-1 text-xs leading-relaxed text-mute">{de ? "Zugangsdaten für das Developer-Portal und die Portokasse. Sie werden verschlüsselt gespeichert und nicht wieder angezeigt." : "Gegevens voor het developerportaal en de Portokasse. Ze worden versleuteld opgeslagen en niet opnieuw getoond."}</p></div>
+            <Badge tone="warning">{de ? "Nicht getestet · nicht aktiv" : "Niet getest · niet actief"}</Badge>
+          </div>
+          <p className="text-sm leading-relaxed text-mute">{de ? "Nur vorbereitende Einstellungen: Es besteht noch keine Verbindung zu Bestellungen. Es werden keine Portomarken gekauft. Eine Entwickler-Portokasse ist keine Produktions-Umgebung; die Geschäftsanwendung muss im jeweiligen Portokasse-Konto freigegeben sein." : "Alleen voorbereidende instellingen: er is nog geen koppeling met bestellingen. Er worden geen postzegels gekocht. Een ontwikkel-Portokasse is niet voor productie; de zakelijke applicatie moet in de betreffende Portokasse zijn goedgekeurd."}</p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {([
+              { key: "deutschePostClientId", label: "API client ID / API key", configured: settings?.deutschePostClientIdConfigured, hint: de ? "Aus dem DHL Developer Portal; auch für Products API." : "Uit het DHL-developerportaal; ook voor de Products API." },
+              { key: "deutschePostClientSecret", label: "API client secret", configured: settings?.deutschePostClientSecretConfigured, hint: de ? "Das Secret zur API-App." : "Het secret bij de API-app." },
+              { key: "deutschePostUsername", label: de ? "Portokasse-Benutzername" : "Portokasse-gebruikersnaam", configured: settings?.deutschePostUsernameConfigured, hint: de ? "Zugang zur freigegebenen Portokasse." : "Login voor de goedgekeurde Portokasse." },
+              { key: "deutschePostPassword", label: de ? "Portokasse-Passwort" : "Portokasse-wachtwoord", configured: settings?.deutschePostPasswordConfigured, hint: de ? "Laut API-Spezifikation maximal 22 Zeichen." : "Volgens de API-specificatie maximaal 22 tekens." },
+            ] as const).map(({ key, label, configured, hint }) => <div key={key} className="space-y-2">
+              <Field label={label} htmlFor={key} hint={hint}>
+                <Input id={key} type="password" autoComplete="new-password" maxLength={key === "deutschePostPassword" ? 22 : key === "deutschePostClientSecret" ? 1000 : 255} value={deutschePost[key]} disabled={saving || clearDeutschePost[key]} onChange={(event) => setDeutschePost((current) => ({ ...current, [key]: event.target.value }))} placeholder={configured ? (de ? "Gespeichert – leer lassen zum Behalten" : "Opgeslagen – leeg laten om te behouden") : (de ? "Nicht gespeichert" : "Niet opgeslagen")} />
+              </Field>
+              {configured && <label className="flex items-center gap-2 text-xs text-mute"><input type="checkbox" checked={clearDeutschePost[key]} disabled={saving} onChange={(event) => setClearDeutschePost((current) => ({ ...current, [key]: event.target.checked }))} />{de ? `${label} beim Speichern löschen` : `${label} verwijderen bij opslaan`}</label>}
+            </div>)}
+          </div>
+          <p className="text-xs text-mute">{de ? "Leere Felder behalten vorhandene Werte; zum Entfernen das jeweilige Kontrollkästchen markieren und unten speichern. Es wird kein Verbindungstest durchgeführt." : "Lege velden behouden bestaande waarden; vink voor verwijderen het betreffende vakje aan en sla onderaan op. Er wordt geen verbindingstest uitgevoerd."}</p>
         </Card>
 
         {/* Stripe Configuration */}

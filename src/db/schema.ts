@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgTable,
@@ -179,6 +180,18 @@ export const uploadedLetterDrafts = pgTable("uploaded_letter_drafts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("uploaded_letter_drafts_user_idx").on(table.userId)]);
 
+/** Historical source snapshot only; never a print approval or paid-order artifact. */
+export const uploadedLetterSnapshots = pgTable("uploaded_letter_snapshots", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  draftId: uuid("draft_id").notNull().references(() => uploadedLetterDrafts.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  sourceSha256: varchar("source_sha256", { length: 64 }).notNull(),
+  senderAddress: text("sender_address").notNull(),
+  recipientAddress: text("recipient_address").notNull(),
+  sourceReviewedAt: timestamp("source_reviewed_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("uploaded_letter_snapshots_draft_revision_idx").on(table.draftId, table.revision)]);
+
 export const contacts = pgTable(
   "contacts",
   {
@@ -326,6 +339,11 @@ export const systemSettings = pgTable("system_settings", {
   openaiApiKey: text("openai_api_key"),
   openaiModel: varchar("openai_model", { length: 100 }).default("gpt-4o"),
   openaiVerifiedAt: timestamp("openai_verified_at", { withTimezone: true }),
+  /** Deutsche Post INTERNETMARKE API + Portokasse credentials, encrypted at rest. */
+  deutschePostClientId: text("deutsche_post_client_id"),
+  deutschePostClientSecret: text("deutsche_post_client_secret"),
+  deutschePostUsername: text("deutsche_post_username"),
+  deutschePostPassword: text("deutsche_post_password"),
   stripePublishableKey: varchar("stripe_publishable_key", { length: 255 }),
   stripeSecretKey: text("stripe_secret_key"),
   stripeWebhookSecret: text("stripe_webhook_secret"),

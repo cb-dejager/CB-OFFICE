@@ -71,6 +71,20 @@
       "when": 1797828503346,
       "tag": "0009_tranquil_ultron",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797830362260,
+      "tag": "0010_motionless_stranger",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797832317804,
+      "tag": "0011_legal_wither",
+      "breakpoints": true
     }
   ]
 }

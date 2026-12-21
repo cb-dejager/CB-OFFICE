@@ -35,7 +35,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
     let scrollTimer: number | undefined;
     const selectSettingsFromHash = () => {
       const hash = window.location.hash;
-      if (!["#openai", "#stripe", "#smtp"].includes(hash)) return;
+      if (!["#openai", "#stripe", "#smtp", "#deutsche-post"].includes(hash)) return;
       setAdminTab("settings");
       window.clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
@@ -51,7 +51,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
   useEffect(() => {
     if (view.screen !== "open" || adminTab !== "settings") return;
     const target = window.location.hash.slice(1);
-    if (!["openai", "stripe", "smtp"].includes(target)) return;
+    if (!["openai", "stripe", "smtp", "deutsche-post"].includes(target)) return;
     const timer = window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
     return () => window.clearTimeout(timer);
   }, [view.screen, adminTab]);
