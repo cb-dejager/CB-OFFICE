@@ -34,8 +34,23 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Account aanmaken" })).toBeVisible();
 
-    // Step 1: the passkey is the account's only credential.
+    // A failed preparation is recoverable, and the final tap does not fetch
+    // another challenge before calling the authenticator.
+    let preparationRequests = 0;
+    await page.route("**/api/auth/passkey/register/options", async (route) => {
+      preparationRequests++;
+      if (preparationRequests === 1) {
+        await route.fulfill({ status: 503, json: { error: "generic" } });
+      } else {
+        await route.continue();
+      }
+    });
+    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(dialog.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Passkey instellen" }).click();
+    expect(preparationRequests).toBe(2);
 
     // Step 2: only after the passkey exists does the casual first-name
     // question appear — it feeds the dashboard greeting and mail salutation.
@@ -130,6 +145,8 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
     // Password-era account → the progressive passkey nudge.
     const prompt = page.getByText("Inloggen met één tik", { exact: true });
     await expect(prompt).toBeVisible();
+    await page.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await expect(page.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
     await page.getByRole("button", { name: "Passkey instellen" }).click();
     await expect(
       page.getByText("Klaar! De volgende keer log je in met je passkey.", { exact: true }),

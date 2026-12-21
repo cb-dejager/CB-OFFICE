@@ -20,3 +20,9 @@ Pakketinvoer is alleen een lokaal voorbeeld met handmatige maten. De app kan nog
 Het manifest start op `/start`, gebruikt standalone en beperkt iPad niet meer tot portret. De startpagina vraagt de iOS-statusbalk met `black-translucent` aan; viewport-fit en touch-icons bestonden al. Safe areas, bereikbare focus, terugkeer naar de knop en Escape zijn meegenomen bij de sheets. De root `html`/`body` zijn bewust niet op `overflow: hidden` vastgezet: dat zou bestaande lange formulieren, toetsenbordnavigatie en pagina's buiten de nieuwe shell kunnen blokkeren. In plaats daarvan blijft de pagina zelf normaal scrollen en is de dock veilig boven de onderrand geplaatst. De service worker blijft alleen publieke statische assets cachen, geen privé-HTML of API-responses.
 
 Emulatie op 320, 390, 768 en 1024 px en de bestaande PWA-/offline-tests vervangen geen echte test op iPhone, iPad, Safari of geïnstalleerde PWA. Er is geen productiehost of echte provideromgeving aangepast.
+
+## Passkeys en iOS
+
+Bij inloggen worden aanmeldopties voorbereid voordat de gebruiker expliciet op de passkeyknop tikt. Voor het instellen van een passkey zijn twee stappen zichtbaar: eerst voorbereiden, daarna instellen. Zo vindt de browseraanroep direct plaats na een gebruikersactie, zonder eerst een netwerkverzoek af te wachten. Als een voorbereiding of controle mislukt kan opnieuw worden voorbereid. Meerdere WebAuthn-transporten worden afzonderlijk doorgegeven.
+
+Een virtuele Chromium-authenticator test registratie en inloggen, maar bewijst geen werking van Face ID, iCloud-sleutelhanger of de geïnstalleerde PWA op een fysieke iPhone. Accountaanmaak met alleen een passkey kent nog geen betrouwbaar herstel wanneer de sleutel verloren gaat; zonder herstel en een echte device-/productiecontrole mag dit niet als productierijp worden gepresenteerd.

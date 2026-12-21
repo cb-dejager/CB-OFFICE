@@ -1814,6 +1814,7 @@ export const messages = {
     nl: "Je e-mailadres is nieuw. In één stap een account met een passkey — geen wachtwoord nodig.",
     de: "Ihre E-Mail-Adresse ist neu. In einem Schritt ein Konto mit einem Passkey – kein Passwort nötig.",
   },
+  "auth.preparePasskey": { nl: "Passkey voorbereiden", de: "Passkey vorbereiten" },
   "auth.setupPasskey": { nl: "Passkey instellen", de: "Passkey einrichten" },
   "auth.nameStepTitle": { nl: "Hoe heet je?", de: "Wie heißt du?" },
   "auth.nameStepText": {

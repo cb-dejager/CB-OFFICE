@@ -20,6 +20,7 @@ export function PasskeyPrompt() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [registrationOptions, setRegistrationOptions] = useState<Parameters<typeof startRegistration>[0]["optionsJSON"] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,16 +57,22 @@ export function PasskeyPrompt() {
     setBusy(true);
     setFailed(false);
     try {
-      const { options } = await api<{
-        options: Parameters<typeof startRegistration>[0]["optionsJSON"];
-      }>("/api/auth/passkey/register/options", { method: "POST", json: {} });
-      const response = await startRegistration({ optionsJSON: options });
+      if (!registrationOptions) {
+        const { options } = await api<{
+          options: Parameters<typeof startRegistration>[0]["optionsJSON"];
+        }>("/api/auth/passkey/register/options", { method: "POST", json: {} });
+        setRegistrationOptions(options);
+        return;
+      }
+      // Keep the browser ceremony directly in the user's tap handler.
+      const response = await startRegistration({ optionsJSON: registrationOptions });
       await api("/api/auth/passkey/register", {
         method: "POST",
         json: { response },
       });
       setDone(true);
     } catch (err) {
+      setRegistrationOptions(null);
       if (!(err instanceof ApiError && err.code === "email_taken")) setFailed(true);
     } finally {
       setBusy(false);
@@ -101,7 +108,7 @@ export function PasskeyPrompt() {
       <div className="flex shrink-0 items-center gap-2">
         {!done ? (
           <Button size="sm" loading={busy} onClick={() => void setup()}>
-            {t("dash.passkeyCta")}
+            {t(registrationOptions ? "dash.passkeyCta" : "auth.preparePasskey")}
           </Button>
         ) : null}
         <button

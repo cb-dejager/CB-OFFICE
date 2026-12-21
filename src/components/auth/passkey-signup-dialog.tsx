@@ -36,20 +36,26 @@ export function PasskeySignupDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [firstName, setFirstName] = useState("");
+  const [registrationOptions, setRegistrationOptions] = useState<Parameters<typeof startRegistration>[0]["optionsJSON"] | null>(null);
 
   async function setupPasskey() {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const { options } = await api<{
-        options: Parameters<typeof startRegistration>[0]["optionsJSON"];
-      }>("/api/auth/passkey/register/options", {
-        method: "POST",
-        json: { email },
-        cookieOnly: true,
-      });
-      const response = await startRegistration({ optionsJSON: options });
+      if (!registrationOptions) {
+        const { options } = await api<{
+          options: Parameters<typeof startRegistration>[0]["optionsJSON"];
+        }>("/api/auth/passkey/register/options", {
+          method: "POST",
+          json: { email },
+          cookieOnly: true,
+        });
+        setRegistrationOptions(options);
+        return;
+      }
+      // No network wait before WebAuthn: preserve the explicit user gesture.
+      const response = await startRegistration({ optionsJSON: registrationOptions });
       const result = await api<{
         ok: boolean;
         token: string;
@@ -63,6 +69,7 @@ export function PasskeySignupDialog({
       await establishSession(result.token, result.user);
       setStep("name");
     } catch (err) {
+      setRegistrationOptions(null);
       if (err instanceof ApiError && err.code === "email_taken") {
         onLegacyRegister();
         return;
@@ -151,7 +158,7 @@ export function PasskeySignupDialog({
               onClick={() => void setupPasskey()}
               icon={<Sparkles className="h-4 w-4" aria-hidden />}
             >
-              {t("auth.setupPasskey")}
+              {t(registrationOptions ? "auth.setupPasskey" : "auth.preparePasskey")}
             </Button>
             <button
               type="button"
