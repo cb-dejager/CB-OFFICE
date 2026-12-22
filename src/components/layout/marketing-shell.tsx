@@ -155,6 +155,8 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             <div className="mt-6 flex flex-col items-start justify-between gap-4 text-[13px] text-mute sm:flex-row sm:items-center">
               <p>{t("footer.text", { year: new Date().getFullYear() })}</p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold">
+                <Link href="/support" className="hover:text-ink">{t("footer.support")}</Link>
+                <Link href="/faq" className="hover:text-ink">{t("footer.faq")}</Link>
                 <Link href="/admin" className="hover:text-ink">{t("nav.admin")}</Link>
                 <Link href="/juridisch#privacy" className="hover:text-ink">{t("footer.privacy")}</Link>
                 <Link href="/juridisch#voorwaarden" className="hover:text-ink">{t("footer.terms")}</Link>

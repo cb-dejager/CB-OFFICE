@@ -2031,6 +2031,13 @@ export const messages = {
   "err.passkey_challenge_expired": { nl: "Dit duurde te lang. Probeer het opnieuw.", de: "Das hat zu lange gedauert. Bitte versuchen Sie es erneut." },
   "err.passkey_challenge_mismatch": { nl: "Inloggen lukte niet. Probeer het opnieuw.", de: "Die Anmeldung hat nicht geklappt. Bitte versuchen Sie es erneut." },
   "err.passkey_verification_failed": { nl: "Inloggen lukte niet. Probeer het opnieuw.", de: "Die Anmeldung hat nicht geklappt. Bitte versuchen Sie es erneut." },
+  "tpl.intro.step": { nl: "Stap {step} van 2", de: "Schritt {step} von 2" },
+  "tpl.intro.countryTitle": { nl: "Voor welk land is de brief?", de: "Für welches Land ist der Brief?" },
+  "tpl.intro.countryHelp": { nl: "Kies het land van de ontvanger. We tonen daarna alleen passende voorbeeldbrieven.", de: "Wähle das Land des Empfängers. Dan zeigen wir nur passende Vorlagen." },
+  "tpl.intro.categoryTitle": { nl: "Welke soort brief heb je nodig?", de: "Welche Art von Brief brauchst du?" },
+  "tpl.intro.categoryHelp": { nl: "Kies een categorie en we tonen meteen de {country}-voorbeelden die hierbij passen.", de: "Wähle eine Kategorie und wir zeigen sofort die passenden {country}-Vorlagen." },
+  "footer.support": { nl: "Support", de: "Support" },
+  "footer.faq": { nl: "Veelgestelde vragen", de: "Häufige Fragen" },
 } satisfies Record<string, Entry>;
 
 export type MessageKey = keyof typeof messages;

@@ -100,8 +100,8 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
       if (from || to) {
         await api("/api/guest-checkout/draft", { method: "PATCH", json: {
           revision: created.revision,
-          sender: { name: "", street: "", postalCode: "", city: "", country: "DE", phone: "", ...from, email: user?.email ?? "" },
-          recipient: { name: to?.name ?? "", line1: to?.street ?? "", line2: to ? `${to.postalCode} ${to.city}` : "", country: "DE" },
+          sender: { name: "", street: "", postalCode: "", city: "", country: from?.country ?? "NL", phone: "", ...from, email: user?.email ?? "" },
+          recipient: { name: to?.name ?? "", line1: to?.street ?? "", line2: to ? `${to.postalCode} ${to.city}` : "", country: to?.country ?? "DE" },
         } }).catch(() => undefined);
       }
       router.push("/bestellen");

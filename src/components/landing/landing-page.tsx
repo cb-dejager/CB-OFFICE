@@ -79,7 +79,7 @@ export function LandingPage() {
 
   return (
     <>
-      <PostHero startUrl="/start" />
+      <PostHero startUrl="/bestellen" />
       <AgendaExample />
 
       {/* ── Forms: photo in, filled form out ───────────────── */}

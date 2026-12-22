@@ -285,24 +285,25 @@ export function GuestOrderWizard({ isLoggedIn = false, paymentStopped = false }:
   const shippingPrice = formatMoney(shippingAmountCents(shippingMethod), locale);
 
   return <div className="mx-auto max-w-5xl space-y-5 pb-12">
-    <header className="space-y-2">
-      <p className="guest-eyebrow">{t("guestOrder.eyebrow")}</p>
-      <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{t("guestOrder.title")}</h1>
-      <p className="max-w-3xl text-sm leading-relaxed text-mute sm:text-base">{t("guestOrder.subtitle")}</p>
-    </header>
-
-    <div>
-      <ol aria-label={t("guestOrder.progress.label")} className="grid grid-cols-5 gap-1.5 sm:gap-2">
+    <header className="space-y-4">
+      <div className="space-y-2">
+        <p className="guest-eyebrow">{t("guestOrder.eyebrow")}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{t("guestOrder.title")}</h1>
+        <p className="max-w-3xl text-sm leading-relaxed text-mute sm:text-base">{t("guestOrder.subtitle")}</p>
+      </div>
+      <ol aria-label={t("guestOrder.progress.label")} className="flex flex-wrap gap-1.5 sm:gap-2">
         {STEPS.map((key, index) => {
           const completed = index < step;
-          return <li key={key} aria-current={index === step ? "step" : undefined} className={`flex min-w-0 items-center justify-center gap-2 rounded-xl border p-2 text-sm font-semibold leading-tight sm:justify-start sm:p-3 ${index === step ? "border-accent/40 bg-brand-50 text-accent-deep" : completed ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-line bg-white text-mute"}`}>
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs">{completed ? <Check size={13} aria-hidden /> : index + 1}</span>
-            <span className="sr-only sm:not-sr-only sm:min-w-0">{stepLabel(index)}</span>
-          </li>;
+          const current = index === step;
+          return (
+            <li key={key} aria-current={current ? "step" : undefined} className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl border p-2 text-xs font-semibold leading-tight sm:p-2.5 sm:text-sm ${current ? "border-accent/50 bg-brand-50 text-accent-deep" : completed ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-line bg-white text-mute"}`}>
+              <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs ${current ? "bg-accent text-white" : "bg-white"}`}>{completed ? <Check size={13} aria-hidden /> : index + 1}</span>
+              <span className="min-w-0 truncate">{stepLabel(index)}</span>
+            </li>
+          );
         })}
       </ol>
-      <p aria-hidden className="mt-2 text-center text-sm font-semibold text-accent-deep sm:hidden">{step + 1}/{STEPS.length} · {stepLabel(step)}</p>
-    </div>
+    </header>
 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
       <section className="guest-card min-w-0 p-5 sm:p-7">
@@ -562,9 +563,9 @@ function SummaryRow({ label, value, strong = false }: { label: string; value: st
 
 function StepActions({ previous, next, busy, nextLabel, nextIcon, nextDisabled }: { previous: (() => void) | null; next?: (() => void); busy: boolean; nextLabel: string; nextIcon?: ReactNode; nextDisabled?: boolean }) {
   const { t } = useI18n();
-  return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-    {previous ? <button type="button" onClick={previous} disabled={busy} className="guest-button guest-button-secondary"><ArrowLeft size={16} aria-hidden />{t("guestOrder.action.previous")}</button> : <span />}
-    <button type="button" onClick={next} disabled={!next || busy || nextDisabled} className="guest-button guest-button-primary disabled:cursor-not-allowed disabled:opacity-50">{busy ? t("common.saving") : <>{nextIcon}{nextLabel}</>}<ArrowRight size={16} aria-hidden /></button>
+  return <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+    {previous ? <button type="button" onClick={previous} disabled={busy} className="guest-button guest-button-secondary"><ArrowLeft size={18} aria-hidden />{t("guestOrder.action.previous")}</button> : <span />}
+    <button type="button" onClick={next} disabled={!next || busy || nextDisabled} className="guest-button guest-button-primary guest-button-lg min-h-14 w-full justify-center text-base disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy ? t("common.saving") : <>{nextIcon}{nextLabel}</>}<ArrowRight size={18} aria-hidden /></button>
   </div>;
 }
 
