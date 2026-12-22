@@ -104,7 +104,7 @@ export function GuidedStart({
             // hydration mismatch for visitors with reduced motion enabled.
             initial={false}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.24, ease: "easeOut" }}
+            transition={{ duration: 0.38, ease: "easeOut" }}
             className="guided-inner"
           >
             <div className="guided-intro">
@@ -142,7 +142,7 @@ export function GuidedStart({
                     // translated choices hydrate cleanly in every locale/device.
                     initial={false}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.2, delay: index * 0.035 }}
+                    transition={{ duration: 0.34, delay: index * 0.05, ease: "easeOut" }}
                   >
                     <Link href={href} className="guided-choice">
                       <span className="guided-choice-icon"><Icon size={21} aria-hidden /></span>

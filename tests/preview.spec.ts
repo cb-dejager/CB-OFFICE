@@ -227,7 +227,8 @@ test("regular login uses the cookie and all main mobile views fit", async ({ pag
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, `${route} scroll width`).toBeLessThanOrEqual(375);
   }
-  await page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("link", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Snelle navigatie openen" }).click();
+  await page.getByRole("navigation", { name: "Snelle navigatie" }).getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/dossier$/);
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();

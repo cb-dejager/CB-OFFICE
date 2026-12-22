@@ -36,11 +36,51 @@ test("guest starts at the public PDF ordering flow and sees four alternatives", 
   await expect(alternatives.nth(3)).toHaveAttribute("href", "/gratis");
   await expect(page.getByText("Anders / Pakket")).toHaveCount(0);
 
-  const dock = page.getByRole("navigation", { name: "Hoofdnavigatie" });
-  await expect(dock.getByRole("link")).toHaveCount(3);
-  await expect(dock.getByRole("link", { name: "Versturen" })).toHaveAttribute("aria-current", "page");
-  await expect(dock.getByRole("link", { name: "Mijn Post" })).toHaveAttribute("href", "/login?next=%2Fmijn-post");
-  await expect(dock.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/login?next=%2Fdossier");
+  const quickNavButton = page.getByRole("button", { name: "Snelle navigatie openen" });
+  await expect(quickNavButton).toHaveAttribute("aria-expanded", "false");
+  await quickNavButton.click();
+  const quickNav = page.getByRole("navigation", { name: "Snelle navigatie" });
+  await expect(quickNav.getByRole("link")).toHaveCount(3);
+  await expect(quickNav.getByRole("link", { name: "Nieuwe brief" })).toHaveAttribute("href", "/login?next=%2Fgenerator%3Fmode%3Dletter%26intent%3Dwrite");
+  await expect(quickNav.getByRole("link", { name: "Document uploaden" })).toHaveAttribute("href", "/bestellen");
+  await expect(quickNav.getByRole("link", { name: "Mijn Post" })).toHaveAttribute("href", "/login?next=%2Fmijn-post");
+  await expect(quickNav.getByText("Houd de knop vast en sleep om hem te verplaatsen.")).toBeVisible();
+});
+
+test("mobile quick navigation opens context actions and remembers a long-press drag", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/start");
+  await acceptCookies(page);
+
+  const button = page.getByRole("button", { name: "Snelle navigatie openen" });
+  await expect(button).toBeVisible();
+  const before = await button.boundingBox();
+  expect(before).not.toBeNull();
+  const startX = before!.x + before!.width / 2;
+  const startY = before!.y + before!.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.waitForTimeout(420);
+  await page.mouse.move(startX - 90, startY - 100);
+  await page.mouse.up();
+
+  const after = await button.boundingBox();
+  expect(after).not.toBeNull();
+  expect(after!.x).toBeLessThan(before!.x - 50);
+  expect(after!.y).toBeLessThan(before!.y - 50);
+  expect(after!.x).toBeGreaterThanOrEqual(0);
+  expect(after!.y).toBeGreaterThanOrEqual(0);
+  expect(after!.x + after!.width).toBeLessThanOrEqual(390);
+  expect(after!.y + after!.height).toBeLessThanOrEqual(844);
+
+  await page.reload();
+  const restoredButton = page.getByRole("button", { name: "Snelle navigatie openen" });
+  await expect.poll(async () => {
+    const restored = await restoredButton.boundingBox();
+    return Boolean(restored && Math.abs(restored.x - after!.x) < 3 && Math.abs(restored.y - after!.y) < 3);
+  }).toBe(true);
+  await restoredButton.click();
+  await expect(page.getByRole("navigation", { name: "Snelle navigatie" }).getByRole("link", { name: "Document uploaden" })).toBeVisible();
 });
 
 test("guest can open the public form tool without an account", async ({ page }) => {
@@ -75,10 +115,13 @@ test("German copy keeps the direct-start promise and visible PDF-preview limitat
   await expect(page.getByRole("link", { name: "Dokument hochladen" })).toHaveAttribute("href", "/bestellen");
   await expect(page.locator("#guided-upload-status")).toContainText("Bestellen Sie Ihr eigenes PDF ohne Konto");
   await expect(page.locator("#guided-upload-status")).toContainText("Sie prüfen zuerst jede Seite");
-  const dock = page.getByRole("navigation", { name: "Hauptnavigation" });
-  await expect(dock.getByRole("link")).toHaveCount(3);
-  await expect(dock.getByRole("link", { name: "Meine Post" })).toBeVisible();
-  await expect(dock.getByRole("link", { name: "Konto" })).toBeVisible();
+  const quickNavButton = page.getByRole("button", { name: "Schnellnavigation öffnen" });
+  await quickNavButton.click();
+  const quickNav = page.getByRole("navigation", { name: "Schnellnavigation" });
+  await expect(quickNav.getByRole("link")).toHaveCount(3);
+  await expect(quickNav.getByRole("link", { name: "Neuer Brief" })).toBeVisible();
+  await expect(quickNav.getByRole("link", { name: "Dokument hochladen" })).toBeVisible();
+  await expect(quickNav.getByRole("link", { name: "Meine Post" })).toBeVisible();
 });
 
 for (const size of [
@@ -96,10 +139,11 @@ for (const size of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (size.width >= 1024) {
       await expect(page.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link")).toHaveCount(3);
-      await expect(page.getByRole("navigation", { name: "Hoofdnavigatie" })).toBeHidden();
+      await expect(page.getByRole("button", { name: "Snelle navigatie openen" })).toBeHidden();
     } else {
-      await expect(page.getByRole("navigation", { name: "Hoofdnavigatie" }).getByRole("link")).toHaveCount(3);
+      await expect(page.getByRole("button", { name: "Snelle navigatie openen" })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Hoofdmenu" })).toBeHidden();
+      await expect(page.getByRole("navigation", { name: "Snelle navigatie" })).toHaveCount(0);
     }
   });
 }
@@ -112,7 +156,7 @@ test("reduced-motion preference keeps the direct start usable", async ({ page })
   await expect(page.getByRole("link", { name: "Document uploaden" })).toBeVisible();
 });
 
-test("mobile workspace uses only the three primary destinations", async ({ page }) => {
+test("mobile workspace exposes context-specific floating navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await signInDemo(page);
   await page.goto("/generator?mode=letter&intent=reply");
@@ -124,22 +168,31 @@ test("mobile workspace uses only the three primary destinations", async ({ page 
   await expect(appHeader.getByRole("link", { name: "CollaBrains PostAI" })).toBeVisible();
   await expect(appHeader.getByRole("button", { name: "Meldingen openen" })).toBeVisible();
   await expect(appHeader.getByRole("button", { name: "Menu openen" })).toHaveCount(0);
-  const dock = page.getByRole("navigation", { name: "Hoofdnavigatie" });
-  await expect(dock.getByRole("link")).toHaveCount(3);
+  const quickNavButton = page.getByRole("button", { name: "Snelle navigatie openen" });
+  await expect(quickNavButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("navigation", { name: "Snelle navigatie" })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await dock.getByRole("link", { name: "Account" }).click();
+  await quickNavButton.click();
+  let quickNav = page.getByRole("navigation", { name: "Snelle navigatie" });
+  await expect(quickNav.getByRole("link")).toHaveCount(3);
+  await quickNav.getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/dossier$/);
   await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Uitloggen" })).toBeVisible();
-  await dock.getByRole("link", { name: "Mijn Post" }).click();
+
+  await quickNavButton.click();
+  quickNav = page.getByRole("navigation", { name: "Snelle navigatie" });
+  await quickNav.getByRole("link", { name: "Mijn Post" }).click();
   await expect(page).toHaveURL(/\/mijn-post$/);
   await expect(page.getByRole("heading", { name: "Termijnen & herinneringen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Agenda openen" })).toHaveAttribute("href", "/agenda");
 
   await page.goto("/brief-upload");
   await expect(page.getByText("Nog geen bestand gekozen")).toBeVisible();
-  await expect(dock.getByRole("link", { name: "Mijn Post" })).toBeInViewport();
+  await quickNavButton.click();
+  quickNav = page.getByRole("navigation", { name: "Snelle navigatie" });
+  await expect(quickNav.getByRole("link", { name: "Mijn Post" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -152,13 +205,13 @@ test("the writing shortcut starts at the blank-letter action instead of a second
   await expect(page.getByRole("link", { name: /Ontvangen brief beantwoorden/ })).toHaveAttribute("href", "/generator?mode=letter&intent=reply");
 });
 
-test("checkout hides the persistent navigation to avoid competing controls", async ({ page }) => {
+test("checkout hides the floating navigation to avoid competing controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signInDemo(page);
   await page.goto("/checkout");
   await acceptCookies(page);
   await expect(page.getByRole("link", { name: "Terug" })).toHaveAttribute("href", "/mijn-post");
-  await expect(page.getByRole("navigation", { name: "Hoofdnavigatie" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Snelle navigatie openen" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Werkruimte" })).toHaveCount(0);
 });
 
