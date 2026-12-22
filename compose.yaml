@@ -59,6 +59,7 @@ services:
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -94,6 +95,23 @@ services:
       traefik.http.routers.postai.tls: "true"
       traefik.http.routers.postai.tls.certresolver: letsencrypt
       traefik.http.services.postai.loadbalancer.server.port: "3000"
+    logging: *default-logging
+
+  # Polls the durable order-email outbox over the private app network. The web
+  # process remains the only service that opens SMTP connections.
+  order-confirmation-worker:
+    image: ${POSTAI_IMAGE:-postai:local}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    command: ["node", "scripts/order-confirmation-worker.mjs"]
+    environment:
+      ORDER_CONFIRMATION_WORKER_URL: http://web:3000
+      CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
+    networks:
+      - postai-internal
     logging: *default-logging
 
   # Private document OCR/preparation. No host port or persistent data volumes; only web

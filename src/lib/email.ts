@@ -1,11 +1,12 @@
 import nodemailer from "nodemailer";
-import { getResolvedSettings } from "@/lib/system-settings";
+import { getResolvedSettings, isProviderRecentlyVerified } from "@/lib/system-settings";
 import {
   isProduction,
   ProviderNotConfiguredError,
 } from "@/lib/provider-errors";
-import { isProviderRecentlyVerified } from "@/lib/system-settings";
 import { brandEmailHtml } from "@/lib/email-brand";
+import { buildOrderConfirmationMessage } from "@/lib/order-confirmation-email";
+import type { ShippingMethod } from "@/lib/types";
 
 /**
  * Server-only SMTP helper for email delivery of a generated print PDF.
@@ -107,5 +108,46 @@ export async function sendPdfEmail(
     ],
   });
 
+  return { demo: false };
+}
+
+/** Sends a payment confirmation without including letter contents or addresses. */
+export async function sendOrderConfirmationEmail(input: {
+  to: string;
+  orderId: string;
+  amountCents: number;
+  shippingMethod: ShippingMethod;
+  locale: "nl" | "de";
+}): Promise<{ demo: boolean }> {
+  const settings = await getResolvedSettings();
+  if (!settings.smtpHost || !settings.mailFrom) {
+    if (isProduction()) throw new ProviderNotConfiguredError("smtp");
+    console.info("[email] demo mode (no SMTP configured): order confirmation not delivered");
+    return { demo: true };
+  }
+  if (isProduction() && !isProviderRecentlyVerified(settings.smtpVerifiedAt))
+    throw new ProviderNotConfiguredError("smtp");
+
+  const message = buildOrderConfirmationMessage(input);
+  const transporter = nodemailer.createTransport({
+    host: settings.smtpHost,
+    port: settings.smtpPort,
+    secure: settings.smtpSecure,
+    auth: settings.smtpUser && settings.smtpPass
+      ? { user: settings.smtpUser, pass: settings.smtpPass }
+      : undefined,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 15000,
+  });
+  await transporter.sendMail({
+    from: settings.mailFrom,
+    to: input.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    // Stable per-order Message-ID helps mailbox clients recognize any recovery retry.
+    messageId: `<postai-order-confirmation-${input.orderId}@postai.app>`,
+  });
   return { demo: false };
 }

@@ -253,8 +253,8 @@ export async function POST(req: Request) {
       ],
       success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/checkout?letterId=${letter.id}&cancelled=1`,
-      metadata: { orderId: order.id, userId: user.id, kind: "letter" },
-      payment_intent_data: { metadata: { orderId: order.id, userId: user.id } },
+      metadata: { orderId: order.id, userId: user.id, kind: "letter", locale },
+      payment_intent_data: { metadata: { orderId: order.id, userId: user.id, kind: "letter", locale } },
     });
 
     await db

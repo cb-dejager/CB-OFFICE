@@ -132,8 +132,8 @@ export async function POST(req: Request) {
         }],
         success_url: `${baseUrl}/bestellen/bedankt?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${baseUrl}/bestellen?payment=cancelled`,
-        metadata: { orderId: order.id, guestSessionId: access.session.id, kind: "letter" },
-        payment_intent_data: { metadata: { orderId: order.id, guestSessionId: access.session.id, kind: "letter" } },
+        metadata: { orderId: order.id, guestSessionId: access.session.id, kind: "letter", locale },
+        payment_intent_data: { metadata: { orderId: order.id, guestSessionId: access.session.id, kind: "letter", locale } },
       }, { idempotencyKey: `postai-guest-order-${order.id}-attempt-${prepared.attempt}` });
     } catch (error) {
       console.error("[guest checkout] Stripe session creation failed", error instanceof Error ? error.name : "unknown");

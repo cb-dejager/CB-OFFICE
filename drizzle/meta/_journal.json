@@ -127,6 +127,13 @@
       "when": 1797872237174,
       "tag": "0017_old_speedball",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797911390294,
+      "tag": "0018_cuddly_gambit",
+      "breakpoints": true
     }
   ]
 }

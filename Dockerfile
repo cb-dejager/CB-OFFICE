@@ -39,6 +39,7 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=build --chown=nextjs:nodejs /app/public ./public
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=build --chown=nextjs:nodejs /app/scripts/order-confirmation-worker.mjs ./scripts/order-confirmation-worker.mjs
 # Ensure the standalone runtime includes the CPU renderer and PDF.js worker used for server-side text extraction.
 RUN node --input-type=module -e 'const { createCanvas } = await import("@napi-rs/canvas"); const canvas = createCanvas(1, 1); if (canvas.width !== 1) process.exit(1); await import("pdfjs-dist/legacy/build/pdf.mjs"); const { stat } = await import("node:fs/promises"); await stat(new URL("./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url));'
 USER nextjs

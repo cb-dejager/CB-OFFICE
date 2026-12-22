@@ -60,7 +60,8 @@ Op `/` opent **Probeer de demo** de gedeelde voorbeeldwerkruimte (`demo@postai.a
 | `NEXT_PUBLIC_APP_URL` | Publieke basis-URL voor Stripe-redirects (bijv. `https://postai.example.com`) |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | AI-analyse (productie vereist een geldige sleutel) |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Stripe Checkout en ondertekende webhook (productie vereist configuratie) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | E-mailtransport; productie verstuurt geen gesimuleerde e-mails |
+| `CRON_SECRET` | Sterk willekeurig bearer secret voor de private Compose-worker voor orderbevestigingen |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | SMTP voor print-PDF's en betaalbevestigingen; productie verstuurt geen gesimuleerde e-mails |
 | `POSTAI_SETTINGS_ENCRYPTION_KEY` | Vereiste stabiele 32-byte hex-sleutel voor encryptie van admin-opgeslagen Stripe/SMTP geheimen |
 | `ADMIN_PASSWORD` | Sterk uniek wachtwoord voor toegang tot `/admin` |
 | `AI_PROVIDER` | `openai` (standaard) of `ollama`; wisselt de actieve AI-provider |
@@ -79,6 +80,8 @@ Op `/` opent **Probeer de demo** de gedeelde voorbeeldwerkruimte (`demo@postai.a
 3. Zet het signing secret in `STRIPE_WEBHOOK_SECRET` of de afgeschermde admininstellingen.
 
 Productie vereist echte Stripe-configuratie; zonder provider wordt checkout geweigerd. iDEAL en SEPA zijn asynchrone betaalmethoden; de webhook synchroniseert de bestelstatus. Betaalde email-credit Checkout Sessions worden idempotent verwerkt. De succespagina verifieert de betaling ook zelf bij Stripe. Bewaar `POSTAI_SETTINGS_ENCRYPTION_KEY` stabiel en beveiligd; verlies of wijziging van de sleutel maakt opgeslagen geheimen onleesbaar.
+
+Na een betaalde briefbestelling wordt in dezelfde databasetransactie als de betaalstatus een unieke orderbevestiging in de outbox geplaatst. Voor accountbestellingen gebruikt PostAI het account-e-mailadres; voor gastbestellingen het gevalideerde e-mailadres van de afzender. De aparte `order-confirmation-worker` in Compose leegt de outbox via het intern afgeschermde `/api/cron/order-confirmations`-endpoint. Mislukte SMTP-pogingen blijven duurzaam bewaard en krijgen exponentiële retry met een maximuminterval van zes uur; een verlopen lease wordt na een worker-crash opnieuw opgepakt. De unieke order-ID voorkomt dubbele verzending door herhaalde Stripe-webhooks. Configureer `CRON_SECRET` als een willekeurige geheime waarde die alleen de web-service en worker delen, en voer de nieuwe migratie uit met `npm run db:migrate`. Ontwikkeling zonder SMTP laat de bevestiging openstaan en doet niet alsof deze is verstuurd. SMTP heeft geen transactionele exactly-once-garantie: als de SMTP-server een bericht accepteert maar de verbinding of database-acknowledgement daarna uitvalt, kan een herstelpoging in theorie een duplicaat veroorzaken. De stabiele Message-ID helpt mailclients zulke zeldzame herstelduplicaten herkennen; gewone herhaalde Stripe-webhooks maken geen tweede outbox-item.
 
 ## Projectstructuur
 

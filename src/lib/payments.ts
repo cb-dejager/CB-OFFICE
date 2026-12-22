@@ -1,8 +1,9 @@
 import Stripe from "stripe";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { guestOrderDrafts, letters, orders, stripeCreditGrants, users } from "@/db/schema";
+import { guestOrderDrafts, letters, orderConfirmationOutbox, orders, stripeCreditGrants, users } from "@/db/schema";
 import { createNotification } from "@/lib/notifications";
+import { resolveOrderConfirmationRecipient } from "@/lib/order-confirmation-utils";
 import { getResolvedSettings } from "@/lib/system-settings";
 import type { OrderStatus } from "@/lib/types";
 
@@ -65,7 +66,12 @@ export type CheckoutOutcome =
   | { kind: "pro" }
   | { kind: "unknown" };
 
-type OrderPaymentBinding = { sessionId: string; userId?: string; guestSessionId?: string };
+type OrderPaymentBinding = {
+  sessionId: string;
+  userId?: string;
+  guestSessionId?: string;
+  locale?: "nl" | "de";
+};
 
 export async function markOrderPaid(
   orderId: string,
@@ -92,6 +98,25 @@ export async function markOrderPaid(
         amountCents: orders.amountCents,
         snapshot: orders.snapshot,
       });
+    if (paid[0] && paymentMethod !== "demo") {
+      const [account] = paid[0].userId
+        ? await tx.select({ email: users.email }).from(users).where(eq(users.id, paid[0].userId)).limit(1)
+        : [];
+      const purchaserEmail = resolveOrderConfirmationRecipient({
+        userId: paid[0].userId,
+        guestSessionId: paid[0].guestSessionId,
+        accountEmail: account?.email,
+        guestSenderEmail: paid[0].snapshot.sender.email,
+      });
+      if (!purchaserEmail) {
+        throw new Error(`Paid order ${orderId} has no purchaser email for its confirmation`);
+      }
+      await tx.insert(orderConfirmationOutbox).values({
+        orderId,
+        recipientEmail: purchaserEmail,
+        locale: binding?.locale ?? "nl",
+      }).onConflictDoNothing();
+    }
     if (paid[0]?.guestSessionId) {
       // The immutable encrypted order copy now owns the file; remove the
       // temporary encrypted upload after successful payment.
@@ -216,9 +241,10 @@ export async function applyCheckoutSession(
   )).limit(1);
   if (!matchingOrder) return;
 
+  const locale = session.metadata?.locale === "de" ? "de" : "nl";
   const binding: OrderPaymentBinding = guestSessionId
-    ? { sessionId: session.id, guestSessionId }
-    : { sessionId: session.id, userId: userId! };
+    ? { sessionId: session.id, guestSessionId, locale }
+    : { sessionId: session.id, userId: userId!, locale };
   if (session.payment_status === "paid") {
     await markOrderPaid(orderId, paymentMethodOf(session), binding);
   } else if (session.status === "expired") {

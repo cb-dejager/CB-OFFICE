@@ -301,6 +301,35 @@ export const orders = pgTable(
 );
 
 /** Encrypted immutable original PDF attached to a paid-capable uploaded-document order. */
+/** Durable, idempotent queue for payment-confirmation email delivery. */
+export const orderConfirmationOutbox = pgTable(
+  "order_confirmation_outbox",
+  {
+    orderId: uuid("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
+    recipientEmail: varchar("recipient_email", { length: 255 }).notNull(),
+    locale: varchar("locale", { length: 2 }).$type<"nl" | "de">().notNull().default("nl"),
+    status: varchar("status", { length: 12 }).$type<"pending" | "sending" | "sent">().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseToken: varchar("lease_token", { length: 36 }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    /** Sanitized SMTP error code only; never store provider messages or recipient data here. */
+    lastError: varchar("last_error", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("order_confirmation_outbox_due_idx").on(table.nextAttemptAt, table.createdAt),
+    check("order_confirmation_outbox_locale_check", sql`${table.locale} IN ('nl', 'de')`),
+    check("order_confirmation_outbox_status_check", sql`${table.status} IN ('pending', 'sending', 'sent')`),
+    check("order_confirmation_outbox_attempts_check", sql`${table.attempts} >= 0`),
+    check("order_confirmation_outbox_lease_check", sql`(
+      (${table.status} = 'sending' AND ${table.leaseToken} IS NOT NULL AND ${table.leaseExpiresAt} IS NOT NULL)
+      OR (${table.status} <> 'sending' AND ${table.leaseToken} IS NULL AND ${table.leaseExpiresAt} IS NULL)
+    )`),
+  ],
+);
+
 export const orderDocuments = pgTable("order_documents", {
   orderId: uuid("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
   filename: varchar("filename", { length: 180 }).notNull(),
