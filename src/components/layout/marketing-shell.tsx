@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, FileText, LockKeyhole, Menu, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, FileText, LockKeyhole, Menu, X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { CookieNotice } from "@/components/layout/cookie-notice";
@@ -46,7 +46,6 @@ const nav = [
   { href: "/#voor-wie", label: "nav.forWhom" },
   { href: "/gratis", label: "nav.freeTool" },
   { href: "/#prijzen", label: "nav.pricing" },
-  { href: "/admin", label: "Admin" },
 ] as const;
 
 export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; isLoggedIn: boolean }) {
@@ -57,7 +56,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const signedIn = isLoggedIn || tabActive;
-  const accountUrl = signedIn ? "/dashboard" : "/login";
+  const accountUrl = signedIn ? "/mijn-post" : "/login";
   const accountLabel = t(signedIn ? "nav.toDashboard" : "nav.login");
   const pdfMailUrl = "/bestellen";
   const pdfMailLabel = t("nav.readyPdf");
@@ -92,9 +91,9 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   }, [open]);
 
   const links = nav.map(({ href, label }) => (
-    <Link key={href} href={href} className={`nav-pill-link ${label === "Admin" ? "nav-admin" : ""}`}
+    <Link key={href} href={href} className="nav-pill-link"
       onClick={() => setOpen(false)}>
-      {label === "Admin" ? <><ShieldCheck className="mr-1.5 size-4" aria-hidden />Admin</> : t(label)}
+      {t(label)}
     </Link>
   ));
 
@@ -156,7 +155,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             <div className="mt-6 flex flex-col items-start justify-between gap-4 text-[13px] text-mute sm:flex-row sm:items-center">
               <p>{t("footer.text", { year: new Date().getFullYear() })}</p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold">
-                <Link href="/admin" className="hover:text-ink">Admin</Link>
+                <Link href="/admin" className="hover:text-ink">{t("nav.admin")}</Link>
                 <Link href="/juridisch#privacy" className="hover:text-ink">{t("footer.privacy")}</Link>
                 <Link href="/juridisch#voorwaarden" className="hover:text-ink">{t("footer.terms")}</Link>
                 <Link href="/juridisch#colofon" className="hover:text-ink">{t("footer.imprint")}</Link>

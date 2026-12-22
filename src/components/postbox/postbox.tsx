@@ -1,50 +1,121 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays, FileText, Mail, Plus, RefreshCw, Upload } from "lucide-react";
-import { LetterStatusBadge, OrderStatusBadge } from "@/components/status-badges";
-import { useCollection } from "@/hooks/use-collection";
+import type { ReactNode } from "react";
+import { ArrowRight, FileText, Info, Mail, Plus, RefreshCw, Upload, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
+import type { MessageKey } from "@/i18n/messages";
+import { useAppUser } from "@/components/auth/app-session";
+import { PasskeyPrompt } from "@/components/auth/passkey-prompt";
+import { DashboardAgenda } from "@/components/agenda/dashboard-agenda";
+import { LetterStatusBadge, OrderStatusBadge } from "@/components/status-badges";
+import { Button, Card, LinkButton, PageHeader, Skeleton } from "@/components/ui";
+import { useCollection } from "@/hooks/use-collection";
+import { useProfile } from "@/hooks/use-profile";
 import { formatDate } from "@/lib/format";
+import { isProfileComplete } from "@/lib/profile/repository";
 import type { LetterDto, OrderDto } from "@/lib/types";
 
 type UploadDraft = { id: string; filename: string; createdAt: string };
+type Collection = { status: "loading" | "ready" | "error"; items: unknown[]; reload: () => Promise<void> | void };
 
-/** Aggregates existing owner-scoped APIs; details and actions stay on existing pages. */
+/** Everything a user kept, in one place. Actions stay on the pages the rows open. */
 export function Postbox() {
-  const { locale } = useI18n();
-  const de = locale === "de";
+  const { t, locale } = useI18n();
+  const user = useAppUser();
+  const demo = user?.email === "demo@postai.app";
   const letters = useCollection<LetterDto>("/api/letters");
   const uploads = useCollection<UploadDraft>("/api/letter-drafts");
   const orders = useCollection<OrderDto>("/api/orders");
-  const title = de ? "Meine Post" : "Mijn Post";
-  const text = (status: string) => status === "loading" ? (de ? "Wird geladen…" : "Laden…") : status === "error" ? (de ? "Laden fehlgeschlagen." : "Laden mislukt.") : (de ? "Noch keine Einträge." : "Nog geen items.");
-  function heading(label: string, href: string, action: string) {
-    return <div className="flex items-center justify-between gap-3 border-b border-line pb-4"><h2 className="font-bold text-ink">{label}</h2><Link href={href} className="inline-flex items-center gap-1 text-sm font-semibold text-accent-deep hover:underline">{action}<ArrowRight size={14} aria-hidden /></Link></div>;
-  }
-  function empty(status: string, retry: () => void) {
-    return <div className="py-4 text-sm text-mute"><p>{text(status)}</p>{status === "error" && <button type="button" onClick={retry} className="mt-2 inline-flex items-center gap-1 font-semibold text-accent-deep underline"><RefreshCw size={14} aria-hidden />{de ? "Erneut versuchen" : "Opnieuw proberen"}</button>}</div>;
-  }
-  return <section className="mx-auto max-w-4xl space-y-5">
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">POSTAI</p><h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{title}</h1><p className="mt-2 text-sm leading-6 text-mute">{de ? "Entwürfe, hochgeladene Briefe und Bestellungen an einem Ort." : "Concepten, geüploade brieven en bestellingen op één plek."}</p></div><div className="flex flex-wrap items-center gap-3"><Link href="/dashboard" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-accent-deep hover:bg-brand-50">{de ? "Übersicht" : "Overzicht"}</Link><Link href="/start" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-graphite px-5 text-sm font-bold text-white"><Plus size={17} aria-hidden />{de ? "Neu beginnen" : "Nieuw beginnen"}</Link></div></div>
-    <div className="grid gap-4 md:grid-cols-2">
-      <article className="rounded-[1.4rem] border border-line bg-white p-5">{heading(de ? "Briefentwürfe" : "Briefconcepten", "/brieven", de ? "Alle ansehen" : "Alles bekijken")}
-        {letters.status !== "ready" || !letters.items.length ? empty(letters.status, () => void letters.reload()) : <ul className="divide-y divide-line">{letters.items.slice(0, 4).map((item) => <li key={item.id}><Link href={`/brieven/${item.id}`} className="flex min-w-0 items-center gap-3 py-3 hover:text-accent"><FileText size={18} className="shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{item.title || (de ? "Ohne Titel" : "Zonder titel")}</span><span className="block text-xs text-mute">{formatDate(item.updatedAt, locale)}</span></span><LetterStatusBadge status={item.status} /></Link></li>)}</ul>}
-      </article>
-      <article className="rounded-[1.4rem] border border-line bg-white p-5">{heading(de ? "Hochgeladene PDFs" : "Geüploade PDF’s", "/brief-upload", de ? "Entwürfe öffnen" : "Concepten openen")}
-        <p className="mt-3 text-xs leading-5 text-mute">{de ? "Vorläufige Entwürfe, noch keine Bestellungen." : "Voorlopige concepten, nog geen bestellingen."}</p>
-        {uploads.status !== "ready" || !uploads.items.length ? empty(uploads.status, () => void uploads.reload()) : <ul className="divide-y divide-line">{uploads.items.slice(0, 4).map((item) => <li key={item.id}><Link href="/brief-upload" className="flex min-w-0 items-center gap-3 py-3"><Upload size={18} className="shrink-0 text-accent" aria-hidden /><span className="min-w-0"><span className="block truncate text-sm font-bold text-ink">{item.filename}</span><span className="block text-xs text-mute">{formatDate(item.createdAt, locale)}</span></span></Link></li>)}</ul>}
-      </article>
-      <article className="rounded-[1.4rem] border border-line bg-white p-5 md:col-span-2">{heading(de ? "Bestellungen" : "Bestellingen", "/bestellingen", de ? "Alle ansehen" : "Alles bekijken")}
-        {orders.status !== "ready" || !orders.items.length ? empty(orders.status, () => void orders.reload()) : <ul className="divide-y divide-line">{orders.items.slice(0, 4).map((item) => <li key={item.id}><Link href="/bestellingen" className="flex min-w-0 items-center gap-3 py-3"><Mail size={18} className="shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-ink">{item.snapshot.title}</span><span className="block text-xs text-mute">{formatDate(item.createdAt, locale)}{item.trackingCode ? (de ? " · Sendungsnummer verfügbar" : " · Track & trace beschikbaar") : ""}</span></span><OrderStatusBadge status={item.status} /></Link></li>)}</ul>}
-      </article>
-      <article className="rounded-[1.4rem] border border-line bg-white p-5">
-        {heading(de ? "Fristen & Erinnerungen" : "Termijnen & herinneringen", "/agenda", de ? "Termine öffnen" : "Agenda openen")}
-        <div className="mt-4 flex items-start gap-3 text-sm leading-6 text-mute">
-          <CalendarDays size={19} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-          <p>{de ? "Antwortfristen verwalten, Erinnerungen setzen und Termine exportieren." : "Beheer reactietermijnen, stel herinneringen in en exporteer afspraken."}</p>
+  const { profile, status: profileStatus } = useProfile();
+  const firstName = (user?.name ?? "").split(" ")[0];
+  const profileNote: MessageKey | null = demo ? "dash.profileReminder" : profileStatus === "ready" && !isProfileComplete(profile) ? "prof.incomplete" : null;
+
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <PageHeader
+        eyebrow={firstName ? t("dash.greeting", { name: firstName }) : undefined}
+        title={t("nav.myPost")}
+        description={t("post.subtitle")}
+        actions={<LinkButton href="/start" icon={<Plus className="size-4" aria-hidden />}>{t("post.new")}</LinkButton>}
+      />
+
+      {profileNote && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm text-ink-2">
+          <p className="flex items-start gap-2.5"><Info className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />{t(profileNote)}</p>
+          {!demo && <Link href="/profiel" className="inline-flex items-center gap-1.5 font-bold text-accent-deep hover:underline">{t("dash.profileCta")}<ArrowRight className="size-3.5" aria-hidden /></Link>}
         </div>
-      </article>
+      )}
+      {!demo && <PasskeyPrompt />}
+
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <Section title={t("letters.title")} href="/brieven" collection={letters} empty="post.lettersEmpty">
+          {letters.items.slice(0, 5).map((letter) => (
+            <Row key={letter.id} href={`/brieven/${letter.id}`} icon={FileText} title={letter.title || t("letters.untitled")}
+              detail={[letter.recipientName, formatDate(letter.updatedAt, locale)].filter(Boolean).join(" · ")}>
+              <LetterStatusBadge status={letter.status} />
+            </Row>
+          ))}
+        </Section>
+        <Section title={t("orders.title")} href="/bestellingen" collection={orders} empty="orders.emptyText">
+          {orders.items.slice(0, 5).map((order) => (
+            <Row key={order.id} href="/bestellingen" icon={Mail} title={order.snapshot.title}
+              detail={`${formatDate(order.createdAt, locale)}${order.trackingCode ? ` · ${t("post.trackingAvailable")}` : ""}`}>
+              <OrderStatusBadge status={order.status} />
+            </Row>
+          ))}
+        </Section>
+        <DashboardAgenda />
+        <Section title={t("post.uploads")} href="/brief-upload" linkLabel={t("post.uploadsCta")} collection={uploads} empty="post.uploadsEmpty" note={t("post.uploadsNote")}>
+          {uploads.items.slice(0, 5).map((upload) => (
+            <Row key={upload.id} href={`/brief-upload?draft=${upload.id}`} icon={Upload} title={upload.filename} detail={formatDate(upload.createdAt, locale)} />
+          ))}
+        </Section>
+      </div>
     </div>
-  </section>;
+  );
+}
+
+function Section({ title, href, linkLabel, collection, empty, note, children }: {
+  title: string; href: string; linkLabel?: string; collection: Collection; empty: MessageKey; note?: string; children: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <Card className="min-w-0 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line pb-3">
+        <h2 className="font-bold tracking-tight text-ink">{title}</h2>
+        <Link href={href} className="inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-accent-deep hover:underline">{linkLabel ?? t("dash.viewAll")}<ArrowRight className="size-3.5" aria-hidden /></Link>
+      </div>
+      {collection.status === "loading" ? (
+        <div className="mt-4 space-y-3" aria-busy="true"><Skeleton className="h-11" /><Skeleton className="h-11" /><Skeleton className="h-11" /></div>
+      ) : collection.status === "error" ? (
+        <div role="alert" className="space-y-3 py-4 text-sm text-mute">
+          <p>{t("post.loadFailed")}</p>
+          <Button variant="outline" size="sm" onClick={() => void collection.reload()} icon={<RefreshCw className="size-3.5" aria-hidden />}>{t("common.retry")}</Button>
+        </div>
+      ) : collection.items.length === 0 ? (
+        <p className="py-4 text-sm leading-relaxed text-mute">{t(empty)}</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-line">{children}</ul>
+          {note && <p className="border-t border-line pt-3 text-xs leading-relaxed text-mute">{note}</p>}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Row({ href, icon: Icon, title, detail, children }: { href: string; icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 rounded-xl py-3.5 transition hover:bg-paper sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-2">
+        <span className="row-span-2 grid size-9 place-items-center rounded-xl bg-paper text-accent sm:row-span-1"><Icon className="size-4" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-bold text-ink">{title}</span>
+          <span className="mt-0.5 block truncate text-xs text-mute">{detail}</span>
+        </span>
+        {children && <span className="col-start-2 sm:col-start-3">{children}</span>}
+      </Link>
+    </li>
+  );
 }

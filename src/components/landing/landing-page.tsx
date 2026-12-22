@@ -11,7 +11,6 @@ import {
   CreditCard,
   Globe2,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
@@ -52,7 +51,7 @@ export function LandingPage() {
       price: formatMoney(SHIPPING_PRICES_CENTS.standard, locale),
       unit: "landing.perLetter",
       cta: "landing.planCta",
-      href: registerHref("/generator"),
+      href: "/start",
       features: ["landing.featAi", "landing.featWindow", "landing.featPay"],
     },
     {
@@ -74,7 +73,7 @@ export function LandingPage() {
       cta: "landing.planProCta",
       href: registerHref("/checkout#pro"),
       highlight: true,
-      features: ["landing.featPro", "landing.featPriority", "landing.featAddress"],
+      features: ["landing.featPro", "landing.featPriority"],
     },
   ];
 
@@ -118,19 +117,13 @@ export function LandingPage() {
             </ul>
             <div className="mt-8">
               <Link
-                href={registerHref("/generator?mode=form")}
+                href={signedIn ? "/generator?mode=form" : "/gratis"}
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-graphite px-5.5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_#16151a99] transition hover:-translate-y-px hover:bg-[#2b2a32]"
               >
-                {t("landing.formCta")}
+                {t("landing.formFreeCta")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link
-                href="/gratis"
-                className="mt-3 inline-flex h-11 items-center gap-2 rounded-full border border-line-strong bg-white px-5.5 text-sm font-semibold text-ink transition hover:border-ink"
-              >
-                {t("landing.formFreeCta")}
-              </Link>
-              <p className="mt-2 text-xs text-mute">{t("landing.formFreeNote")}</p>
+              {!signedIn && <p className="mt-2 text-xs text-mute">{t("landing.formFreeNote")}</p>}
             </div>
           </div>
         </div>
@@ -199,15 +192,6 @@ export function LandingPage() {
             })}
           </div>
         </div>
-          <div className="relative mt-10 flex justify-center">
-            <Link
-              href={registerHref("/generator")}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-semibold text-ink shadow-[0_14px_32px_-16px_#00000099] transition hover:-translate-y-px hover:bg-paper"
-            >
-              {t("landing.ctaPrimary")}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
       </section>
 
       {/* ── Pricing ────────────────────────────────────────── */}
@@ -228,12 +212,6 @@ export function LandingPage() {
                 plan.highlight ? "store-pcard-popular" : "cb-card cb-card-hover !rounded-[1.5rem]"
               }`}
             >
-              {plan.highlight ? (
-                <span className="absolute -top-3.5 left-8 rounded-full bg-linear-to-r from-[#db2777] via-accent to-[#7c3aed] px-3.5 py-1 text-xs font-bold text-white shadow-[0_10px_22px_-10px_#6f42ecaa]">
-                  {t("landing.popular")}
-                </span>
-              ) : null}
-
               <h3 className="text-[1.15rem] font-semibold tracking-[-0.015em] text-ink">{t(plan.name)}</h3>
               <p className="mt-2 min-h-[3.25rem] text-sm leading-relaxed text-mute">{t(plan.desc)}</p>
 
@@ -286,7 +264,7 @@ export function LandingPage() {
             Stripe Checkout
           </span>
           <span className="chip">
-            <Zap className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             {t("landing.fastPrint")}
           </span>
         </div>
@@ -325,7 +303,7 @@ export function LandingPage() {
             {t("landing.ctaText")}
           </p>
           <Link
-            href={registerHref("/generator")}
+            href={"/start"}
             className="relative mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[15px] font-semibold text-ink shadow-[0_14px_32px_-16px_#00000099] transition hover:-translate-y-px hover:bg-paper"
           >
             {t("landing.ctaPrimary")}

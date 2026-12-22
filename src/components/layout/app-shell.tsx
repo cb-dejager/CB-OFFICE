@@ -3,27 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowLeft, Crown, LogOut, Mailbox, ShieldCheck, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Crown, LogOut } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
-import type { MessageKey } from "@/i18n/messages";
 import { AgendaProvider, useAgenda } from "@/components/agenda/agenda-provider";
 import { AgendaEditor } from "@/components/agenda/deadline-editor";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
-import { ReadinessNotice } from "@/components/layout/readiness-notice";
 import { BottomDock } from "@/components/layout/bottom-dock";
+import { isRouteActive, mainNav } from "@/components/layout/main-nav";
 import { CookieNotice } from "@/components/layout/cookie-notice";
 import { ProfileStorageMigration } from "@/components/profile/profile-storage-migration";
 import { BrandMark } from "@/components/layout/marketing-shell";
-import { api, clearFallbackSessionToken } from "@/lib/api-client";
+import { useLogout } from "@/hooks/use-logout";
 import { formatMoney, PRO_PRICE_CENTS } from "@/lib/pricing";
 import type { SessionUser } from "@/lib/types";
-
-const mainNav = [
-  { href: "/start", labelKey: "nav.send", icon: Send },
-  { href: "/mijn-post", labelKey: "nav.myPost", icon: Mailbox },
-  { href: "/dossier", labelKey: "nav.account", icon: UserRound },
-] as const satisfies ReadonlyArray<{ href: string; labelKey: MessageKey; icon: typeof Send | typeof Mailbox | typeof UserRound }>;
 
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   return (
@@ -39,24 +32,7 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
   const { t, locale } = useI18n();
   const pathname = usePathname();
   const checkoutFlow = pathname === "/checkout";
-  const activePaths: Record<string, string[]> = {
-    "/start": ["/start", "/generator", "/brief-upload", "/sjablonen"],
-    "/mijn-post": ["/mijn-post", "/dashboard", "/brieven", "/bestellingen", "/agenda", "/checkout"],
-    "/dossier": ["/dossier", "/profiel", "/clienten", "/contacten", "/admin", "/probleem-melden"],
-  };
-  const isActive = (href: string) => (activePaths[href] ?? [href]).some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
-  );
-
-  const logout = async () => {
-    try {
-      await api("/api/auth/logout", { method: "POST" });
-    } finally {
-      clearFallbackSessionToken();
-      // A full document reset also forgets memory-only profile and session data.
-      window.location.replace(window.location.origin);
-    }
-  };
+  const { logout, pending: loggingOut } = useLogout();
 
   const navigation = (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3.5" aria-label={t("nav.sectionMain")}>
@@ -64,7 +40,7 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
         {t("nav.sectionMain")}
       </p>
       {mainNav.map((item) => {
-        const active = isActive(item.href);
+        const active = isRouteActive(pathname, item.routes);
         const Icon = item.icon;
         return (
           <Link
@@ -91,17 +67,6 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
         );
       })}
 
-      <p className="px-3 pb-2 pt-6 text-[11px] font-bold uppercase tracking-[0.12em] text-faint">
-        {t("nav.sectionAdmin")}
-      </p>
-      <Link
-        href="/admin"
-        aria-current={isActive("/admin") ? "page" : undefined}
-        className="group flex min-h-11 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] font-semibold text-accent transition hover:bg-[#f5f3ff] hover:text-accent-deep"
-      >
-        <ShieldCheck className="h-[18px] w-[18px] text-accent" aria-hidden="true" />
-        {t("nav.admin")}
-      </Link>
     </nav>
   );
 
@@ -143,15 +108,17 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
           <p className="truncate text-[13.5px] font-semibold text-ink">{user.name}</p>
           <p className="truncate text-xs text-mute">{user.email}</p>
         </div>
-        <button
-          type="button"
-          onClick={logout}
-          aria-label={t("common.logout")}
-          title={t("common.logout")}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-mute transition hover:bg-[#fff1f2] hover:text-[#be123c]"
-        >
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <form method="post" action="/api/auth/logout" onSubmit={logout} className="shrink-0">
+          <button
+            type="submit"
+            disabled={loggingOut}
+            aria-label={t("common.logout")}
+            title={t("common.logout")}
+            className="grid h-9 w-9 place-items-center rounded-full text-mute transition hover:bg-[#fff1f2] hover:text-[#be123c] disabled:opacity-60"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </form>
       </div>
     </div>
   );
@@ -201,7 +168,6 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
       <div className={`${checkoutFlow ? "" : "pb-28 lg:pb-0 lg:pl-64"}`}>
         <div className="px-4 sm:px-6 lg:px-10"><CookieNotice inline /></div>
         <main className="app-content mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-          {!checkoutFlow && <ReadinessNotice />}
           {children}
         </main>
       </div>

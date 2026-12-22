@@ -34,11 +34,11 @@ const steps = [
 export function DemoAction({ extended = false }: { extended?: boolean }) {
   const { t } = useI18n();
   const signedIn = usePublicSession();
-  const { signIn, pending, error } = useSignIn("/dashboard");
+  const { signIn, pending, error } = useSignIn("/mijn-post");
   const className = extended ? styles.primary : styles.secondary;
   if (signedIn)
     return (
-      <Link className={className} href="/dashboard">
+      <Link className={className} href="/mijn-post">
         <LayoutDashboard size={17} aria-hidden />
         {t("nav.toDashboard")}
       </Link>
