@@ -204,7 +204,7 @@ export const messages = {
     nl: "Voor expats, grensarbeiders, ZZP’ers & boekhouders",
     de: "Für Expats, Grenzgänger, Selbstständige & Steuerberater",
   },
-  "landing.heroTitle": { nl: "Brief gekregen? Regel je antwoord zonder stress.", de: "Brief bekommen? Antworten Sie ohne Stress." },
+  "landing.heroTitle": { nl: "Brief gekregen? Print, beantwoord en verstuur zonder stress", de: "Brief bekommen? Drucken, antworten und senden ohne Stress" },
   "landing.heroSubtitle": { nl: "Maak een foto, controleer het voorstel en laat je brief printen en versturen. Of doe dat zelf.", de: "Foto machen, Vorschlag prüfen und Ihren Brief drucken und versenden lassen. Oder selbst versenden." },
   "landing.heroText": {
     nl: "Upload een foto of PDF van een officiële brief. Onze AI leest hem, vult je eigen gegevens in, schrijft een formeel antwoord in DIN 5008-formaat en verstuurt het per PostNL of Deutsche Post.",

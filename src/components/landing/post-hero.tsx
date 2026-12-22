@@ -80,7 +80,9 @@ export function PostHero({ startUrl }: { startUrl: string }) {
   const { t, locale } = useI18n();
   const [preview, showPreview] = useState(false);
   const heading = t("landing.heroTitle");
-  const last = heading.lastIndexOf(" ");
+  const heroWords = heading.trim().split(" ");
+  const heroAccent = heroWords.slice(-2).join(" ");
+  const heroLead = heroWords.slice(0, -2).join(" ");
   const nl = locale === "nl";
   const previewLetter = preview
     ? {
@@ -108,8 +110,8 @@ export function PostHero({ startUrl }: { startUrl: string }) {
               {t("landing.intro")}
             </div>
             <h1 id="post-title" lang={locale} className={styles.title}>
-              {heading.slice(0, last)}{" "}
-              <span className="heading-accent">{heading.slice(last + 1)}</span>
+              {heroLead}{" "}
+              <span className="heading-accent">{heroAccent}</span>
             </h1>
             <p className={styles.subheading}>
               {t("landing.heroSubtitle")}{" "}
