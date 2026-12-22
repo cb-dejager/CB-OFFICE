@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "marketing_preferences_revision" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_marketing_preferences_revision_check" CHECK ("users"."marketing_preferences_revision" BETWEEN 1 AND 2147483647);

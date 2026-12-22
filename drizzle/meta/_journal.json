@@ -134,6 +134,20 @@
       "when": 1797911390294,
       "tag": "0018_cuddly_gambit",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797914221751,
+      "tag": "0019_shipment_communications",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797954085251,
+      "tag": "0020_marketing_preferences_revision",
+      "breakpoints": true
     }
   ]
 }

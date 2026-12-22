@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button, Card, Field, IconButton, Input, PageHeader, Select, Skeleton } from "@/components/ui";
 import { SignaturePad } from "@/components/profile/signature-pad";
 import { PrivacyControls } from "@/components/profile/privacy-controls";
+import { CommunicationPreferences } from "@/components/profile/communication-preferences";
 import { useProfile } from "@/hooks/use-profile";
 import { api, describeError } from "@/lib/api-client";
 import { REFERENCE_SUGGESTIONS, type Profile, type ProfileStorage } from "@/lib/profile/repository";
@@ -74,6 +75,7 @@ export function ProfileForm() {
           }}
         />
       )}
+      <CommunicationPreferences disabled={isDemo} />
     </div>
   );
 }

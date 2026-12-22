@@ -27,9 +27,33 @@ export function brandEmailHtml(input: {
   paragraphs: string[];
   note?: string;
   locale?: "nl" | "de";
+  action?: { label: string; href: string };
+  unsubscribe?: { label: string; href: string };
 }): string {
   const note = input.note ?? "PostAI";
   const locale = input.locale === "de" ? "de" : "nl";
+  let actionHtml = "";
+  if (input.action) {
+    try {
+      const actionUrl = new URL(input.action.href);
+      if ((actionUrl.protocol === "https:" || actionUrl.protocol === "http:") && !actionUrl.username && !actionUrl.password) {
+        actionHtml = `<p style="margin:20px 0 22px;"><a href="${escapeHtml(actionUrl.href)}" style="display:inline-block;border-radius:999px;background:#6f42ec;padding:12px 20px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;">${escapeHtml(input.action.label)}</a></p>`;
+      }
+    } catch {
+      // Do not create a broken or unsafe link from an incomplete app URL.
+    }
+  }
+  let unsubscribeHtml = "";
+  if (input.unsubscribe) {
+    try {
+      const unsubscribeUrl = new URL(input.unsubscribe.href);
+      if ((unsubscribeUrl.protocol === "https:" || unsubscribeUrl.protocol === "http:") && !unsubscribeUrl.username && !unsubscribeUrl.password) {
+        unsubscribeHtml = `<p style="margin:8px 0 0;font-size:12px;line-height:1.5;"><a href="${escapeHtml(unsubscribeUrl.href)}" style="color:#5b32d6;text-decoration:underline;">${escapeHtml(input.unsubscribe.label)}</a></p>`;
+      }
+    } catch {
+      // Marketing mail is not sent with an invalid or unsafe opt-out link.
+    }
+  }
   return `<!doctype html>
 <html lang="${locale}">
 <body style="margin:0;padding:0;background:#f4f5fb;">
@@ -43,9 +67,11 @@ export function brandEmailHtml(input: {
         <tr><td style="padding:26px 26px 8px;">
           <h1 style="margin:0 0 16px;font-size:21px;line-height:1.3;color:#151f3d;">${escapeHtml(input.title)}</h1>
           ${paragraphsHtml(input.paragraphs)}
+          ${actionHtml}
         </td></tr>
         <tr><td style="padding:14px 26px 26px;">
           <p style="margin:14px 0 0;padding-top:14px;border-top:1px solid #eef0f8;font-size:12.5px;line-height:1.5;color:#8a90a6;">${escapeHtml(note)}</p>
+          ${unsubscribeHtml}
         </td></tr>
       </table>
     </td></tr>

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import nodemailer from "nodemailer";
 import { getResolvedSettings, isProviderRecentlyVerified } from "@/lib/system-settings";
 import {
@@ -6,6 +7,17 @@ import {
 } from "@/lib/provider-errors";
 import { brandEmailHtml } from "@/lib/email-brand";
 import { buildOrderConfirmationMessage } from "@/lib/order-confirmation-email";
+import {
+  buildCampaignEmail,
+  buildMarketingConfirmationEmail,
+  buildShipmentStatusEmail,
+  buildTipsEmail,
+  buildWelcomeEmail,
+  type CommunicationEmailKind,
+  type CommunicationEmailMessage,
+  type EmailLocale,
+  type MarketingTopic,
+} from "@/lib/communication-email";
 import type { ShippingMethod } from "@/lib/types";
 
 /**
@@ -108,6 +120,76 @@ export async function sendPdfEmail(
     ],
   });
 
+  return { demo: false };
+}
+
+/** Sends a templated account or shipment message; caller owns retries/idempotency. */
+export async function sendCommunicationEmail(input: {
+  kind: CommunicationEmailKind;
+  eventKey: string;
+  to: string;
+  locale: EmailLocale;
+  name?: string | null;
+  orderId?: string;
+  trackingCode?: string | null;
+  confirmationUrl?: string;
+  topics?: MarketingTopic[];
+  unsubscribeUrl?: string;
+  campaignTitle?: string;
+  campaignParagraphs?: string[];
+}): Promise<{ demo: boolean }> {
+  const settings = await getResolvedSettings();
+  if (!settings.smtpHost || !settings.mailFrom) {
+    if (isProduction()) throw new ProviderNotConfiguredError("smtp");
+    console.info(`[email] demo mode (no SMTP configured): ${input.kind} email not delivered`);
+    return { demo: true };
+  }
+  if (isProduction() && !isProviderRecentlyVerified(settings.smtpVerifiedAt))
+    throw new ProviderNotConfiguredError("smtp");
+
+  let message: CommunicationEmailMessage;
+  switch (input.kind) {
+    case "welcome":
+      message = buildWelcomeEmail({ locale: input.locale, name: input.name });
+      break;
+    case "shipment_sent":
+      if (!input.orderId) throw new Error("communication_email_payload_invalid");
+      message = buildShipmentStatusEmail({ locale: input.locale, orderId: input.orderId, trackingCode: input.trackingCode });
+      break;
+    case "marketing_confirmation":
+      if (!input.confirmationUrl || !input.topics?.length) throw new Error("communication_email_payload_invalid");
+      message = buildMarketingConfirmationEmail({ locale: input.locale, confirmationUrl: input.confirmationUrl, topics: input.topics });
+      break;
+    case "tips":
+      if (!input.unsubscribeUrl) throw new Error("communication_email_payload_invalid");
+      message = buildTipsEmail({ locale: input.locale, unsubscribeUrl: input.unsubscribeUrl });
+      break;
+    case "campaign":
+      if (!input.campaignTitle || !input.campaignParagraphs?.length || !input.unsubscribeUrl) throw new Error("communication_email_payload_invalid");
+      message = buildCampaignEmail({ locale: input.locale, title: input.campaignTitle, paragraphs: input.campaignParagraphs, unsubscribeUrl: input.unsubscribeUrl });
+      break;
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: settings.smtpHost,
+    port: settings.smtpPort,
+    secure: settings.smtpSecure,
+    auth: settings.smtpUser && settings.smtpPass
+      ? { user: settings.smtpUser, pass: settings.smtpPass }
+      : undefined,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 15000,
+  });
+  const messageKey = createHash("sha256").update(input.eventKey).digest("hex").slice(0, 32);
+  await transporter.sendMail({
+    from: settings.mailFrom,
+    to: input.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    messageId: `<postai-${input.kind}-${messageKey}@postai.app>`,
+  });
   return { demo: false };
 }
 

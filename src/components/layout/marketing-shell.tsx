@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, LockKeyhole, Menu, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, FileText, LockKeyhole, Menu, ShieldCheck, X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { CookieNotice } from "@/components/layout/cookie-notice";
@@ -40,6 +40,7 @@ export function BrandMark({
 }
 
 const nav = [
+  { href: "/bestellen", label: "nav.readyPdf" },
   { href: "/#hoe-het-werkt", label: "nav.howItWorks" },
   { href: "/#termijnen", label: "nav.deadlines" },
   { href: "/#voor-wie", label: "nav.forWhom" },
@@ -58,6 +59,8 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   const signedIn = isLoggedIn || tabActive;
   const accountUrl = signedIn ? "/dashboard" : "/login";
   const accountLabel = t(signedIn ? "nav.toDashboard" : "nav.login");
+  const pdfMailUrl = "/bestellen";
+  const pdfMailLabel = t("nav.readyPdf");
   const startUrl = "/start";
   const startLabel = t(signedIn ? "nav.generator" : "nav.startFree");
 
@@ -98,7 +101,6 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   return (
     <SignedIn value={signedIn}>
       <div className="public-shell flex min-h-screen flex-col">
-        <CookieNotice />
         <header ref={header} className="site-header-shell sticky top-0 z-40">
           <div className="wrap relative">
             <div className="site-header-inner">
@@ -108,11 +110,16 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
               <nav className="desktop-nav-menu hidden lg:inline-flex" aria-label={t("nav.main")}>{links}</nav>
               <div className="public-controls flex shrink-0 items-center gap-2 sm:gap-2.5">
                 <LanguageSwitcher />
+                <Link href={pdfMailUrl} aria-label={pdfMailLabel}
+                  className="hidden h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-graphite px-2.5 text-xs font-bold text-white min-[360px]:inline-flex min-[725px]:hidden">
+                  <FileText className="size-4" aria-hidden />
+                  <span className="sr-only min-[420px]:not-sr-only">PDF</span>
+                </Link>
                 <Link href={accountUrl} className="hidden h-[42px] items-center gap-2 rounded-full border border-line-strong bg-white px-4 text-[13.5px] font-bold text-ink transition hover:border-ink min-[530px]:inline-flex">
                   <LockKeyhole className="size-[15px] text-accent" aria-hidden />{accountLabel}
                 </Link>
-                <Link href={startUrl} className="hidden h-[42px] items-center gap-2 rounded-full bg-graphite px-5 text-[13.5px] font-bold text-white shadow-[0_9px_18px_-12px_#16151a88] transition hover:-translate-y-px hover:bg-[#2b2a32] min-[725px]:inline-flex">
-                  {startLabel}<ArrowRight className="size-4" aria-hidden />
+                <Link href={pdfMailUrl} className="hidden h-[42px] items-center gap-2 rounded-full bg-graphite px-5 text-[13.5px] font-bold text-white shadow-[0_9px_18px_-12px_#16151a88] transition hover:-translate-y-px hover:bg-[#2b2a32] min-[725px]:inline-flex">
+                  {pdfMailLabel}<ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <button type="button" aria-label={t(open ? "nav.closeMenu" : "nav.openMenu")} ref={menuButton} aria-controls="mobile-nav" aria-expanded={open}
                   className="grid size-10 place-items-center rounded-full border border-line-strong bg-white text-ink transition hover:border-ink lg:hidden" onClick={() => setOpen(!open)}>
@@ -132,6 +139,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             )}
           </div>
         </header>
+        <div className="wrap"><CookieNotice inline /></div>
         <main className="flex-1">{children}</main>
         <footer className="site-footer mt-auto">
           <div className="wrap py-10">

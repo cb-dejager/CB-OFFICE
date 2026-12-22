@@ -2,8 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { communicationEmailOutbox, sessions, users } from "@/db/schema";
 import { authCookieOptions, clearCookieOptions } from "@/lib/auth/cookies";
+import { isDeliverableEmail } from "@/lib/communication-email";
+import { getServerLocale } from "@/i18n/server";
 import type { SessionUser } from "@/lib/types";
 
 /**
@@ -28,11 +30,30 @@ async function readSessionToken(): Promise<string | null> {
 }
 
 /** Call from Route Handlers / Server Actions only. Sets the httpOnly cookie and returns the raw token. */
-export async function createSession(userId: string, req?: Request): Promise<string> {
+export async function createSession(
+  userId: string,
+  req?: Request,
+  options: { queueWelcomeEmail?: boolean } = {},
+): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
-  await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
+  const locale = await getServerLocale();
+  await db.transaction(async (tx) => {
+    await tx.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
+    await tx.update(users).set({ preferredLocale: locale }).where(eq(users.id, userId));
+    if (!options.queueWelcomeEmail) return;
+
+    const [account] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+    if (isDeliverableEmail(account?.email)) {
+      await tx.insert(communicationEmailOutbox).values({
+        eventKey: `welcome:${userId}`,
+        kind: "welcome",
+        userId,
+        locale,
+      }).onConflictDoNothing({ target: communicationEmailOutbox.eventKey });
+    }
+  });
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, await authCookieOptions(req, { expires: expiresAt }));

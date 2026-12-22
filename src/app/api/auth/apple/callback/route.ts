@@ -29,8 +29,8 @@ export async function GET(req: Request) {
       code,
       redirectUri(req, "/api/auth/apple/callback"),
     );
-    const { userId } = await upsertSocialUser("apple", profile);
-    await createSession(userId, req);
+    const { userId, created } = await upsertSocialUser("apple", profile);
+    await createSession(userId, req, { queueWelcomeEmail: created });
     const res = NextResponse.redirect(new URL(next, url.origin));
     clearOAuthStateCookie(res);
     return res;

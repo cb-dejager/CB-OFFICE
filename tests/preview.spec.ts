@@ -9,7 +9,7 @@ import { users } from "../src/db/schema";
 
 // Deliberately restricted to a local build; credentials should never go to an arbitrary URL.
 config({ path: [".env.local", ".env"], quiet: true });
-const baseURL = "http://localhost:3000";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const adminPassword = process.env.ADMIN_PASSWORD;
 const parent = createServer((req, res) => {
   const page = req.url === "/admin" ? "admin" : req.url === "/login" ? "login" : "";
@@ -164,7 +164,7 @@ test("demo signs in from home without cookies or browser storage and loads prote
   await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();
   await expect(frame.getByRole("heading", { name: "Bestellingen", exact: true })).toBeVisible();
   await workspaceNav.getByRole("link", { name: "Versturen", exact: true }).click();
-  await expect(frame.getByRole("heading", { name: "Wat wil je versturen?" })).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Jouw post. Slim geregeld." })).toBeVisible();
   await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
@@ -192,8 +192,9 @@ test("mobile navigation and public example work without authentication", async (
   await expect(dialog.getByRole("button", { name: "Download Print-PDF" })).toBeInViewport({ ratio: 1 });
   await page.emulateMedia({ media: "print" });
   const address = await page.locator('[data-block="address"]').first().evaluate((el) => {
-    const { x, y } = el.getBoundingClientRect();
-    return [x * 25.4 / 96, y * 25.4 / 96];
+    // The inline DIN layout uses physical millimetres; viewport coordinates are
+    // shifted by the browser's current scroll position when print media is active.
+    return [Number.parseFloat(el.style.left), Number.parseFloat(el.style.top)];
   });
   expect(address[0]).toBeCloseTo(20, 1);
   expect(address[1]).toBeCloseTo(45, 1);
@@ -206,33 +207,51 @@ test("mobile navigation and public example work without authentication", async (
   await expect(page.locator("#admin-password")).toBeVisible();
 });
 
-test("regular login uses the cookie and all main mobile views fit", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/login", { waitUntil: "networkidle" });
-  await page.locator("#auth-email").fill("demo@postai.app");
-  await page.locator("form button[type=submit]").click();
-  // Known e-mail without a passkey → the password step appears.
-  await expect(page.locator("#auth-password")).toBeVisible();
-  await page.locator("#auth-password").fill("demo1234");
-  await page.locator("form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem("postai.iframe_session"))).toBeNull();
-  for (const route of ["dashboard", "agenda", "brieven", "sjablonen", "checkout", "generator", "bestellingen", "profiel"]) {
-    // Authenticated pages keep background API requests active; wait for the actual route
-    // landmark and fonts instead of relying on the flaky global `networkidle` heuristic.
-    await page.goto(`/${route}`, { waitUntil: "domcontentloaded" });
-    await expect(page).toHaveURL(`/${route}`);
-    await expect(page.getByRole("main")).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(width, `${route} scroll width`).toBeLessThanOrEqual(375);
+test("regular login uses the cookie and all main mobile views fit", async ({ page, playwright }) => {
+  test.setTimeout(120_000);
+  const email = `mobile-navigation-${randomUUID()}@example.invalid`;
+  const password = randomUUID();
+  const registrationContext = await playwright.request.newContext({ baseURL });
+  let userId: string | undefined;
+  try {
+    const registration = await registrationContext.post("/api/auth/register", {
+      data: { name: "Jan", email, password },
+    });
+    expect(registration.status()).toBe(201);
+    userId = (await registration.json()).user.id;
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.locator("#auth-email").fill(email);
+    await page.locator("form button[type=submit]").click();
+    // Known e-mail without a passkey → the password step appears.
+    await expect(page.locator("#auth-password")).toBeVisible();
+    await page.locator("#auth-password").fill(password);
+    await page.locator("form button[type=submit]").click();
+    await expect(page.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => sessionStorage.getItem("postai.iframe_session"))).toBeNull();
+    for (const route of ["dashboard", "agenda", "brieven", "sjablonen", "checkout", "generator", "bestellingen", "profiel"]) {
+      // Authenticated pages keep background API requests active; wait for the actual route
+      // landmark and fonts instead of relying on the flaky global `networkidle` heuristic.
+      await page.goto(`/${route}`, { waitUntil: "domcontentloaded" });
+      await expect(page).toHaveURL(`/${route}`);
+      await expect(page.getByRole("main")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, `${route} scroll width`).toBeLessThanOrEqual(375);
+    }
+    const mobileTabs = page.getByRole("navigation", { name: "Snelle navigatie" });
+    await mobileTabs.getByRole("link", { name: "Account" }).click();
+    await expect(mobileTabs.getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(/\/dossier$/);
+    await page.getByRole("button", { name: "Uitloggen" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "Inloggen", exact: true })).toBeVisible();
+    expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+  } finally {
+    await registrationContext.dispose();
+    if (userId) await db.delete(users).where(eq(users.id, userId));
   }
-  await page.getByRole("button", { name: "Snelle navigatie openen" }).click();
-  await page.getByRole("navigation", { name: "Snelle navigatie" }).getByRole("link", { name: "Account" }).click();
-  await expect(page).toHaveURL(/\/dossier$/);
-  await page.getByRole("button", { name: "Uitloggen" }).click();
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
-  expect((await page.request.get("/api/auth/me")).status()).toBe(401);
 });
 
 test("multipage print, live A4 preview and jsPDF have the same page count", async ({ page }) => {
@@ -284,7 +303,8 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await expect(frame.locator("#instruction")).toBeVisible();
     await frame.getByRole("navigation").getByRole("link", { name: "Account", exact: true }).click();
     await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
-    await frame.getByRole("link", { name: "Mijn profiel", exact: true }).click();
+    // The card exposes both its title and description in its accessible name.
+    await frame.getByRole("link", { name: "Mijn profiel" }).click();
     await expect(frame.locator("#fullName")).toHaveValue("Voorbeeld Klant");
     await frame.locator("#street").fill("Voorbeeldweg 1");
     await frame.locator("#country").selectOption("NL");

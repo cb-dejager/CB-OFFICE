@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     });
   if (!user) return apiError("email_taken", 409);
 
-  const token = await createSession(user.id, req);
+  const token = await createSession(user.id, req, { queueWelcomeEmail: true });
 
   return NextResponse.json(
     {

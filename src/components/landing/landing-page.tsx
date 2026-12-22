@@ -19,6 +19,7 @@ import { FlagPair } from "@/components/ui/flags";
 import { BrandMark, usePublicSession } from "@/components/layout/marketing-shell";
 import { AgendaExample } from "./agenda-example";
 import { DemoAction, PostHero } from "./post-hero";
+import { LeadSubscribeForm } from "@/components/marketing/lead-subscribe-form";
 import { PRO_PRICE_CENTS, SHIPPING_PRICES_CENTS, formatMoney } from "@/lib/pricing";
 
 const audiences = [
@@ -289,6 +290,18 @@ export function LandingPage() {
             {t("landing.fastPrint")}
           </span>
         </div>
+      </section>
+
+      {/* ── Optional marketing mail signup ─────────────────── */}
+      <section className="wrap pb-20 sm:pb-24" aria-labelledby="marketing-signup-heading">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="eyebrow">{t("marketing.sectionEyebrow")}</span>
+          <h2 id="marketing-signup-heading" className="mt-4 text-balance text-[clamp(1.85rem,3.5vw,2.75rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
+            {t("marketing.sectionTitle")}
+          </h2>
+          <p className="mt-4 text-pretty text-base leading-relaxed text-mute">{t("marketing.sectionDescription")}</p>
+        </div>
+        <div className="mt-8"><LeadSubscribeForm source="landing" /></div>
       </section>
 
       {/* ── Final CTA ──────────────────────────────────────── */}

@@ -29,8 +29,8 @@ export async function GET(req: Request) {
       code,
       redirectUri(req, "/api/auth/google/callback"),
     );
-    const { userId } = await upsertSocialUser("google", profile);
-    await createSession(userId, req);
+    const { userId, created } = await upsertSocialUser("google", profile);
+    await createSession(userId, req, { queueWelcomeEmail: created });
     const res = NextResponse.redirect(new URL(next, url.origin));
     clearOAuthStateCookie(res);
     return res;

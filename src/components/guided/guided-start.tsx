@@ -4,7 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ComponentType } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, BookOpenText, FilePenLine, FileText, Mail, ShieldCheck, Sparkles, Upload } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenText,
+  Check,
+  FilePenLine,
+  FileText,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+} from "lucide-react";
 import { BottomDock } from "@/components/layout/bottom-dock";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { BrandMark } from "@/components/layout/marketing-shell";
@@ -45,7 +55,7 @@ export function GuidedStart({
   }, [initialUserId, initialUserEmail]);
 
   const account = (path: string) => signedIn ? path : `/login?next=${encodeURIComponent(path)}`;
-  const actions: { href: string; icon: Icon; title: string; description: string; hint: string; free?: boolean }[] = [
+  const actions: { href: string; icon: Icon; title: string; description: string; hint: string }[] = [
     {
       href: account("/generator?mode=letter&intent=write"),
       icon: FilePenLine,
@@ -73,13 +83,13 @@ export function GuidedStart({
       title: t("start.form"),
       description: t("start.formDescription"),
       hint: t("start.withoutAccount"),
-      free: true,
     },
   ];
 
+  const steps = [t("start.stepUpload"), t("start.stepReview"), t("start.stepSend")];
+
   return (
     <div className="guided-page">
-      <CookieNotice />
       <div className="guided-shell">
         <header className="guided-header">
           <Link href="/start" aria-label="CollaBrains PostAI" className="guided-brand">
@@ -96,53 +106,87 @@ export function GuidedStart({
             <LanguageSwitcher className="guided-language" />
           </div>
         </header>
+        <CookieNotice inline />
 
         <main className="guided-content" id="main">
           <motion.div
-            // Keep the server and first client render identical. The initial state
-            // used to depend on matchMedia via useReducedMotion(), which caused a
-            // hydration mismatch for visitors with reduced motion enabled.
             initial={false}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.38, ease: "easeOut" }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
             className="guided-inner"
           >
-            <div className="guided-intro">
-              <span className="guided-orbit">
-                <Image src="/logo/icons/icon-192.png" alt="" width={82} height={82} priority className="guided-logo" />
-              </span>
-              <div className="guided-eyebrow"><Sparkles size={13} aria-hidden /> {t("start.eyebrow")}</div>
-              <h1>{t("start.title")}</h1>
-              <p>{t("start.subtitle")}</p>
-            </div>
+            <section className="guided-hero" aria-labelledby="start-title">
+              <div className="guided-hero-copy">
+                <div className="guided-eyebrow"><Sparkles size={14} aria-hidden /> {t("start.eyebrow")}</div>
+                <h1 id="start-title">{t("start.heroTitle")}</h1>
+                <p className="guided-hero-subtitle">{t("start.subtitle")}</p>
+                <div className="guided-proof-row">
+                  {["start.proofReview", "start.proofApproval", "start.proofCrossBorder"].map((key) => (
+                    <span key={key} className="guided-proof-pill">
+                      <Check size={14} aria-hidden />{t(key as "start.proofReview" | "start.proofApproval" | "start.proofCrossBorder")}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="guided-hero-art" aria-hidden="true">
+                <span className="guided-art-orbit guided-art-orbit-one" />
+                <span className="guided-art-orbit guided-art-orbit-two" />
+                <div className="guided-mascot-frame">
+                  <Image
+                    src="/logo/collabrains-partner-api-icon-512.png"
+                    alt=""
+                    width={280}
+                    height={280}
+                    priority
+                    className="guided-mascot"
+                  />
+                </div>
+                <span className="guided-art-spark guided-art-spark-one"><Sparkles size={17} /></span>
+                <span className="guided-art-spark guided-art-spark-two"><Check size={15} /></span>
+                <span className="guided-art-caption">{t("start.mascotCaption")}</span>
+              </div>
+            </section>
 
-            <section className="guided-primary-area" aria-labelledby="guided-upload-heading">
-              <h2 id="guided-upload-heading" className="sr-only">{t("start.upload")}</h2>
+            <section className="guided-primary-card" aria-labelledby="guided-upload-heading">
+              <span className="guided-upload-mark"><Upload size={22} aria-hidden /></span>
+              <div className="guided-upload-copy">
+                <h2 id="guided-upload-heading">{t("start.uploadCardTitle")}</h2>
+                <p id="guided-upload-status">{signedIn ? t("start.uploadSignedInNote") : t("start.uploadGuestNote")}</p>
+              </div>
               <Link
                 href={signedIn ? "/brief-upload" : "/bestellen"}
                 className="guided-primary"
                 aria-describedby="guided-upload-status"
               >
-                <Upload size={19} aria-hidden />
-                {t("start.upload")}
-                <ArrowRight size={17} aria-hidden />
+                <span>{t("start.upload")}</span><ArrowRight size={18} aria-hidden />
               </Link>
-              <p id="guided-upload-status" className="guided-availability">
-                {signedIn ? t("start.uploadSignedInNote") : t("start.uploadGuestNote")}
-              </p>
+            </section>
+
+            <section className="guided-process" aria-label={t("start.processLabel")}>
+              {steps.map((step, index) => (
+                <div className="guided-process-step" key={step}>
+                  <span className="guided-process-number">0{index + 1}</span>
+                  <span>{step}</span>
+                  {index < steps.length - 1 && <span className="guided-process-line" aria-hidden />}
+                </div>
+              ))}
             </section>
 
             <section className="guided-options" aria-labelledby="guided-options-heading">
-              <h2 id="guided-options-heading" className="guided-options-heading">{t("start.otherWays")}</h2>
+              <div className="guided-section-heading">
+                <div>
+                  <span className="guided-section-kicker">{t("start.otherWaysKicker")}</span>
+                  <h2 id="guided-options-heading">{t("start.otherWays")}</h2>
+                </div>
+                <span className="guided-options-count">{t("start.optionsCount")}</span>
+              </div>
               <div className="guided-choices">
-                {actions.map(({ href, icon: Icon, title, description, hint, free }, index) => (
+                {actions.map(({ href, icon: Icon, title, description, hint }, index) => (
                   <motion.div
                     key={title}
-                    // Avoid media-query-dependent first-render styles so the
-                    // translated choices hydrate cleanly in every locale/device.
                     initial={false}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.34, delay: index * 0.05, ease: "easeOut" }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.32, delay: index * 0.04, ease: "easeOut" }}
                   >
                     <Link href={href} className="guided-choice">
                       <span className="guided-choice-icon"><Icon size={21} aria-hidden /></span>
@@ -159,13 +203,13 @@ export function GuidedStart({
             </section>
 
             <div className="guided-trust">
-              <ShieldCheck size={16} aria-hidden />
+              <ShieldCheck size={17} aria-hidden />
               <span>{t("start.controlNote")}</span>
             </div>
           </motion.div>
         </main>
       </div>
-      <div className="lg:hidden"><BottomDock signedIn={signedIn} dark /></div>
+      <div className="guided-dock-slot lg:hidden"><BottomDock signedIn={signedIn} /></div>
     </div>
   );
 }

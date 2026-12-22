@@ -216,6 +216,43 @@ export const adminOrderActionSchema = z.object({
   trackingCode: z.string().trim().max(60).optional(),
 });
 
+export const emailPreferencesSchema = z.object({
+  shipmentStatusEmailsEnabled: z.boolean(),
+  tipsEmailsEnabled: z.boolean(),
+  campaignEmailsEnabled: z.boolean(),
+  marketingPreferencesRevision: z.number().int().min(1).max(2_147_483_647),
+}).strict();
+
+export const emailLeadSubscribeSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(255),
+  locale: z.enum(["nl", "de"]),
+  source: z.enum(["landing", "free_tool"]),
+  tipsEmailsEnabled: z.boolean(),
+  campaignEmailsEnabled: z.boolean(),
+  consent: z.literal(true),
+  honeypot: z.string().max(120).optional(),
+}).strict().refine((value) => value.tipsEmailsEnabled || value.campaignEmailsEnabled);
+
+export const marketingConfirmSchema = z.object({
+  token: z.string().trim().min(1).max(140),
+}).strict();
+
+export const marketingUnsubscribeSchema = z.object({
+  token: z.string().trim().min(1).max(140),
+  topic: z.enum(["tips", "campaign"]),
+}).strict();
+
+const campaignParagraphsSchema = z.array(z.string().trim().min(1).max(1000)).min(1).max(5)
+  .refine((paragraphs) => paragraphs.join("").length <= 3500);
+
+export const adminMarketingCampaignSchema = z.object({
+  requestKey: uuidSchema,
+  titleNl: z.string().trim().min(1).max(140),
+  titleDe: z.string().trim().min(1).max(140),
+  paragraphsNl: campaignParagraphsSchema,
+  paragraphsDe: campaignParagraphsSchema,
+}).strict();
+
 export const adminLoginSchema = z.object({
   password: z.string().min(1).max(200),
 });

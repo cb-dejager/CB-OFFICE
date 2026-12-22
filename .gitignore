@@ -10,5 +10,7 @@ tmp-ld.py
 .env*
 !.env.example
 .checks/
+.debug/
+.next-e2e/
 playwright-report/
 test-results/

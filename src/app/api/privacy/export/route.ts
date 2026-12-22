@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, contacts, deadlines, letters, orders, personalProfiles, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
+import { clientProfiles, contacts, deadlines, emailLeads, letters, orders, personalProfiles, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 import { decryptStoredSecret } from "@/lib/secure-settings";
@@ -21,12 +21,24 @@ export async function GET() {
   if (!user) return apiError("unauthorized", 401);
 
   const [account] = await db
-    .select({ id: users.id, name: users.name, email: users.email, plan: users.plan, createdAt: users.createdAt })
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      plan: users.plan,
+      shipmentStatusEmailsEnabled: users.shipmentStatusEmailsEnabled,
+      tipsEmailsEnabled: users.tipsEmailsEnabled,
+      campaignEmailsEnabled: users.campaignEmailsEnabled,
+      preferredLocale: users.preferredLocale,
+      marketingConsentAt: users.marketingConsentAt,
+      marketingWithdrawnAt: users.marketingWithdrawnAt,
+      createdAt: users.createdAt,
+    })
     .from(users)
     .where(eq(users.id, user.id))
     .limit(1);
 
-  const [letterRows, contactRows, profileRows, personalProfileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows, postageJobRows] = await Promise.all([
+  const [letterRows, contactRows, profileRows, personalProfileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows, postageJobRows, marketingEmailLeads] = await Promise.all([
     db.select().from(letters).where(eq(letters.userId, user.id)).orderBy(desc(letters.updatedAt)),
     db.select().from(contacts).where(eq(contacts.userId, user.id)),
     db.select().from(clientProfiles).where(eq(clientProfiles.userId, user.id)),
@@ -37,6 +49,20 @@ export async function GET() {
     db.select({ snapshot: uploadedLetterSnapshots }).from(uploadedLetterSnapshots).innerJoin(uploadedLetterDrafts, eq(uploadedLetterSnapshots.draftId, uploadedLetterDrafts.id)).where(eq(uploadedLetterDrafts.userId, user.id)),
     db.select({ preview: uploadedLetterPreviews }).from(uploadedLetterPreviews).innerJoin(uploadedLetterDrafts, eq(uploadedLetterPreviews.draftId, uploadedLetterDrafts.id)).where(eq(uploadedLetterDrafts.userId, user.id)),
     db.select({ job: postalPostageJobs }).from(postalPostageJobs).innerJoin(orders, eq(postalPostageJobs.orderId, orders.id)).where(eq(orders.userId, user.id)),
+    db.select({
+      id: emailLeads.id,
+      locale: emailLeads.locale,
+      source: emailLeads.source,
+      tipsEmailsEnabled: emailLeads.tipsEmailsEnabled,
+      campaignEmailsEnabled: emailLeads.campaignEmailsEnabled,
+      consentVersion: emailLeads.consentVersion,
+      confirmationRevision: emailLeads.confirmationRevision,
+      consentedAt: emailLeads.consentedAt,
+      confirmedAt: emailLeads.confirmedAt,
+      unsubscribedAt: emailLeads.unsubscribedAt,
+      createdAt: emailLeads.createdAt,
+      updatedAt: emailLeads.updatedAt,
+    }).from(emailLeads).where(eq(emailLeads.email, user.email.trim().toLowerCase())),
   ]);
 
   let personalProfile: unknown = null;
@@ -81,6 +107,7 @@ export async function GET() {
       clientProfiles: profileRows,
       orders: orderRows,
       postalPostageJobs: postageJobRows.map(({ job }) => job),
+      marketingEmailLeads,
       deadlines: deadlineRows,
       // JSON has no binary type. Base64 preserves the original plaintext PDF bytes for portability.
       uploadedLetterSnapshots: snapshotRows.map(({ snapshot }) => snapshot),

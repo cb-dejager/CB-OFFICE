@@ -3,6 +3,9 @@ import { testDatabaseUrl } from "./global-setup";
 
 const DB_TABLES = [
   "admin_sessions",
+  "communication_email_outbox",
+  "email_leads",
+  "marketing_campaigns",
   "sessions",
   "notifications",
   "deadlines",

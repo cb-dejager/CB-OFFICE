@@ -4,6 +4,9 @@ import type { FullConfig } from "@playwright/test";
 
 const DB_TABLES = [
   "admin_sessions",
+  "communication_email_outbox",
+  "email_leads",
+  "marketing_campaigns",
   "sessions",
   "notifications",
   "deadlines",
