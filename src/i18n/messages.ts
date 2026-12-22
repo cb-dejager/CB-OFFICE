@@ -2038,6 +2038,22 @@ export const messages = {
   "tpl.intro.categoryHelp": { nl: "Kies een categorie en we tonen meteen de {country}-voorbeelden die hierbij passen.", de: "Wähle eine Kategorie und wir zeigen sofort die passenden {country}-Vorlagen." },
   "footer.support": { nl: "Support", de: "Support" },
   "footer.faq": { nl: "Veelgestelde vragen", de: "Häufige Fragen" },
+  "admin.tabLogs": { nl: "Logboek", de: "Protokoll" },
+  "admin.funnelTitle": { nl: "Lead-funnel", de: "Lead-Funnel" },
+  "admin.funnelHelp": { nl: "Inschrijvingen op de wachtlijst en campagnes, met conversie naar bevestigd.", de: "Anmeldungen für die Warteliste und Kampagnen, mit Conversion zu bestätigt." },
+  "admin.leadsTotal": { nl: "Totaal leads", de: "Leads gesamt" },
+  "admin.leadsConfirmed": { nl: "Bevestigd", de: "Bestätigt" },
+  "admin.leadsUnsubscribed": { nl: "Uitgeschreven", de: "Abgemeldet" },
+  "admin.noLeadsYet": { nl: "Nog geen leads.", de: "Noch keine Leads." },
+  "admin.emailLogTitle": { nl: "E-mail log", de: "E-Mail-Protokoll" },
+  "admin.emailLogHelp": { nl: "Alleen gevuld wanneer e-mailverzending is ingesteld. Toont uitgaande berichten en status.", de: "Nur gefüllt, wenn E-Mail-Versand konfiguriert ist. Zeigt ausgehende Nachrichten und Status." },
+  "admin.noEmailsYet": { nl: "Nog geen e-mails verzonden.", de: "Noch keine E-Mails versendet." },
+  "admin.colWhen": { nl: "Wanneer", de: "Wann" },
+  "admin.colKind": { nl: "Soort", de: "Art" },
+  "admin.colTo": { nl: "Aan", de: "An" },
+  "admin.colStatus": { nl: "Status", de: "Status" },
+  "admin.activityTitle": { nl: "Gebruikersactiviteit", de: "Nutzeraktivität" },
+  "admin.noActivityYet": { nl: "Nog geen activiteit gelogd.", de: "Noch keine Aktivität protokolliert." },
 } satisfies Record<string, Entry>;
 
 export type MessageKey = keyof typeof messages;

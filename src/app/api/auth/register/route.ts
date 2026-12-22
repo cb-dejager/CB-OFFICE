@@ -7,6 +7,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 import { registerSchema } from "@/lib/validation";
 import { clientIp, rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
+import { recordActivity } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
   if (!user) return apiError("email_taken", 409);
 
   const token = await createSession(user.id, req, { queueWelcomeEmail: true });
+  void recordActivity({ userId: user.id, action: "auth.register", ip: clientIp(req) });
 
   return NextResponse.json(
     {

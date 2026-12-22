@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { letters, orders } from "@/db/schema";
 import { apiError, appBaseUrl, parseBody } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
+import { recordActivity } from "@/lib/audit";
 import { LOCALE_COOKIE, isLocale } from "@/i18n/messages";
 import {
   activatePro,
@@ -216,6 +217,7 @@ export async function POST(req: Request) {
           },
         })
         .returning({ id: orders.id });
+      void recordActivity({ userId: user.id, action: "order.create", detail: { id: order!.id, amountCents, shippingMethod } });
       await tx
         .update(letters)
         .set({ status: "ordered", updatedAt: now })
