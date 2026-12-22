@@ -61,6 +61,7 @@ jobs:
           NEXT_PUBLIC_APP_URL: https://postai.invalid
           DATABASE_URL: postgresql://postai:ci-only-placeholder@db:5432/postai
           ADMIN_PASSWORD: ci-only-placeholder
+          CRON_SECRET: ci-only-placeholder
           POSTAI_SETTINGS_ENCRYPTION_KEY: 4242424242424242424242424242424242424242424242424242424242424242
         run: |
           bash -n scripts/postai-ollama-host-preflight.sh
