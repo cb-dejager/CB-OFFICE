@@ -5,6 +5,7 @@ import { letters, users } from "@/db/schema";
 import { apiError, parseBody } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 import { decodePdf, isSmtpConfigured, sendPdfEmail } from "@/lib/email";
+import { recordEmail } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { FREE_EMAILS_PER_ACCOUNT } from "@/lib/pricing";
 import { unfilledPlaceholders } from "@/lib/letters/preflight";
@@ -129,6 +130,17 @@ export async function POST(req: Request) {
 
   // Development-only example accounts and missing dev SMTP remain visibly simulated.
   if (!smtpActive || user.email === "demo@postai.app") {
+    // Simulated delivery: log it as such so the outbound log stays truthful
+    // (it never claims mail was actually delivered).
+    await recordEmail({
+      direction: "out",
+      kind: "letter",
+      toAddress: data.to,
+      subject: data.subject,
+      status: "simulated",
+      providerCode: "demo",
+      userId: user.id,
+    });
     return NextResponse.json(
       {
         ok: true,
@@ -152,6 +164,15 @@ export async function POST(req: Request) {
       filename: data.filename,
       locale: data.locale,
     });
+    await recordEmail({
+      direction: "out",
+      kind: "letter",
+      toAddress: data.to,
+      subject: data.subject,
+      status: demo ? "simulated" : "sent",
+      providerCode: demo ? "demo" : "smtp",
+      userId: user.id,
+    });
     return NextResponse.json(
       {
         ok: true,
@@ -168,6 +189,15 @@ export async function POST(req: Request) {
     // The allowance was deducted before the send attempt: give it back so a
     // transient SMTP failure never costs a paid credit or a free email.
     await refundAllowance().catch(() => undefined);
+    await recordEmail({
+      direction: "out",
+      kind: "letter",
+      toAddress: data.to,
+      subject: data.subject,
+      status: "failed",
+      providerCode: "smtp",
+      userId: user.id,
+    }).catch(() => undefined);
     console.error(
       "[send-email] delivery failed",
       error instanceof Error ? error.message : "unknown",
