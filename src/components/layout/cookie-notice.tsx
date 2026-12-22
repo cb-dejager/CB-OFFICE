@@ -33,7 +33,7 @@ function getAckedSnapshot(): boolean {
  * page. Only a local acknowledgement is stored — the site itself runs without
  * tracking cookies, and the legal text lives at /juridisch#cookies.
  */
-export function CookieNotice() {
+export function CookieNotice({ inline = false }: { inline?: boolean } = {}) {
   const { t } = useI18n();
   const acked = useSyncExternalStore(subscribe, getAckedSnapshot, () => true);
 
@@ -52,7 +52,9 @@ export function CookieNotice() {
     <aside
       role="region"
       aria-label={t("cookie.title")}
-      className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-xl rounded-2xl border border-line bg-white/95 p-4 shadow-[0_18px_60px_-30px_rgba(21,31,61,0.55)] backdrop-blur sm:inset-x-6 sm:p-5"
+      className={inline
+        ? "mx-auto mt-3 w-full max-w-xl rounded-2xl border border-line bg-white/95 p-4 shadow-[0_18px_60px_-30px_rgba(21,31,61,0.28)] backdrop-blur sm:p-5"
+        : "fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-xl rounded-2xl border border-line bg-white/95 p-4 shadow-[0_18px_60px_-30px_rgba(21,31,61,0.55)] backdrop-blur sm:inset-x-6 sm:p-5"}
     >
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-mute">
         {t("cookie.title")}

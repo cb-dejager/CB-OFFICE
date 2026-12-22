@@ -18,7 +18,7 @@ type ButtonVariant = "primary" | "secondary" | "accent" | "outline" | "ghost" | 
 type ButtonSize = "sm" | "md" | "lg";
 
 const buttonBase =
-  "inline-flex max-w-full items-center justify-center gap-2 rounded-full border text-center leading-tight font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-55 active:scale-[0.985] [&>svg]:shrink-0";
+  "inline-flex min-w-0 max-w-full items-center justify-center gap-2 rounded-full border text-center leading-tight font-semibold whitespace-normal [overflow-wrap:anywhere] transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-55 active:scale-[0.985] [&>svg]:shrink-0";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
@@ -36,9 +36,9 @@ const buttonVariants: Record<ButtonVariant, string> = {
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-9 px-3.5 text-[13px]",
-  md: "h-11 px-5 text-sm",
-  lg: "h-12 px-6 text-[15px]",
+  sm: "min-h-9 px-3.5 py-1.5 text-[13px]",
+  md: "min-h-11 px-5 py-2 text-sm",
+  lg: "min-h-12 px-6 py-2.5 text-[15px]",
 };
 
 export function Button({

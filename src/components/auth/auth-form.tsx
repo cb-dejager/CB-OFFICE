@@ -494,7 +494,7 @@ export function AuthForm({
         <div className="mt-5 text-center">
           <Link
             href="/start"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-white hover:text-white/80"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-mute transition hover:text-accent-deep"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {t("auth.backHome")}

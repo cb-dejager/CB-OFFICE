@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { letters, orders } from "@/db/schema";
+import { communicationEmailOutbox, letters, orderConfirmationOutbox, orders, users } from "@/db/schema";
 import { apiError, parseBody } from "@/lib/api";
+import { isDeliverableEmail } from "@/lib/communication-email";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { createNotification } from "@/lib/notifications";
 import { toOrderDto } from "@/lib/serializers";
@@ -27,8 +28,31 @@ export async function PATCH(req: Request, { params }: RouteContext) {
       .set({ status: "sent", sentAt: now, trackingCode, updatedAt: now })
       .where(and(eq(orders.id, id), eq(orders.status, "paid")))
       .returning();
-    if (order?.letterId) {
+    if (!order) return undefined;
+
+    if (order.letterId) {
       await tx.update(letters).set({ status: "sent", updatedAt: now }).where(eq(letters.id, order.letterId));
+    }
+
+    const [confirmation] = await tx.select({ locale: orderConfirmationOutbox.locale })
+      .from(orderConfirmationOutbox)
+      .where(eq(orderConfirmationOutbox.orderId, order.id))
+      .limit(1);
+    const [account] = order.userId
+      ? await tx.select({ email: users.email, shipmentStatusEmailsEnabled: users.shipmentStatusEmailsEnabled })
+          .from(users).where(eq(users.id, order.userId)).limit(1)
+      : [];
+    const recipient = order.userId ? account?.email : order.snapshot.sender.email;
+    const enabled = !order.userId || account?.shipmentStatusEmailsEnabled === true;
+    if (enabled && isDeliverableEmail(recipient)) {
+      await tx.insert(communicationEmailOutbox).values({
+        eventKey: `shipment-sent:${order.id}`,
+        kind: "shipment_sent",
+        userId: order.userId,
+        orderId: order.id,
+        locale: confirmation?.locale ?? "nl",
+        payload: { trackingCode: order.trackingCode ?? null },
+      }).onConflictDoNothing({ target: communicationEmailOutbox.eventKey });
     }
     return order;
   });

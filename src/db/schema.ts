@@ -41,6 +41,14 @@ export const users = pgTable("users", {
   plan: varchar("plan", { length: 20 }).notNull().default("free"),
   freeEmailsUsed: integer("free_emails_used").notNull().default(0),
   emailCredits: integer("email_credits").notNull().default(0),
+  shipmentStatusEmailsEnabled: boolean("shipment_status_emails_enabled").notNull().default(true),
+  tipsEmailsEnabled: boolean("tips_emails_enabled").notNull().default(false),
+  campaignEmailsEnabled: boolean("campaign_emails_enabled").notNull().default(false),
+  /** Optimistic concurrency guard so stale preference forms cannot undo an unsubscribe. */
+  marketingPreferencesRevision: integer("marketing_preferences_revision").notNull().default(1),
+  preferredLocale: varchar("preferred_locale", { length: 2 }).$type<"nl" | "de">().notNull().default("nl"),
+  marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
+  marketingWithdrawnAt: timestamp("marketing_withdrawn_at", { withTimezone: true }),
   /** OAuth providers: subject id as returned by Google / Apple (nullable). */
   googleId: varchar("google_id", { length: 255 }).unique(),
   appleId: varchar("apple_id", { length: 255 }).unique(),
@@ -51,7 +59,9 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}, (table) => [
+  check("users_marketing_preferences_revision_check", sql`${table.marketingPreferencesRevision} BETWEEN 1 AND 2147483647`),
+]);
 
 export const sessions = pgTable(
   "sessions",
@@ -326,6 +336,102 @@ export const orderConfirmationOutbox = pgTable(
     check("order_confirmation_outbox_lease_check", sql`(
       (${table.status} = 'sending' AND ${table.leaseToken} IS NOT NULL AND ${table.leaseExpiresAt} IS NOT NULL)
       OR (${table.status} <> 'sending' AND ${table.leaseToken} IS NULL AND ${table.leaseExpiresAt} IS NULL)
+    )`),
+  ],
+);
+
+/** Explicitly consented marketing leads; unconfirmed or unsubscribed addresses are never sent campaigns. */
+export const emailLeads = pgTable(
+  "email_leads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
+    locale: varchar("locale", { length: 2 }).$type<"nl" | "de">().notNull().default("nl"),
+    source: varchar("source", { length: 40 }).notNull().default("landing"),
+    tipsEmailsEnabled: boolean("tips_emails_enabled").notNull().default(false),
+    campaignEmailsEnabled: boolean("campaign_emails_enabled").notNull().default(false),
+    consentVersion: varchar("consent_version", { length: 40 }).notNull(),
+    confirmationRevision: integer("confirmation_revision").notNull().default(1),
+    consentedAt: timestamp("consented_at", { withTimezone: true }).notNull().defaultNow(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_leads_status_idx").on(table.confirmedAt, table.unsubscribedAt),
+    check("email_leads_locale_check", sql`${table.locale} IN ('nl', 'de')`),
+    check("email_leads_confirmation_revision_check", sql`${table.confirmationRevision} BETWEEN 1 AND 2147483647`),
+  ],
+);
+
+/** Immutable bilingual content for an explicitly queued, admin-created campaign. */
+export const marketingCampaigns = pgTable(
+  "marketing_campaigns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestKey: uuid("request_key").notNull().unique(),
+    titleNl: varchar("title_nl", { length: 140 }).notNull(),
+    titleDe: varchar("title_de", { length: 140 }).notNull(),
+    paragraphsNl: jsonb("paragraphs_nl").$type<string[]>().notNull(),
+    paragraphsDe: jsonb("paragraphs_de").$type<string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("marketing_campaigns_title_nl_check", sql`char_length(btrim(${table.titleNl})) BETWEEN 1 AND 140`),
+    check("marketing_campaigns_title_de_check", sql`char_length(btrim(${table.titleDe})) BETWEEN 1 AND 140`),
+    check("marketing_campaigns_paragraphs_nl_check", sql`jsonb_typeof(${table.paragraphsNl}) = 'array' AND jsonb_array_length(${table.paragraphsNl}) BETWEEN 1 AND 5`),
+    check("marketing_campaigns_paragraphs_de_check", sql`jsonb_typeof(${table.paragraphsDe}) = 'array' AND jsonb_array_length(${table.paragraphsDe}) BETWEEN 1 AND 5`),
+  ],
+);
+
+export type CommunicationEmailPayload = {
+  trackingCode?: string | null;
+  confirmationRevision?: number;
+};
+
+/** Retryable, idempotent queue for account, order, and consented marketing emails. */
+export const communicationEmailOutbox = pgTable(
+  "communication_email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventKey: varchar("event_key", { length: 200 }).notNull().unique(),
+    kind: varchar("kind", { length: 32 }).$type<"welcome" | "shipment_sent" | "marketing_confirmation" | "tips" | "campaign">().notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
+    leadId: uuid("lead_id").references(() => emailLeads.id, { onDelete: "cascade" }),
+    campaignId: uuid("campaign_id").references(() => marketingCampaigns.id, { onDelete: "cascade" }),
+    locale: varchar("locale", { length: 2 }).$type<"nl" | "de">().notNull().default("nl"),
+    payload: jsonb("payload").$type<CommunicationEmailPayload>().notNull().default({}),
+    status: varchar("status", { length: 12 }).$type<"pending" | "sending" | "sent" | "skipped">().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseToken: varchar("lease_token", { length: 36 }),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    /** Sanitized SMTP code only; never store recipient or provider response text. */
+    lastError: varchar("last_error", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("communication_email_outbox_due_idx").on(table.nextAttemptAt, table.createdAt),
+    index("communication_email_outbox_user_idx").on(table.userId),
+    index("communication_email_outbox_lead_idx").on(table.leadId),
+    index("communication_email_outbox_campaign_idx").on(table.campaignId),
+    check("communication_email_outbox_locale_check", sql`${table.locale} IN ('nl', 'de')`),
+    check("communication_email_outbox_kind_check", sql`${table.kind} IN ('welcome', 'shipment_sent', 'marketing_confirmation', 'tips', 'campaign')`),
+    check("communication_email_outbox_status_check", sql`${table.status} IN ('pending', 'sending', 'sent', 'skipped')`),
+    check("communication_email_outbox_attempts_check", sql`${table.attempts} >= 0`),
+    check("communication_email_outbox_lease_check", sql`(
+      (${table.status} = 'sending' AND ${table.leaseToken} IS NOT NULL AND ${table.leaseExpiresAt} IS NOT NULL)
+      OR (${table.status} <> 'sending' AND ${table.leaseToken} IS NULL AND ${table.leaseExpiresAt} IS NULL)
+    )`),
+    check("communication_email_outbox_scope_check", sql`(
+      (${table.kind} = 'welcome' AND ${table.userId} IS NOT NULL AND ${table.orderId} IS NULL AND ${table.leadId} IS NULL AND ${table.campaignId} IS NULL)
+      OR (${table.kind} = 'shipment_sent' AND ${table.orderId} IS NOT NULL AND ${table.leadId} IS NULL AND ${table.campaignId} IS NULL)
+      OR (${table.kind} = 'marketing_confirmation' AND ${table.userId} IS NULL AND ${table.orderId} IS NULL AND ${table.leadId} IS NOT NULL AND ${table.campaignId} IS NULL)
+      OR (${table.kind} = 'tips' AND ${table.orderId} IS NULL AND ${table.campaignId} IS NULL AND ((${table.userId} IS NOT NULL AND ${table.leadId} IS NULL) OR (${table.userId} IS NULL AND ${table.leadId} IS NOT NULL)))
+      OR (${table.kind} = 'campaign' AND ${table.orderId} IS NULL AND ${table.campaignId} IS NOT NULL AND ((${table.userId} IS NOT NULL AND ${table.leadId} IS NULL) OR (${table.userId} IS NULL AND ${table.leadId} IS NOT NULL)))
     )`),
   ],
 );

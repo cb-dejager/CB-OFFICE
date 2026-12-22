@@ -97,8 +97,8 @@ services:
       traefik.http.services.postai.loadbalancer.server.port: "3000"
     logging: *default-logging
 
-  # Polls the durable order-email outbox over the private app network. The web
-  # process remains the only service that opens SMTP connections.
+  # Polls durable order/account/shipment/marketing email outboxes over the
+  # private app network. The web process alone opens SMTP connections.
   order-confirmation-worker:
     image: ${POSTAI_IMAGE:-postai:local}
     restart: unless-stopped
@@ -108,7 +108,7 @@ services:
         condition: service_healthy
     command: ["node", "scripts/order-confirmation-worker.mjs"]
     environment:
-      ORDER_CONFIRMATION_WORKER_URL: http://web:3000
+      EMAIL_WORKER_URL: http://web:3000
       CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
     networks:
       - postai-internal

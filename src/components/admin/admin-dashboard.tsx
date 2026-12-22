@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Flag, KeyRound, LockKeyhole, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flag, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
@@ -16,6 +16,7 @@ import type { AdminOrderDto } from "@/lib/types";
 import { PrintQueue } from "@/components/admin/print-queue";
 import { ReportTriage } from "@/components/admin/report-triage";
 import { AdminSettings } from "@/components/admin/admin-settings";
+import { MarketingCampaigns } from "@/components/admin/marketing-campaigns";
 
 type AdminView =
   | { screen: "checking" | "unavailable" }
@@ -28,7 +29,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
   const [view, setView] = useState<AdminView>({ screen: hasSession ? "checking" : "locked" });
   const [attempt, setAttempt] = useState(0);
   const [locking, setLocking] = useState(false);
-  const [adminTab, setAdminTab] = useState<"print" | "reports" | "settings">("print");
+  const [adminTab, setAdminTab] = useState<"print" | "reports" | "campaigns" | "settings">("print");
 
   // Do not rerun the auth request on language changes or replace an active login with an old 401.
   useEffect(() => {
@@ -127,7 +128,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
         {view.screen === "open" ? (
           <div className="space-y-6">
             <div className="flex items-center justify-between border-b border-line pb-4">
-              <div role="tablist" aria-label="Admin secties" className="inline-flex rounded-full border border-line bg-paper p-1 text-xs font-semibold">
+              <div role="tablist" aria-label="Admin secties" className="inline-flex max-w-full flex-wrap rounded-full border border-line bg-paper p-1 text-xs font-semibold">
                 <button
                   type="button"
                   role="tab"
@@ -155,6 +156,18 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={adminTab === "campaigns"}
+                  onClick={() => setAdminTab("campaigns")}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
+                    adminTab === "campaigns" ? "bg-graphite text-white font-bold shadow-xs" : "text-mute hover:text-ink"
+                  }`}
+                >
+                  <Megaphone className="size-3.5" aria-hidden />
+                  {t("admin.tabMarketing")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={adminTab === "settings"}
                   onClick={() => setAdminTab("settings")}
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
@@ -171,6 +184,8 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               <PrintQueue initialOrders={view.orders} onExpire={expire} />
             ) : adminTab === "reports" ? (
               <ReportTriage />
+            ) : adminTab === "campaigns" ? (
+              <MarketingCampaigns />
             ) : (
               <AdminSettings />
             )}

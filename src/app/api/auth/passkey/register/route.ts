@@ -92,7 +92,7 @@ export async function POST(req: Request) {
       transports: verified.transports,
     });
 
-    const token = await createSession(created.id, req);
+    const token = await createSession(created.id, req, { queueWelcomeEmail: true });
     const res = NextResponse.json(
       {
         ok: true,

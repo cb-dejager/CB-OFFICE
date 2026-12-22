@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { emailLeads, users } from "@/db/schema";
 import { apiError, parseBody } from "@/lib/api";
 import { destroySession, getCurrentUser } from "@/lib/auth/session";
 import { privacyDeleteSchema } from "@/lib/validation";
@@ -26,7 +26,12 @@ export async function POST(req: Request) {
   // The shared demo workspace is public; it must never be deleted by a visitor.
   if (user.email === "demo@postai.app") return apiError("demo_account_protected", 409);
 
-  await db.delete(users).where(eq(users.id, user.id));
+  await db.transaction(async (tx) => {
+    // A pre-account marketing lead has no user foreign key, but its email still
+    // identifies the same person and must be erased with the account.
+    await tx.delete(emailLeads).where(eq(emailLeads.email, user.email.trim().toLowerCase()));
+    await tx.delete(users).where(eq(users.id, user.id));
+  });
   await destroySession(req);
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

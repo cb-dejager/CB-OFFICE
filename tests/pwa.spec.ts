@@ -10,6 +10,7 @@ import { test, expect } from "@playwright/test";
  */
 
 const OFFLINE_TEXT = /Je bent offline|Sie sind offline/;
+const OFFLINE_PRIVACY_TEXT = /persoonlijke gegevens worden niet offline (?:opgeslagen|bewaard)|persönlichen Daten werden nicht offline gespeichert/;
 
 async function registerServiceWorker(page: import("@playwright/test").Page) {
   await page.goto("/", { waitUntil: "load" });
@@ -22,8 +23,9 @@ async function registerServiceWorker(page: import("@playwright/test").Page) {
     { timeout: 15_000 },
   );
   // A controlled reload fills the static cache exactly like a real visitor.
+  // Do not wait for `networkidle`: dev-mode HMR/WebSocket and service-worker
+  // cache writes can keep that heuristic open until the entire test times out.
   await page.reload({ waitUntil: "load" });
-  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function cachePaths(page: import("@playwright/test").Page): Promise<string[]> {
@@ -105,9 +107,12 @@ test("offline shows the badge, serves the offline page and recovers online", asy
   } catch {
     navigated = false;
   }
-  const offlineBody = await page.locator("body").innerText();
-  expect(offlineBody).toMatch(OFFLINE_TEXT);
-  expect(offlineBody).toMatch(/persoonlijke gegevens worden niet offline opgeslagen|persönlichen Daten werden nicht offline gespeichert/);
+  const offlineBody = page.locator("body");
+  // Navigation and service-worker fallback paint can finish after goto() resolves;
+  // locator assertions retry until either the static shell or app banner renders.
+  await expect(offlineBody).toContainText(OFFLINE_TEXT, { timeout: 10_000 });
+  // The static offline shell says "opgeslagen"; the in-app banner says "bewaard".
+  await expect(offlineBody).toContainText(OFFLINE_PRIVACY_TEXT, { timeout: 10_000 });
   if (navigated) {
     // Served by the service worker from the precached fallback.
     expect(page.url()).toContain("/dashboard");
@@ -115,7 +120,6 @@ test("offline shows the badge, serves the offline page and recovers online", asy
 
   await context.setOffline(false);
   await page.goto("/", { waitUntil: "load" });
-  await page.waitForLoadState("networkidle").catch(() => undefined);
   await expect(page.locator("body")).not.toContainText(OFFLINE_TEXT);
   await expect(page.getByRole("status")).toHaveCount(0);
 

@@ -159,12 +159,11 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
   return (
     <div className="postai-workspace min-h-screen">
       <ProfileStorageMigration userId={user.id} email={user.email} />
-      <CookieNotice />
       {!checkoutFlow && (
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white/92 backdrop-blur-xl lg:flex">
           <div className="flex h-[4.5rem] items-center justify-between gap-2 border-b border-line px-4">
-            <Link href="/start" aria-label="CollaBrains PostAI" className="min-w-0">
-              <BrandMark compact />
+            <Link href="/start" aria-label="CollaBrains PostAI" className="inline-flex shrink-0 items-center">
+              <BrandMark compact showProductTag={false} />
             </Link>
             <div className="flex shrink-0 items-center gap-1.5"><NotificationBell /><LanguageSwitcher className="shrink-0" /></div>
           </div>
@@ -178,7 +177,7 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
           <div className="app-mobile-header-row">
             {checkoutFlow ? (
               <>
-                <Link href="/start" aria-label="CollaBrains PostAI"><BrandMark compact /></Link>
+                <Link href="/start" aria-label="CollaBrains PostAI" className="inline-flex min-h-10 items-center"><BrandMark compact /></Link>
                 <div className="flex items-center gap-2">
                   <Link href="/mijn-post" className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-xs font-bold text-accent-deep hover:bg-brand-50">
                     <ArrowLeft size={15} aria-hidden />{t("checkout.backToPost")}
@@ -188,7 +187,7 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
               </>
             ) : (
               <>
-                <Link href="/start" aria-label="CollaBrains PostAI"><BrandMark compact /></Link>
+                <Link href="/start" aria-label="CollaBrains PostAI" className="inline-flex min-h-10 items-center"><BrandMark compact /></Link>
                 <div className="flex items-center gap-1.5">
                   <NotificationBell />
                   <LanguageSwitcher className="app-mobile-language" />
@@ -200,12 +199,13 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
       </header>
 
       <div className={`${checkoutFlow ? "" : "pb-28 lg:pb-0 lg:pl-64"}`}>
+        <div className="px-4 sm:px-6 lg:px-10"><CookieNotice inline /></div>
         <main className="app-content mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
           {!checkoutFlow && <ReadinessNotice />}
           {children}
         </main>
       </div>
-      {!checkoutFlow && <div className="lg:hidden"><BottomDock signedIn dark /></div>}
+      {!checkoutFlow && <div className="lg:hidden"><BottomDock signedIn /></div>}
     </div>
   );
 }

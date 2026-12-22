@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test, request as playwrightRequest } from "@playwright/test";
 import { jsPDF } from "jspdf";
 
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+
 function makePdf(blank = false, multiple = false) {
   const pdf = new jsPDF();
   if (!blank) pdf.text(["Absender: Anna Meyer", "Hauptstrasse 1", "10115 Berlin", "", "Empfaenger: Firma Test", "Beispielweg 2", "50667 Koeln", "", "Mein eigener Brieftext."], 20, 20);
@@ -10,9 +12,9 @@ function makePdf(blank = false, multiple = false) {
 }
 
 test("import endpoint requires authentication and rejects invalid PDF files", async ({ request }) => {
-  const anonymous = await playwrightRequest.newContext();
+  const anonymous = await playwrightRequest.newContext({ baseURL });
   try {
-    const noSession = await anonymous.post("http://localhost:3000/api/letter-import", { multipart: { file: { name: "brief.pdf", mimeType: "application/pdf", buffer: makePdf() } } });
+    const noSession = await anonymous.post("/api/letter-import", { multipart: { file: { name: "brief.pdf", mimeType: "application/pdf", buffer: makePdf() } } });
     expect(noSession.status()).toBe(401);
   } finally { await anonymous.dispose(); }
   const login = await request.post("/api/auth/login", { data: { email: "demo@postai.app", password: "demo1234" } });
@@ -43,7 +45,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
   expect(login.status()).toBe(201);
   await page.goto("/brief-upload");
-  await expect(page.getByText(/de aparte bestelflow opent en daar expliciet betaalt/)).toBeVisible();
+  await expect(page.getByText(/de aparte bestelflow opent en daar expliciet betaalt/).filter({ visible: true })).toBeVisible();
   const journey = page.getByRole("list", { name: "Stappen" });
   await expect(journey.getByRole("listitem").nth(0)).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#letter-pdf")).toBeEnabled();
@@ -171,9 +173,9 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
 });
 
 test("saved PDFs remain private, byte-identical, bounded and deletable", async ({ playwright }) => {
-  const a = await playwright.request.newContext({ baseURL: "http://localhost:3000" });
-  const b = await playwright.request.newContext({ baseURL: "http://localhost:3000" });
-  const anonymous = await playwright.request.newContext({ baseURL: "http://localhost:3000" });
+  const a = await playwright.request.newContext({ baseURL });
+  const b = await playwright.request.newContext({ baseURL });
+  const anonymous = await playwright.request.newContext({ baseURL });
   const { randomUUID } = await import("node:crypto");
   try {
     for (const client of [a, b]) {
@@ -428,7 +430,7 @@ test("signed-in PDF preview continues to guest checkout with the same uploaded o
   await (await chooser).setFiles({ name: "order-source.pdf", mimeType: "application/pdf", buffer: makePdf(false, true) });
   await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
   await page.getByRole("button", { name: "Verder met deze PDF bestellen" }).click();
-  await expect(page).toHaveURL("http://localhost:3000/bestellen");
+  await expect(page).toHaveURL(`${baseURL}/bestellen`);
   await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Controleer het originele document" })).toBeVisible();
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible();

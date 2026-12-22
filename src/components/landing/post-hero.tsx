@@ -138,6 +138,33 @@ export function PostHero({ startUrl }: { startUrl: string }) {
                 {t("landing.freeToTry")}
               </span>
             </div>
+            <aside className={styles.pdfOffer} aria-labelledby="ready-pdf-heading">
+              <div className={styles.pdfOfferBrand}>
+                <Image
+                  src="/logo/deutsche-post-mark.svg"
+                  alt=""
+                  width={34}
+                  height={34}
+                  className={styles.pdfBrandIcon}
+                  unoptimized
+                />
+                <span>{t("landing.pdfCarrier")}</span>
+                <span className={styles.pdfNoAccount}>{t("landing.pdfNoAccount")}</span>
+              </div>
+              <div className={styles.pdfOfferBody}>
+                <h2 id="ready-pdf-heading">{t("landing.pdfTitle")}</h2>
+                <p>{t("landing.pdfText")}</p>
+                <p className={styles.pdfOfferPrice}>
+                  {t("landing.pdfPrice", {
+                    standard: formatMoney(SHIPPING_PRICES_CENTS.standard, locale),
+                  })}
+                </p>
+                <p className={styles.pdfOfferScope}>{t("landing.pdfScope")}</p>
+              </div>
+              <Link href="/bestellen" className={styles.pdfOfferCta}>
+                {t("landing.pdfCta")}<ArrowRight size={16} aria-hidden />
+              </Link>
+            </aside>
           </div>
           <button
             className={styles.envelope}
