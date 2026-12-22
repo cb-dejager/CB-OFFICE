@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BookOpenText,
   Camera,
@@ -86,9 +87,11 @@ const SAMPLE_DOCS = [
 export function LetterGenerator({
   initialContactId,
   initialProfileId,
+  intent = "reply",
 }: {
   initialContactId?: string;
   initialProfileId?: string;
+  intent?: "write" | "reply";
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
@@ -97,7 +100,13 @@ export function LetterGenerator({
   const letterLink = useLetterLink(senders.selectedKey);
   const contacts = useCollection<ContactDto>("/api/contacts");
 
-  const [step, setStep] = useState<Step>("upload");
+  const reducedMotion = useReducedMotion();
+  const [step, setStepState] = useState<Step>("upload");
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
+  function setStep(next: Step) {
+    setStepDirection(next === "upload" ? -1 : 1);
+    setStepState(next);
+  }
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -354,6 +363,40 @@ export function LetterGenerator({
   }
   const templatesHref = letterLink("/sjablonen");
 
+  if (intent === "write") {
+    return (
+      <section className="mx-auto max-w-3xl space-y-6">
+        <div>
+          <Kicker>{t("nav.generator")}</Kicker>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{t("gen.writeTitle")}</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{t("gen.writeSubtitle")}</p>
+        </div>
+        <Card className="space-y-4 p-5 sm:p-6">
+          <div>
+            <h2 className="text-lg font-bold text-ink">{t("gen.writeCardTitle")}</h2>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-mute">{t("gen.writeCardDescription")}</p>
+          </div>
+          <Button
+            size="lg"
+            className="w-full sm:w-auto"
+            loading={busy === "blank"}
+            disabled={!senders.ready || busy !== null}
+            onClick={startBlankLetter}
+            icon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
+          >
+            {t("gen.startBlank")}
+          </Button>
+        </Card>
+        <p className="text-sm text-mute">
+          {t("gen.replyAlternative")} {" "}
+          <Link href="/generator?mode=letter&intent=reply" className="font-semibold text-accent-deep underline underline-offset-2">
+            {t("gen.title")}
+          </Link>
+        </p>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div className="space-y-5">
@@ -366,6 +409,14 @@ export function LetterGenerator({
         <WizardSteps steps={wizardSteps} currentIndex={stepIndex} onSelect={jumpTo} />
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={step}
+          initial={reducedMotion ? false : { opacity: 0, x: stepDirection * 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: stepDirection * -18 }}
+          transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
+        >
       {step === "upload" || step === "analyzing" ? (
         <>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -733,6 +784,8 @@ export function LetterGenerator({
           <WizardNav onBack={() => setStep("upload")} nextHidden nextLabel={t("gen.nextResult")} />
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

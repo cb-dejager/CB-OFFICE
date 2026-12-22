@@ -11,6 +11,7 @@ const DB_TABLES = [
   "letters",
   "contacts",
   "client_profiles",
+  "personal_profiles",
   "users",
   "system_settings",
 ];

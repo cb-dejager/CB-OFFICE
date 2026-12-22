@@ -164,7 +164,7 @@ export const deadlines = pgTable(
 );
 export type DeadlineRow = typeof deadlines.$inferSelect;
 
-/** Private source PDFs; never used for fulfilment until a separately approved print artefact exists. */
+/** AES-256-GCM encrypted private source PDFs; never used for fulfilment without a separately approved print artifact. */
 export const uploadedLetterDrafts = pgTable("uploaded_letter_drafts", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -182,6 +182,33 @@ export const uploadedLetterDrafts = pgTable("uploaded_letter_drafts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("uploaded_letter_drafts_user_idx").on(table.userId)]);
 
+/** Short-lived, capability-secured guest checkout sessions. Only the SHA-256 of the cookie token is stored. */
+export const guestOrderSessions = pgTable("guest_order_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** Stable retry key version; increment only after Stripe confirms the prior Checkout Session expired. */
+  checkoutAttempt: integer("checkout_attempt").notNull().default(1),
+  claimedByUserId: uuid("claimed_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("guest_order_sessions_expiry_idx").on(table.expiresAt)]);
+
+/** Encrypted temporary data for an unauthenticated customer; never exposed by a public route without its HttpOnly session. */
+export const guestOrderDrafts = pgTable("guest_order_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  guestSessionId: uuid("guest_session_id").notNull().unique().references(() => guestOrderSessions.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 180 }).notNull(),
+  pdfData: bytea("pdf_data").notNull(),
+  pdfSize: integer("pdf_size").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  pageCount: integer("page_count").notNull(),
+  /** AES-GCM envelope containing guest email, sender/recipient, and review state. */
+  encryptedData: text("encrypted_data").notNull(),
+  revision: integer("revision").notNull().default(1),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("guest_order_drafts_expiry_idx").on(table.createdAt)]);
+
 /** Historical source snapshot only; never a print approval or paid-order artifact. */
 export const uploadedLetterSnapshots = pgTable("uploaded_letter_snapshots", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -194,7 +221,7 @@ export const uploadedLetterSnapshots = pgTable("uploaded_letter_snapshots", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("uploaded_letter_snapshots_draft_revision_idx").on(table.draftId, table.revision)]);
 
-/** Private, replaceable experimental PDF. Never use for orders or fulfilment. */
+/** AES-256-GCM encrypted, replaceable experimental PDF. Never use for orders or fulfilment. */
 export const uploadedLetterPreviews = pgTable("uploaded_letter_previews", {
   id: uuid("id").primaryKey().defaultRandom(),
   draftId: uuid("draft_id").notNull().references(() => uploadedLetterDrafts.id, { onDelete: "cascade" }),
@@ -236,9 +263,8 @@ export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    guestSessionId: uuid("guest_session_id").references(() => guestOrderSessions.id, { onDelete: "restrict" }),
     letterId: uuid("letter_id").references(() => letters.id, {
       onDelete: "set null",
     }),
@@ -252,6 +278,8 @@ export const orders = pgTable(
       .default("pending_payment"),
     paymentMethod: varchar("payment_method", { length: 40 }),
     stripeSessionId: varchar("stripe_session_id", { length: 255 }).unique(),
+    termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+    termsVersion: varchar("terms_version", { length: 40 }),
     /** Immutable copy of sender, recipient and letter text at the moment of purchase. */
     snapshot: jsonb("snapshot").$type<OrderSnapshot>().notNull(),
     trackingCode: varchar("tracking_code", { length: 60 }),
@@ -267,8 +295,21 @@ export const orders = pgTable(
   (table) => [
     index("orders_user_id_idx").on(table.userId),
     index("orders_status_idx").on(table.status),
+    uniqueIndex("orders_guest_session_idx").on(table.guestSessionId),
+    check("orders_owner_check", sql`(${table.userId} IS NOT NULL) OR (${table.guestSessionId} IS NOT NULL)`),
   ],
 );
+
+/** Encrypted immutable original PDF attached to a paid-capable uploaded-document order. */
+export const orderDocuments = pgTable("order_documents", {
+  orderId: uuid("order_id").primaryKey().references(() => orders.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 180 }).notNull(),
+  pdfData: bytea("pdf_data").notNull(),
+  pdfSize: integer("pdf_size").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  pageCount: integer("page_count").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * Experimental, disconnected reservation ledger. No current endpoint creates
@@ -302,6 +343,13 @@ export const postalPostageJobs = pgTable("postal_postage_jobs", {
     OR (${table.state} = 'checkout_started' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL AND ${table.checkoutStartedAt} IS NOT NULL)
     OR (${table.state} = 'unknown' AND ${table.startedAt} IS NOT NULL AND ${table.unknownAt} IS NOT NULL AND ${table.paymentIntentId} IS NOT NULL AND ${table.chargeId} IS NOT NULL AND ((${table.providerCartId} IS NULL AND ${table.cartRecordedAt} IS NULL AND ${table.checkoutStartedAt} IS NULL) OR (${table.providerCartId} IS NOT NULL AND ${table.cartRecordedAt} IS NOT NULL)))`),
 ]);
+
+export const personalProfiles = pgTable("personal_profiles", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  /** AES-256-GCM encrypted Profile JSON; never store private profile fields in browser storage. */
+  encryptedData: text("encrypted_data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const clientProfiles = pgTable(
   "client_profiles",

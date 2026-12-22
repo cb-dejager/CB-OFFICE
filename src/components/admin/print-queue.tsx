@@ -9,7 +9,8 @@ import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
 import { FormPreviewModal } from "@/components/forms/form-a4-preview";
-import { ApiError, describeError } from "@/lib/api-client";
+import { OrderOriginalPreviewModal } from "@/components/orders/order-original-preview-modal";
+import { ApiError, apiFile, describeError } from "@/lib/api-client";
 import { listPrintOrders, shipOrder } from "@/lib/admin-client";
 import { downloadOrdersCsv } from "@/lib/csv";
 import { formatDateTime, slugify } from "@/lib/format";
@@ -69,6 +70,7 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
   }, [orders, filter, country, query]);
   const pending = visible.filter((o) => o.status === "paid");
   const checked = pending.filter((o) => selection.includes(o.id));
+  const hasBundledOriginal = checked.length > 1 && checked.some((order) => order.snapshot.sourceDocument === "uploaded_pdf");
   const allChecked = checked.length > 0 && checked.length === pending.length;
   const narrowed = country !== "all" || !!query.trim();
 
@@ -88,10 +90,45 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
 
   async function print(items: AdminOrderDto[]) {
     if (!items.length || printing) return;
+    if (items.length > 1 && items.some((order) => order.snapshot.sourceDocument === "uploaded_pdf")) {
+      toast.error(t("admin.originalBatchBlocked"));
+      return;
+    }
     setPrinting(items.length === 1 ? items[0].id : "bundle");
     try {
-      const doc = await createPrintRun(items.map((o) => orderSnapshotToPrintableLetter(o.snapshot)));
-      doc.save(items.length === 1 ? fileName(items[0]) : `postai-${new Date().toISOString().slice(0, 10)}-${items.length}.pdf`);
+      const name = items.length === 1 ? fileName(items[0]) : `postai-${new Date().toISOString().slice(0, 10)}-${items.length}.pdf`;
+      if (items.length === 1 && items[0].snapshot.sourceDocument === "uploaded_pdf") {
+        const original = await apiFile(`/api/admin/orders/${items[0].id}/document`);
+        const url = URL.createObjectURL(original.blob);
+        const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = original.filename || name; anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } else if (items.length === 1 && items[0].snapshot.kind === "form") {
+        const doc = await createFormPrintRun([orderSnapshotToPrintableForm(items[0].snapshot)]);
+        doc.save(name);
+      } else if (items.every((order) => order.snapshot.kind !== "form")) {
+        const doc = await createPrintRun(items.map((order) => orderSnapshotToPrintableLetter(order.snapshot)));
+        doc.save(name);
+      } else {
+        const { PDFDocument } = await import("pdf-lib");
+        const bundle = await PDFDocument.create();
+        for (const order of items) {
+          const doc = order.snapshot.kind === "form"
+            ? await createFormPrintRun([orderSnapshotToPrintableForm(order.snapshot)])
+            : await createPrintRun([orderSnapshotToPrintableLetter(order.snapshot)]);
+          const source = await PDFDocument.load(doc.output("arraybuffer"));
+          const pages = await bundle.copyPages(source, source.getPageIndices());
+          for (const page of pages) bundle.addPage(page);
+        }
+        const bytes = await bundle.save();
+        const blobBytes = new Uint8Array(bytes.byteLength);
+        blobBytes.set(bytes);
+        const blob = new Blob([blobBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = name; anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
       toast.success(items.length === 1 ? t("admin.pdfDone") : t("admin.bundleOk", { count: items.length }));
     } catch {
       toast.error(t("admin.printFailed"));
@@ -185,10 +222,10 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
               <strong className="text-accent-deep">{t("admin.selected", { count: checked.length })}</strong>
               <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setSelection([])}>{t("admin.clear")}</button>
             </div>
-            <Button size="sm" variant="accent" loading={!!printing} disabled={marking} icon={<Printer className="size-4" aria-hidden />} onClick={() => print(checked)}>
+            <Button size="sm" variant="accent" loading={!!printing} disabled={marking || hasBundledOriginal} icon={<Printer className="size-4" aria-hidden />} onClick={() => print(checked)}>
               {checked.length > 1 ? t("admin.bundle") : t("admin.downloadPdf")}
             </Button>
-            {checked.length > 1 && <p className="basis-full text-xs text-ink-2">{t("admin.bundleHelp")}</p>}
+            {hasBundledOriginal ? <p className="basis-full text-xs text-amber-900">{t("admin.originalBatchBlocked")}</p> : checked.length > 1 && <p className="basis-full text-xs text-ink-2">{t("admin.bundleHelp")}</p>}
           </div>
         )}
 
@@ -233,6 +270,7 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
                         {order.snapshot.title}
                       </button>
                       <p className="mt-1 truncate text-xs font-medium text-ink-2" title={order.customerEmail}>{order.customerName}</p>
+                      {order.snapshot.sourceDocument === "uploaded_pdf" && <Badge tone="accent" className="mt-1">{t("admin.originalPdf")}</Badge>}
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mute">
                         <span className="font-mono">{orderNumber(order)}</span>{order.paymentMethod === "demo" && <Badge>{t("common.demo")}</Badge>}
                       </p>
@@ -286,7 +324,11 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
           </Field>
         </form>}
       </Modal>
-      {preview?.snapshot.kind === "form" ? (
+      {preview?.snapshot.sourceDocument === "uploaded_pdf" ? (
+        <OrderOriginalPreviewModal open={preview !== null} onClose={() => setPreview(null)} title={preview ? `${orderNumber(preview)} · ${preview.snapshot.title}` : ""}
+          apiPath={preview ? `/api/admin/orders/${preview.id}/document` : "/api/admin/orders/invalid/document"} fileName={preview ? fileName(preview) : "brief.pdf"}
+          canDownload={preview?.status === "paid" || preview?.status === "sent"} />
+      ) : preview?.snapshot.kind === "form" ? (
         <FormPreviewModal open={preview !== null} onClose={() => setPreview(null)} title={preview ? `${orderNumber(preview)} · ${preview.snapshot.title}` : ""}
           form={preview ? orderSnapshotToPrintableForm(preview.snapshot) : null} fileName={preview ? fileName(preview) : "formulier.pdf"} />
       ) : (

@@ -9,6 +9,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { extractPdfText, PdfImportError } from "@/lib/postal/pdf-text";
 import { readPdfUpload, UploadBodyError } from "@/lib/postal/multipart";
 import { draftAddressSchema } from "@/lib/postal/draft-address";
+import { encryptDocumentBytes } from "@/lib/secure-document";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -49,13 +50,19 @@ export async function POST(req: Request) {
   const addresses = draftAddressSchema.safeParse({ senderAddress: upload.form.get("senderAddress") ?? "", recipientAddress: upload.form.get("recipientAddress") ?? "" });
   if (!addresses.success) return apiError("invalid_input", 422);
   const sha256 = createHash("sha256").update(upload.bytes).digest("hex");
+  let encryptedPdfData: Buffer;
+  try {
+    encryptedPdfData = encryptDocumentBytes(upload.bytes);
+  } catch {
+    return apiError("document_encryption_not_configured", 503);
+  }
   const row = await db.transaction(async (tx) => {
     const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for("update");
     if (!owner) return null;
     const drafts = await tx.select({ id: uploadedLetterDrafts.id }).from(uploadedLetterDrafts).where(eq(uploadedLetterDrafts.userId, user.id)).limit(LIMIT);
     if (drafts.length >= LIMIT) return null;
     const [created] = await tx.insert(uploadedLetterDrafts).values({
-      userId: user.id, filename: upload.filename, pdfData: upload.bytes,
+      userId: user.id, filename: upload.filename, pdfData: encryptedPdfData,
       pdfSize: upload.bytes.length, sha256, pageCount: pages, ...addresses.data,
     }).returning(metadata);
     return created;

@@ -2,25 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  BookOpenText,
-  Building2,
-  CalendarDays,
-  Crown,
-  FileText,
-  Flag,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  ShieldCheck,
-  Send,
-  Sparkles,
-  UserRound,
-  Users,
-  X,
-} from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowLeft, Crown, LogOut, Mailbox, ShieldCheck, Send, UserRound } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { AgendaProvider, useAgenda } from "@/components/agenda/agenda-provider";
@@ -30,23 +13,17 @@ import { NotificationBell } from "@/components/layout/notification-bell";
 import { ReadinessNotice } from "@/components/layout/readiness-notice";
 import { BottomDock } from "@/components/layout/bottom-dock";
 import { CookieNotice } from "@/components/layout/cookie-notice";
+import { ProfileStorageMigration } from "@/components/profile/profile-storage-migration";
 import { BrandMark } from "@/components/layout/marketing-shell";
 import { api, clearFallbackSessionToken } from "@/lib/api-client";
 import { formatMoney, PRO_PRICE_CENTS } from "@/lib/pricing";
 import type { SessionUser } from "@/lib/types";
 
 const mainNav = [
-  { href: "/dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
-  { href: "/generator?mode=letter", labelKey: "nav.generator", icon: Sparkles },
-  { href: "/sjablonen", labelKey: "nav.templates", icon: BookOpenText },
-  { href: "/brieven", labelKey: "nav.letters", icon: FileText },
-  { href: "/agenda", labelKey: "nav.agenda", icon: CalendarDays },
-  { href: "/contacten", labelKey: "nav.contacts", icon: Users },
-  { href: "/clienten", labelKey: "nav.clients", icon: Building2 },
-  { href: "/bestellingen", labelKey: "nav.orders", icon: Package },
-  { href: "/profiel", labelKey: "nav.profile", icon: UserRound },
-  { href: "/probleem-melden", labelKey: "nav.report", icon: Flag },
-] as const satisfies ReadonlyArray<{ href: string; labelKey: MessageKey; icon: typeof LayoutDashboard }>;
+  { href: "/start", labelKey: "nav.send", icon: Send },
+  { href: "/mijn-post", labelKey: "nav.myPost", icon: Mailbox },
+  { href: "/dossier", labelKey: "nav.account", icon: UserRound },
+] as const satisfies ReadonlyArray<{ href: string; labelKey: MessageKey; icon: typeof Send | typeof Mailbox | typeof UserRound }>;
 
 export function AppShell({ user, children }: { user: SessionUser; children: ReactNode }) {
   return (
@@ -61,19 +38,15 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
   const { reminders } = useAgenda();
   const { t, locale } = useI18n();
   const pathname = usePathname();
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  // Escape closes the mobile/tablet drawer, matching the public navigation.
-  useEffect(() => {
-    if (!drawerOpen) return;
-    function close(event: KeyboardEvent) {
-      if (event.key === "Escape") setDrawerOpen(false);
-    }
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [drawerOpen]);
-
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const checkoutFlow = pathname === "/checkout";
+  const activePaths: Record<string, string[]> = {
+    "/start": ["/start", "/generator", "/brief-upload", "/sjablonen"],
+    "/mijn-post": ["/mijn-post", "/dashboard", "/brieven", "/bestellingen", "/agenda", "/checkout"],
+    "/dossier": ["/dossier", "/profiel", "/clienten", "/contacten", "/admin", "/probleem-melden"],
+  };
+  const isActive = (href: string) => (activePaths[href] ?? [href]).some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
 
   const logout = async () => {
     try {
@@ -85,15 +58,11 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
     }
   };
 
-  const navigation = (onNavigate?: () => void) => (
+  const navigation = (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3.5" aria-label={t("nav.sectionMain")}>
       <p className="px-3 pb-2 pt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-faint">
         {t("nav.sectionMain")}
       </p>
-      <Link href="/start" onClick={onNavigate} className="group flex min-h-10 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] font-semibold text-ink-2 transition hover:bg-brand-50 hover:text-accent">
-        <Send className="h-[18px] w-[18px] text-mute" aria-hidden="true" />
-        {locale === "de" ? "Senden" : "Versturen"}
-      </Link>
       {mainNav.map((item) => {
         const active = isActive(item.href);
         const Icon = item.icon;
@@ -101,9 +70,8 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`group flex min-h-10 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] transition ${
+            className={`group flex min-h-11 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] transition ${
               active
                 ? "bg-[#f5f3ff] font-bold text-accent ring-1 ring-[#6f42ec1f]"
                 : "font-semibold text-ink-2 hover:bg-[#f5f4f1] hover:text-ink"
@@ -114,7 +82,7 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
               aria-hidden="true"
             />
             {t(item.labelKey)}
-            {item.href === "/agenda" && reminders.length > 0 && (
+            {item.href === "/mijn-post" && reminders.length > 0 && (
               <span aria-hidden="true" title={t("agenda.attention", { count: reminders.length })} className="ml-auto inline-grid h-[22px] min-w-[22px] place-content-center rounded-full bg-brand-100 px-1.5 text-[11px] font-extrabold text-accent-deep tabular-nums">
                 {reminders.length}
               </span>
@@ -128,8 +96,8 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
       </p>
       <Link
         href="/admin"
-        onClick={onNavigate}
-        className="group flex min-h-10 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] font-semibold text-accent transition hover:bg-[#f5f3ff] hover:text-accent-deep"
+        aria-current={isActive("/admin") ? "page" : undefined}
+        className="group flex min-h-11 items-center gap-3 rounded-[0.85rem] px-3 py-2 text-[14px] font-semibold text-accent transition hover:bg-[#f5f3ff] hover:text-accent-deep"
       >
         <ShieldCheck className="h-[18px] w-[18px] text-accent" aria-hidden="true" />
         {t("nav.admin")}
@@ -155,7 +123,6 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
             </p>
             <Link
               href="/checkout#pro"
-              onClick={() => setDrawerOpen(false)}
               className="relative mt-3 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-xs font-bold text-ink transition hover:bg-paper"
             >
               {t("nav.upgrade")} →
@@ -190,84 +157,55 @@ function Workspace({ user, children }: { user: SessionUser; children: ReactNode 
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="postai-workspace min-h-screen">
+      <ProfileStorageMigration userId={user.id} email={user.email} />
       <CookieNotice />
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-line bg-white/92 backdrop-blur-xl lg:flex">
-        <div className="flex h-[4.5rem] items-center justify-between gap-2 border-b border-line px-4">
-          <Link href="/dashboard" aria-label="CollaBrains PostAI" className="min-w-0">
-            <BrandMark compact />
-          </Link>
-          <div className="flex shrink-0 items-center gap-1.5"><NotificationBell /><LanguageSwitcher className="shrink-0" /></div>
-        </div>
-        <div className="flex flex-1 flex-col overflow-hidden pt-4">{navigation()}</div>
-        {sidebarFooter}
-      </aside>
-
-      {/* Mobile top bar */}
-      <header className="app-mobile-header sticky top-0 z-30 lg:hidden">
-        <div className="app-mobile-header-inner">
-          <div className="app-mobile-header-row">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t("nav.openMenu")}
-              className="grid h-10 w-10 place-items-center rounded-full border border-line-strong bg-white text-ink transition hover:border-ink"
-            >
-              <span className="relative">
-                <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
-                {reminders.length > 0 && <span aria-hidden className="absolute -top-1 -right-1.5 size-2 rounded-full bg-accent ring-2 ring-white" />}
-              </span>
-            </button>
-            <Link href="/dashboard" aria-label="CollaBrains PostAI">
+      {!checkoutFlow && (
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white/92 backdrop-blur-xl lg:flex">
+          <div className="flex h-[4.5rem] items-center justify-between gap-2 border-b border-line px-4">
+            <Link href="/start" aria-label="CollaBrains PostAI" className="min-w-0">
               <BrandMark compact />
             </Link>
-            <div className="flex items-center gap-1.5">
-              <NotificationBell />
-              <LanguageSwitcher />
-            </div>
+            <div className="flex shrink-0 items-center gap-1.5"><NotificationBell /><LanguageSwitcher className="shrink-0" /></div>
+          </div>
+          <div className="flex flex-1 flex-col overflow-hidden pt-4">{navigation}</div>
+          {sidebarFooter}
+        </aside>
+      )}
+
+      <header className={`app-mobile-header sticky top-0 z-30 ${checkoutFlow ? "" : "lg:hidden"}`}>
+        <div className="app-mobile-header-inner">
+          <div className="app-mobile-header-row">
+            {checkoutFlow ? (
+              <>
+                <Link href="/start" aria-label="CollaBrains PostAI"><BrandMark compact /></Link>
+                <div className="flex items-center gap-2">
+                  <Link href="/mijn-post" className="inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-xs font-bold text-accent-deep hover:bg-brand-50">
+                    <ArrowLeft size={15} aria-hidden />{t("checkout.backToPost")}
+                  </Link>
+                  <LanguageSwitcher className="app-mobile-language" />
+                </div>
+              </>
+            ) : (
+              <>
+                <Link href="/start" aria-label="CollaBrains PostAI"><BrandMark compact /></Link>
+                <div className="flex items-center gap-1.5">
+                  <NotificationBell />
+                  <LanguageSwitcher className="app-mobile-language" />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Mobile drawer */}
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="animate-fade-in absolute inset-0 bg-ink/45 backdrop-blur-sm"
-            onClick={() => setDrawerOpen(false)}
-            aria-hidden="true"
-          />
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("nav.sectionMain")}
-            className="animate-toast-in absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col border-r border-line bg-white shadow-[0_26px_70px_-24px_#16151a57]"
-          >
-            <div className="flex h-[4.5rem] items-center justify-between border-b border-line px-4">
-              <BrandMark compact />
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label={t("nav.closeMenu")}
-                className="grid h-9 w-9 place-items-center rounded-full border border-line text-mute transition hover:border-ink hover:text-ink"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex flex-1 flex-col overflow-hidden pt-4">{navigation(() => setDrawerOpen(false))}</div>
-            {sidebarFooter}
-          </aside>
-        </div>
-      ) : null}
-
-      <div className="pb-28 lg:pb-0 lg:pl-72">
-        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-          <ReadinessNotice />
+      <div className={`${checkoutFlow ? "" : "pb-28 lg:pb-0 lg:pl-64"}`}>
+        <main className="app-content mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+          {!checkoutFlow && <ReadinessNotice />}
           {children}
         </main>
       </div>
-      <div className="lg:hidden"><BottomDock signedIn /></div>
+      {!checkoutFlow && <div className="lg:hidden"><BottomDock signedIn dark /></div>}
     </div>
   );
 }

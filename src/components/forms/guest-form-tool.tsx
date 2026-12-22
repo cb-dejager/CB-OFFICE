@@ -465,7 +465,7 @@ export function GuestFormTool() {
                     accept="image/*,application/pdf,.heic,.heif"
                     className="sr-only"
                     onChange={onPick}
-                    aria-label={t("gen.dropTitle")}
+                    aria-label={t("form.dropTitle")}
                   />
                   {preparing ? (
                     <Loader2 className="size-8 animate-spin text-accent" aria-hidden />
@@ -495,7 +495,7 @@ export function GuestFormTool() {
                       <div className="grid size-16 place-items-center rounded-2xl bg-white text-accent shadow-sm ring-1 ring-slate-200 transition group-hover:scale-105">
                         <Upload className="size-7" aria-hidden />
                       </div>
-                      <p className="mt-5 text-base font-semibold text-ink">{t("gen.dropTitle")}</p>
+                      <p className="mt-5 text-base font-semibold text-ink">{t("form.dropTitle")}</p>
                       <p className="mt-1.5 max-w-sm text-sm text-mute">{t("form.dropHint")}</p>
                       <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-mute">
                         <ImageIcon className="size-3.5" aria-hidden />

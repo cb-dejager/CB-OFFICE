@@ -82,8 +82,8 @@ export function WizardSteps({
 }
 
 /**
- * Back/next footer for one wizard view. On phones it sticks to the bottom of
- * the screen while scrolling; on larger screens it sits inline under the view.
+ * Back/next footer for one wizard view. It stays in the document flow so the
+ * persistent mobile dock never covers a wizard control while the user scrolls.
  */
 export function WizardNav({
   onBack,
@@ -102,7 +102,7 @@ export function WizardNav({
   if (!onBack && nextHidden) return null;
 
   return (
-    <div className="sticky bottom-0 z-30 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 px-3 py-3 shadow-[0_-14px_34px_-28px_#16151a77] backdrop-blur sm:static sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:shadow-none sm:backdrop-blur-none">
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-3 py-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
       {onBack ? (
         <Button variant="outline" onClick={onBack} icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}>
           {t("common.back")}

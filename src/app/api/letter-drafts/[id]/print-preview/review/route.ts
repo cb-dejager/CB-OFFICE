@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { readBoundedJson } from "@/lib/postal/bounded-json";
 import { rateLimit } from "@/lib/rate-limit";
 import { UUID_RE } from "@/lib/validation";
+import { decryptDocumentBytes, documentReadFailure } from "@/lib/secure-document";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,7 +33,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!draft) return { error: "not_found" as const, status: 404 };
     const [preview] = await tx.select().from(uploadedLetterPreviews).where(and(eq(uploadedLetterPreviews.id, expected.previewId), eq(uploadedLetterPreviews.draftId, id))).for("update");
     const [snapshot] = await tx.select().from(uploadedLetterSnapshots).where(and(eq(uploadedLetterSnapshots.id, expected.snapshotId), eq(uploadedLetterSnapshots.draftId, id))).limit(1);
-    if (!preview || !snapshot || draft.revision !== expected.revision || preview.revision !== expected.revision || preview.snapshotId !== snapshot.id || snapshot.revision !== expected.revision || preview.sha256 !== expected.sha256 || draft.sourceReviewedRevision !== draft.revision || !draft.sourceReviewedAt || draft.sourceReviewedSha256 !== draft.sha256 || snapshot.sourceSha256 !== draft.sha256 || snapshot.senderAddress !== draft.senderAddress || snapshot.recipientAddress !== draft.recipientAddress || draft.pdfSize !== draft.pdfData.byteLength || preview.pdfSize !== preview.pdfData.byteLength || preview.pageCount !== draft.pageCount + 1 || hash(draft.pdfData) !== draft.sha256 || hash(preview.pdfData) !== preview.sha256) return { error: "review_not_current" as const, status: 409 };
+    if (!preview || !snapshot) return { error: "review_not_current" as const, status: 409 };
+    let sourceBytes: Buffer;
+    let previewBytes: Buffer;
+    try { sourceBytes = decryptDocumentBytes(draft.pdfData); }
+    catch (error) {
+      const failure = documentReadFailure(error, "source");
+      return { error: failure.code, status: failure.status };
+    }
+    try { previewBytes = decryptDocumentBytes(preview.pdfData); }
+    catch (error) {
+      const failure = documentReadFailure(error, "preview");
+      return { error: failure.code, status: failure.status };
+    }
+    if (draft.revision !== expected.revision || preview.revision !== expected.revision || preview.snapshotId !== snapshot.id || snapshot.revision !== expected.revision || preview.sha256 !== expected.sha256 || draft.sourceReviewedRevision !== draft.revision || !draft.sourceReviewedAt || draft.sourceReviewedSha256 !== draft.sha256 || snapshot.sourceSha256 !== draft.sha256 || snapshot.senderAddress !== draft.senderAddress || snapshot.recipientAddress !== draft.recipientAddress || draft.pdfSize !== sourceBytes.byteLength || preview.pdfSize !== previewBytes.byteLength || preview.pageCount !== draft.pageCount + 1 || hash(sourceBytes) !== draft.sha256 || hash(previewBytes) !== preview.sha256) return { error: "review_not_current" as const, status: 409 };
     if (preview.reviewAcknowledgedAt) return { acknowledgedAt: preview.reviewAcknowledgedAt };
     const [updated] = await tx.update(uploadedLetterPreviews).set({ reviewAcknowledgedAt: new Date() }).where(eq(uploadedLetterPreviews.id, preview.id)).returning({ acknowledgedAt: uploadedLetterPreviews.reviewAcknowledgedAt });
     return { acknowledgedAt: updated!.acknowledgedAt };

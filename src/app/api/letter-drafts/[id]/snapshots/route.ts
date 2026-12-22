@@ -7,6 +7,7 @@ import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 import { readBoundedJson } from "@/lib/postal/bounded-json";
 import { UUID_RE } from "@/lib/validation";
+import { decryptDocumentBytes, documentReadFailure } from "@/lib/secure-document";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,10 @@ export async function POST(req: Request, { params }: Context) {
     if (draft.revision !== input.data.revision || draft.sha256 !== input.data.sha256 ||
         draft.sourceReviewedRevision !== draft.revision || draft.sourceReviewedSha256 !== draft.sha256 || !draft.sourceReviewedAt ||
         !draft.senderAddress.trim() || !draft.recipientAddress.trim()) return { error: "review_not_current" as const, status: 409 };
-    if (createHash("sha256").update(draft.pdfData).digest("hex") !== draft.sha256) return { error: "source_integrity_error" as const, status: 409 };
+    let sourceBytes: Buffer;
+    try { sourceBytes = decryptDocumentBytes(draft.pdfData); }
+    catch (error) { const failure = documentReadFailure(error); return { error: failure.code, status: failure.status }; }
+    if (sourceBytes.byteLength !== draft.pdfSize || createHash("sha256").update(sourceBytes).digest("hex") !== draft.sha256) return { error: "source_integrity_error" as const, status: 409 };
     const existing = await tx.select().from(uploadedLetterSnapshots).where(eq(uploadedLetterSnapshots.draftId, id)).limit(5);
     const same = existing.find((snapshot) => snapshot.revision === draft.revision);
     if (same) return { item: same, created: false };

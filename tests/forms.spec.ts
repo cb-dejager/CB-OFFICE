@@ -248,7 +248,7 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.locator("#print-area")).toContainText("Mieterselbstauskunft");
   await expect(page.locator('input[value="Jan"]')).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Genereer Print-klare PDF" }).click();
+  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
   const pdf = await readFile(await (await download).path());
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   await page.getByRole("button", { name: "Gratis per e-mail" }).click();
@@ -361,7 +361,7 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
   await expect(page.locator("#print-area")).toContainText("Mieterselbstauskunft");
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Genereer Print-klare PDF" }).click();
+  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
   const pdf = await readFile(await (await download).path());
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
 

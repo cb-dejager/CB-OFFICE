@@ -53,7 +53,7 @@ export default defineConfig({
       : {}),
   },
   webServer: {
-    command: "npm run dev -- --hostname 0.0.0.0 --port 3000",
+    command: "npm run dev -- --webpack --hostname 0.0.0.0 --port 3000",
     url: `${baseURL}/api/health`,
     // Never silently run E2E against a stale production/standalone server on port 3000.
     // Opt in to reuse only when the caller has verified the server environment.

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +16,7 @@ import { useI18n } from "@/i18n/provider";
 import { Button, Field, Input } from "@/components/ui";
 import { PasswordInput } from "@/components/auth/password-input";
 import { useSignIn } from "@/hooks/use-sign-in";
-import { startAuthentication, browserSupportsPasskeys } from "@simplewebauthn/browser";
+import { startAuthentication, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { PasskeySignupDialog } from "@/components/auth/passkey-signup-dialog";
 import { establishSession } from "@/lib/auth/client-session";
 import { errorKey, type MessageKey } from "@/i18n/messages";
@@ -27,10 +27,6 @@ import {
   clearFallbackSessionToken,
   getFallbackSessionToken,
 } from "@/lib/api-client";
-
-function subscribeNoop() {
-  return () => {};
-}
 
 export function AuthForm({
   initialMode,
@@ -45,20 +41,20 @@ export function AuthForm({
   const { t } = useI18n();
   const router = useRouter();
   const { pending, error, clearError, signIn } = useSignIn(next);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    // Defer the state update until after the initial hydration commit.
+    const timer = window.setTimeout(() => setHydrated(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [mode, setMode] = useState(initialMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const isRegister = mode === "register";
   const [loginStep, setLoginStep] = useState<"email" | "passkey" | "password">("email");
-  // The submit handler only exists after hydration; keeping the button disabled
-  // until then stops a pre-hydration click from triggering a native navigation
-  // that wipes the form state. Server snapshot false, client snapshot true.
-  const hydrated = useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false,
-  );
+  // Keep submit disabled until the first client effect so a pre-hydration
+  // click cannot trigger native form navigation and wipe the input state.
   const [signupOpen, setSignupOpen] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
@@ -117,14 +113,14 @@ export function AuthForm({
         { method: "POST", json: { email: normalized }, cookieOnly: true },
       );
       if (!status.exists) {
-        if (!(await browserSupportsPasskeys())) {
+        if (!browserSupportsWebAuthn()) {
           router.push(`/login?mode=register&next=${encodeURIComponent(next)}`);
           return;
         }
         setSignupOpen(true);
         return;
       }
-      if (status.hasPasskey && (await browserSupportsPasskeys())) {
+      if (status.hasPasskey && browserSupportsWebAuthn()) {
         setLoginStep("passkey");
         await preparePasskey();
         return;

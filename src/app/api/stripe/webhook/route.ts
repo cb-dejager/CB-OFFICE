@@ -52,8 +52,12 @@ export async function POST(req: Request) {
         await applySubscriptionStatus(event.data.object);
         break;
       case "checkout.session.async_payment_failed": {
-        const orderId = event.data.object.metadata?.orderId;
-        if (orderId) await markOrderFailed(orderId);
+        const session = event.data.object;
+        const orderId = session.metadata?.orderId;
+        const userId = session.metadata?.userId ?? null;
+        const guestSessionId = session.metadata?.guestSessionId ?? null;
+        if (orderId && (userId || guestSessionId) && session.mode === "payment" && session.metadata?.kind === "letter")
+          await markOrderFailed(orderId, session.id, userId, guestSessionId);
         break;
       }
       default:

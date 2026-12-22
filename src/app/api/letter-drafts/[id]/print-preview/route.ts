@@ -11,6 +11,7 @@ import { CandidatePacketError, createCandidatePacket } from "@/lib/postal/candid
 import { AddressSheetError } from "@/lib/postal/address-sheet";
 import { extractPdfText, PdfImportError } from "@/lib/postal/pdf-text";
 import { UUID_RE } from "@/lib/validation";
+import { decryptDocumentBytes, documentReadFailure, encryptDocumentBytes } from "@/lib/secure-document";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,27 +50,36 @@ export async function POST(req: Request, { params }: Context) {
   const { draft, snapshot } = found;
   const current = () => draft.revision === input.data.revision && snapshot.revision === draft.revision && draft.sourceReviewedRevision === draft.revision && draft.sourceReviewedSha256 === draft.sha256 && Boolean(draft.sourceReviewedAt) && snapshot.sourceSha256 === draft.sha256 && input.data.sourceSha256 === draft.sha256 && snapshot.senderAddress === draft.senderAddress && snapshot.recipientAddress === draft.recipientAddress;
   if (!current()) return apiError("review_not_current", 409);
-  if (createHash("sha256").update(draft.pdfData).digest("hex") !== draft.sha256) return apiError("source_integrity_error", 409);
+  let sourceBytes: Buffer;
+  try { sourceBytes = decryptDocumentBytes(draft.pdfData); }
+  catch (error) { const failure = documentReadFailure(error); return apiError(failure.code, failure.status); }
+  if (sourceBytes.byteLength !== draft.pdfSize || createHash("sha256").update(sourceBytes).digest("hex") !== draft.sha256) return apiError("source_integrity_error", 409);
   let bytes: Uint8Array;
   try {
-    const inspection = await extractPdfText(draft.pdfData);
-    bytes = await createCandidatePacket({ source: new Uint8Array(draft.pdfData), expectedPages: draft.pageCount, inspection: inspection.inspection, senderAddress: snapshot.senderAddress, recipientAddress: snapshot.recipientAddress });
+    const inspection = await extractPdfText(sourceBytes);
+    bytes = await createCandidatePacket({ source: new Uint8Array(sourceBytes), expectedPages: draft.pageCount, inspection: inspection.inspection, senderAddress: snapshot.senderAddress, recipientAddress: snapshot.recipientAddress });
     if (bytes.byteLength > 12 * 1024 * 1024) return apiError("preview_too_large", 422);
   } catch (error) {
     if (error instanceof CandidatePacketError || error instanceof AddressSheetError || error instanceof PdfImportError) return apiError("preview_unsupported", 422);
     return apiError("preview_failed", 500);
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let encryptedPreview: Buffer;
+  try { encryptedPreview = encryptDocumentBytes(bytes); }
+  catch { return apiError("document_encryption_not_configured", 503); }
   const result = await db.transaction(async (tx) => {
     const [locked] = await tx.select().from(uploadedLetterDrafts).where(and(eq(uploadedLetterDrafts.id, id), eq(uploadedLetterDrafts.userId, user.id))).for("update");
     if (!locked) return { error: "not_found" as const, status: 404 };
-    if (locked.revision !== draft.revision || locked.sha256 !== draft.sha256 || locked.pageCount !== draft.pageCount || createHash("sha256").update(locked.pdfData).digest("hex") !== draft.sha256 || locked.sourceReviewedRevision !== draft.revision || locked.sourceReviewedSha256 !== draft.sha256 || !locked.sourceReviewedAt || locked.senderAddress !== snapshot.senderAddress || locked.recipientAddress !== snapshot.recipientAddress) return { error: "review_not_current" as const, status: 409 };
+    let lockedBytes: Buffer;
+    try { lockedBytes = decryptDocumentBytes(locked.pdfData); }
+    catch (error) { const failure = documentReadFailure(error); return { error: failure.code, status: failure.status }; }
+    if (locked.revision !== draft.revision || locked.sha256 !== draft.sha256 || locked.pageCount !== draft.pageCount || createHash("sha256").update(lockedBytes).digest("hex") !== draft.sha256 || locked.sourceReviewedRevision !== draft.revision || locked.sourceReviewedSha256 !== draft.sha256 || !locked.sourceReviewedAt || locked.senderAddress !== snapshot.senderAddress || locked.recipientAddress !== snapshot.recipientAddress) return { error: "review_not_current" as const, status: 409 };
     const [stillExists] = await tx.select({ id: uploadedLetterSnapshots.id }).from(uploadedLetterSnapshots).where(and(eq(uploadedLetterSnapshots.id, snapshot.id), eq(uploadedLetterSnapshots.draftId, id))).limit(1);
     if (!stillExists) return { error: "review_not_current" as const, status: 409 };
     const [existing] = await tx.select(metadata).from(uploadedLetterPreviews).where(eq(uploadedLetterPreviews.draftId, id)).limit(1);
     if (existing && existing.snapshotId === snapshot.id && existing.revision === draft.revision) return { item: existing, created: false };
     await tx.delete(uploadedLetterPreviews).where(eq(uploadedLetterPreviews.draftId, id));
-    const [item] = await tx.insert(uploadedLetterPreviews).values({ draftId: id, snapshotId: snapshot.id, revision: draft.revision, sha256, pdfData: Buffer.from(bytes), pdfSize: bytes.byteLength, pageCount: draft.pageCount + 1 }).returning(metadata);
+    const [item] = await tx.insert(uploadedLetterPreviews).values({ draftId: id, snapshotId: snapshot.id, revision: draft.revision, sha256, pdfData: encryptedPreview, pdfSize: bytes.byteLength, pageCount: draft.pageCount + 1 }).returning(metadata);
     return { item, created: true };
   });
   if (result.error) return apiError(result.error, result.status);

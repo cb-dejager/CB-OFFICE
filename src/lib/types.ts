@@ -47,7 +47,7 @@ export interface FormFieldDto {
   align?: "left" | "center" | "right";
 }
 
-/** The sender as printed on the letter. Comes from the localStorage profile or a saved client profile. */
+/** The sender as printed on the letter. Comes from the encrypted account profile or a saved client profile. */
 export interface SenderInfo {
   name: string;
   street: string;
@@ -129,9 +129,11 @@ export interface ContactDto {
 /** Immutable snapshot stored with each order so the admin can print exactly what was paid for. */
 export interface OrderSnapshot {
   kind?: LetterKind;
+  /** Marks an uploaded original PDF; the print queue must use the encrypted order document, never re-render body text. */
+  sourceDocument?: "uploaded_pdf";
   title: string;
   sender: SenderInfo;
-  recipient: { name: string; line1: string; line2: string };
+  recipient: { name: string; line1: string; line2: string; country?: Country };
   recipientEmail?: string;
   reference: string;
   subject: string;

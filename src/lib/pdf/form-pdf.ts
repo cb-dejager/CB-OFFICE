@@ -142,26 +142,17 @@ export function typesetForm(metrics: jsPDF, form: PrintableForm) {
 
 async function resolveImageDataUri(src: string): Promise<string> {
   if (src.startsWith("data:")) return src;
-  if (typeof window !== "undefined") {
-    const res = await fetch(src);
-    const blob = await res.blob();
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.readAsDataURL(blob);
-    });
+  if (typeof window === "undefined") {
+    throw new Error("Non-data form images can only be resolved in the browser");
   }
-  // Server-side
-  try {
-    const fs = await import("node:fs/promises");
-    const path = await import("node:path");
-    const filePath = path.join(process.cwd(), "public", src.replace(/^\//, ""));
-    const buffer = await fs.readFile(filePath);
-    const mime = src.endsWith(".jpg") || src.endsWith(".jpeg") ? "image/jpeg" : "image/png";
-    return `data:${mime};base64,${buffer.toString("base64")}`;
-  } catch (err) {
-    return src;
-  }
+  const res = await fetch(src);
+  if (!res.ok) throw new Error(`Could not load form image (${res.status})`);
+  const blob = await res.blob();
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.readAsDataURL(blob);
+  });
 }
 
 /** Start each form on a fresh sheet, never inside another customer's document. Print simplex. */

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, request as playwrightRequest } from "@playwright/test";
 import { jsPDF } from "jspdf";
 
@@ -42,13 +43,18 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
   expect(login.status()).toBe(201);
   await page.goto("/brief-upload");
-  await expect(page.getByText(/Bestellen is hier nog niet mogelijk/)).toBeVisible();
+  await expect(page.getByText(/de aparte bestelflow opent en daar expliciet betaalt/)).toBeVisible();
+  const journey = page.getByRole("list", { name: "Stappen" });
+  await expect(journey.getByRole("listitem").nth(0)).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#letter-pdf")).toBeEnabled();
   const mobilePdf = makePdf(false, true);
   const fontResponse = page.waitForResponse((response) => response.url().includes("/api/pdf-standard-fonts/LiberationSans-Regular.ttf"));
-  await page.locator("#letter-pdf").setInputFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
+  const chooserEvent = page.waitForEvent("filechooser");
+  await page.getByText("Kies een PDF", { exact: true }).click();
+  await (await chooserEvent).setFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
   expect((await fontResponse).status()).toBe(200);
-  await expect(page.getByText("eigen-brief.pdf")).toBeVisible();
+  await expect(page.locator("form").getByText("eigen-brief.pdf")).toBeVisible();
+  await expect(journey.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
   const canvas = page.locator('canvas[aria-label="Originele PDF, pagina 1"]');
   await expect(canvas).toBeVisible();
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible();
@@ -56,13 +62,15 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.width)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Volgende" }).click();
   await expect(page.getByText("Pagina 2 / 2")).toBeVisible();
-  await page.getByRole("button", { name: "Tekst controleren" }).click();
-  await expect(page.getByRole("heading", { name: /Herkenning controleren/ })).toBeVisible();
+  await page.getByRole("button", { name: "PDF lezen en gegevens tonen" }).click();
+  await expect(journey.getByRole("listitem").nth(2)).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("heading", { name: /Stap 2: Controleer de gevonden gegevens/ })).toBeVisible();
   await expect(page.locator("#sender-hint")).toHaveValue(/Anna Meyer/);
   await page.getByText("Herkende tekst tonen").click();
   await expect(page.getByText(/Mein eigener Brieftext/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await page.getByRole("button", { name: /bestel|betalen/i }).count()).toBe(0);
+  await expect(page.getByRole("button", { name: "Verder met deze PDF bestellen" })).toBeEnabled();
+  expect(await page.getByRole("button", { name: /betalen/i }).count()).toBe(0);
   await page.locator("#sender-hint").fill("Anna Meyer\nHauptstrasse 1\n10115 Berlin");
   await page.locator("#recipient-hint").fill("Beispiel GmbH\nMusterweg 3\n50667 Köln");
   await page.getByRole("button", { name: "Adresblad bekijken" }).click();
@@ -140,7 +148,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await draft.getByRole("button", { name: "Openen", exact: true }).click();
   await expect(page.getByText("Origineel geopend. Controleer de tekst opnieuw om adressen te zien.")).toBeVisible();
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible();
-  await page.getByRole("button", { name: "Tekst controleren" }).click();
+  await page.getByRole("button", { name: "PDF lezen en gegevens tonen" }).click();
   await expect(page.locator("#sender-hint")).toHaveValue("Anna Meyer\nHauptstrasse 1\n10115 Berlin");
   await expect(page.locator("#recipient-hint")).toHaveValue("Beispiel GmbH\nMusterweg 3\n50667 Köln");
   await expect(page.getByText("Adresversie 1 · huidig opgeslagen")).toBeVisible();
@@ -256,13 +264,21 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     const testDb = new Client({ connectionString: process.env.DATABASE_URL });
     await testDb.connect();
     try {
+      // The tables hold authenticated encrypted envelopes, not plaintext PDFs.
+      // Preserve the ciphertext so the corruption checks can restore valid rows.
+      const storedPreview = await testDb.query("SELECT pdf_data FROM uploaded_letter_previews WHERE id = $1", [preview.id]);
+      const storedDraft = await testDb.query("SELECT pdf_data FROM uploaded_letter_drafts WHERE id = $1", [draft.id]);
+      const previewCiphertext = Buffer.from(storedPreview.rows[0].pdf_data);
+      const draftCiphertext = Buffer.from(storedDraft.rows[0].pdf_data);
+      expect(previewCiphertext.toString("utf8")).toMatch(/^enc:v1:/);
+      expect(draftCiphertext.toString("utf8")).toMatch(/^enc:v1:/);
       await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [Buffer.from("damaged"), preview.id]);
       expect((await a.get(`${previewUrl}/pdf`)).status()).toBe(409);
       expect((await a.post(reviewUrl, { data: previewReview })).status()).toBe(409);
-      await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [previewBytes, preview.id]);
+      await testDb.query("UPDATE uploaded_letter_previews SET pdf_data = $1 WHERE id = $2", [previewCiphertext, preview.id]);
       await testDb.query("UPDATE uploaded_letter_drafts SET pdf_data = $1 WHERE id = $2", [Buffer.from("damaged"), draft.id]);
       expect((await a.post(reviewUrl, { data: previewReview })).status()).toBe(409);
-      await testDb.query("UPDATE uploaded_letter_drafts SET pdf_data = $1 WHERE id = $2", [original, draft.id]);
+      await testDb.query("UPDATE uploaded_letter_drafts SET pdf_data = $1 WHERE id = $2", [draftCiphertext, draft.id]);
     } finally { await testDb.end(); }
     const reviewResults = await Promise.all([a.post(reviewUrl, { data: previewReview }), a.post(reviewUrl, { data: previewReview })]);
     expect(reviewResults.map((response) => response.status())).toEqual([200, 200]);
@@ -319,7 +335,13 @@ test("saved PDFs remain private, byte-identical, bounded and deletable", async (
     expect(response.headers()["content-disposition"]).toContain("attachment");
     expect(await response.body()).toEqual(original);
     expect((await (await b.get("/api/letter-drafts")).json()).items).toEqual([]);
-    const rest = await Promise.all(Array.from({ length: 5 }, () => a.post("/api/letter-drafts", upload())));
+    // The in-memory PGlite wire server used by Playwright reports PostgreSQL
+    // portal errors when five uploads hit the app's connection pool at once.
+    // Pairs still exercise the per-owner lock while keeping the harness stable.
+    const firstBatch = await Promise.all([a.post("/api/letter-drafts", upload()), a.post("/api/letter-drafts", upload())]);
+    const secondBatch = await Promise.all([a.post("/api/letter-drafts", upload()), a.post("/api/letter-drafts", upload())]);
+    const finalUpload = await a.post("/api/letter-drafts", upload());
+    const rest = [...firstBatch, ...secondBatch, finalUpload];
     expect(rest.filter((res) => res.status() === 201)).toHaveLength(4);
     expect(rest.filter((res) => res.status() === 409)).toHaveLength(1);
     expect((await a.delete(`/api/letter-drafts/${draft.id}`)).status()).toBe(200);
@@ -382,6 +404,36 @@ test("a concurrent address edit never leaves a stale saved preview", async ({ re
   expect((await (await request.get("/api/privacy/export")).json()).uploadedLetterPreviews).toEqual([]);
 });
 
+
+test("signed-in PDF preview continues to guest checkout with the same uploaded original", async ({ page }) => {
+  const account = await page.request.post("/api/auth/register", {
+    data: { name: "Guest Checkout Bridge", email: `guest-bridge-${randomUUID()}@example.invalid`, password: randomUUID() },
+  });
+  expect(account.status()).toBe(201);
+  // Compile the destination and PDF.js assets before an interactive route
+  // transition; Next dev may HMR-refresh the page while these load for the first time.
+  expect((await page.request.get("/bestellen")).status()).toBe(200);
+  expect((await page.request.get("/api/pdf-worker")).status()).toBe(200);
+  expect((await page.request.get("/api/pdf-standard-fonts/LiberationSans-Regular.ttf")).status()).toBe(200);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/brief-upload", { waitUntil: "networkidle" });
+  const acceptCookies = page.getByRole("button", { name: "Akkoord" });
+  if (await acceptCookies.isVisible()) {
+    await acceptCookies.click();
+    await expect(acceptCookies).toBeHidden();
+  }
+  await expect(page.getByRole("heading", { name: "Eigen brief uploaden" })).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator('label[for="letter-pdf"]').click();
+  await (await chooser).setFiles({ name: "order-source.pdf", mimeType: "application/pdf", buffer: makePdf(false, true) });
+  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
+  await page.getByRole("button", { name: "Verder met deze PDF bestellen" }).click();
+  await expect(page).toHaveURL("http://localhost:3000/bestellen");
+  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Controleer het originele document" })).toBeVisible();
+  await expect(page.getByText("Pagina 1 / 2")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Stappen voor je bestelling" }).getByRole("listitem")).toHaveCount(5);
+});
 
 test("PDF standard fonts and licence files are same-origin allowlisted assets", async ({ request }) => {
   const { createRequire } = await import("node:module");

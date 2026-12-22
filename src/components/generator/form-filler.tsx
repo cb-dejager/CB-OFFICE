@@ -440,7 +440,7 @@ export function FormFiller({
                     accept="image/*,application/pdf,.heic,.heif"
                     className="sr-only"
                     onChange={onInputChange}
-                    aria-label={t("gen.dropTitle")}
+                    aria-label={t("form.dropTitle")}
                   />
                   {preparing ? (
                     <Loader2 className="h-8 w-8 animate-spin text-accent" aria-hidden="true" />
@@ -474,7 +474,7 @@ export function FormFiller({
                       <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white text-accent shadow-sm ring-1 ring-slate-200 transition group-hover:scale-105">
                         <Upload className="h-7 w-7" aria-hidden="true" />
                       </div>
-                      <p className="mt-5 text-base font-semibold text-slate-900">{t("gen.dropTitle")}</p>
+                      <p className="mt-5 text-base font-semibold text-slate-900">{t("form.dropTitle")}</p>
                       <p className="mt-1.5 max-w-sm text-sm text-slate-500">{t("form.dropHint")}</p>
                       <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-slate-500">
                         <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, FileText, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, ArrowRight, Check, FileText, Upload } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useAppUser } from "@/components/auth/app-session";
 import { ApiError, api, getFallbackSessionToken, USER_SESSION_HEADER } from "@/lib/api-client";
@@ -13,19 +14,17 @@ import { AddressSheetPreview } from "@/components/postal/address-sheet-preview";
 import { CandidatePreview } from "@/components/postal/candidate-preview";
 import { labelledAddressHints } from "@/lib/postal/address-hints";
 
-const subscribeNoop = () => () => {};
-
 const MAX_FILE = 10 * 1024 * 1024;
 type Result = { text: string; pages: number; inspection: { nonA4PortraitPages: number[]; pagesWithAnnotations: number[]; hasDocumentActions: boolean } };
 type SavedDraft = { id: string; filename: string; pdfSize: number; pageCount: number; createdAt: string; senderAddress: string; recipientAddress: string; revision: number; sourceReviewedAt: string | null; sourceReviewedRevision: number | null };
 
 /** An inspection prototype, not an order or a print-ready conversion. */
 export function UploadPreview() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  const router = useRouter();
   const user = useAppUser();
   const isDemo = user?.email.toLowerCase() === "demo@postai.app";
   const de = locale === "de";
-  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -39,6 +38,8 @@ export function UploadPreview() {
   const [acknowledged, setAcknowledged] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [guestCheckoutBusy, setGuestCheckoutBusy] = useState(false);
+  const [guestCheckoutError, setGuestCheckoutError] = useState("");
   const [draftError, setDraftError] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [opening, setOpening] = useState<string | null>(null);
@@ -76,6 +77,24 @@ export function UploadPreview() {
         : (de ? "Das PDF konnte nicht verarbeitet werden. Prüfen Sie Datei und Seitenzahl und versuchen Sie es erneut." : "De PDF kon niet worden verwerkt. Controleer het bestand en het aantal pagina’s en probeer opnieuw."));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function continueToGuestOrder() {
+    if (!file || guestCheckoutBusy || isDemo || busy || saving || reviewing || snapshotBusy || opening) return;
+    setGuestCheckoutBusy(true);
+    setGuestCheckoutError("");
+    try {
+      const body = new FormData();
+      const pdf = file.type === "application/pdf" ? file : new File([file], file.name, { type: "application/pdf" });
+      body.append("file", pdf);
+      await api("/api/guest-checkout/draft", { method: "POST", body });
+      router.push("/bestellen");
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "generic";
+      setGuestCheckoutError(code === "no_text" ? t("guestOrder.error.noText") : code === "too_many_pages" ? t("guestOrder.error.pages") : t("guestOrder.error.upload"));
+    } finally {
+      setGuestCheckoutBusy(false);
     }
   }
 
@@ -145,6 +164,7 @@ export function UploadPreview() {
 
   const addressesSaved = Boolean(activeDraft && activeDraft.sender === sender && activeDraft.recipient === recipient && sender.trim() && recipient.trim());
   const allPagesViewed = viewed.total > 0 && viewed.pages.length === viewed.total;
+  const journeyStep = activeDraft && addressesSaved ? 3 : result ? 2 : file ? 1 : 0;
 
   async function reviewSource() {
     if (!file || !activeDraft || !result || !addressesSaved || !allPagesViewed || !acknowledged || reviewing || snapshotBusy) return;
@@ -185,24 +205,51 @@ export function UploadPreview() {
       </div>
       <div role="status" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
         <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <p>{de ? "Dies ist eine Vorschau. Nur wenn Sie ausdrücklich speichern, werden Ihr Original-PDF und die Adressen in Ihrem Konto gespeichert. Es wird nichts gedruckt, bezahlt oder versendet." : "Dit is een voorbeeld. Alleen als je expliciet opslaat worden je originele PDF en adressen in je account bewaard. Er wordt niets geprint, betaald of verstuurd. Bestellen is hier nog niet mogelijk."}</p>
+        <p>{de ? "Dies ist eine Vorschau. Nur wenn Sie ausdrücklich speichern, werden Original-PDF und Adressen in Ihrem Konto gespeichert. Es wird nichts gedruckt, bezahlt oder versendet, bis Sie die separate Bestellseite öffnen und dort ausdrücklich bezahlen." : "Dit is een voorbeeld. Alleen als je expliciet opslaat worden de originele PDF en adressen in je account bewaard. Er wordt niets geprint, betaald of verstuurd totdat je de aparte bestelflow opent en daar expliciet betaalt."}</p>
       </div>
+      <ol aria-label={de ? "Ablauf" : "Stappen"} className="grid grid-cols-3 gap-2">
+        {[
+          de ? "PDF wählen" : "PDF kiezen",
+          de ? "Angaben prüfen" : "Gegevens controleren",
+          de ? "Entwurf speichern" : "Concept opslaan",
+        ].map((label, index) => {
+          const completed = journeyStep > index || (index === 2 && Boolean(activeDraft));
+          const current = !activeDraft && journeyStep === index;
+          return <li key={label} aria-current={current ? "step" : undefined} className={`flex min-w-0 items-center gap-1.5 rounded-xl border p-2 text-xs font-semibold leading-tight ${current ? "border-accent/40 bg-brand-50 text-accent-deep" : completed ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-line bg-white text-mute"}`}>
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white">{completed ? <Check size={13} aria-hidden /> : index + 1}</span>
+            <span>{label}</span>
+          </li>;
+        })}
+      </ol>
       <form onSubmit={inspect} className="space-y-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
-        <label htmlFor="letter-pdf" className="block font-semibold">{de ? "Ihr Brief als PDF" : "Je brief als PDF"}</label>
-        <p id="pdf-help" className="text-sm text-mute">{de ? "Digitales PDF mit auswählbarem Text, maximal 10 MB und 20 Seiten. Für die Textprüfung wird die Datei an PostAI übertragen; dauerhaft gespeichert wird sie nur, wenn Sie anschließend ausdrücklich speichern." : "Digitale PDF met selecteerbare tekst, maximaal 10 MB en 20 pagina’s. Voor de tekstcontrole wordt het bestand naar PostAI gestuurd; het wordt alleen blijvend opgeslagen als je daarna expliciet opslaat."}</p>
-        <input id="letter-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" disabled={busy || saving || reviewing || snapshotBusy || Boolean(opening) || !hydrated} className="block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:font-semibold file:text-accent" onChange={(event) => {
+        <h2 className="block text-lg font-bold text-ink">{de ? "Schritt 1: Brief auswählen" : "Stap 1: Kies je brief"}</h2>
+        <p id="pdf-help" className="text-sm leading-relaxed text-mute">{de ? "PDF mit auswählbarem Text – ein Scan oder Foto im PDF funktioniert noch nicht. Höchstens 10 MB und 20 Seiten. Zur Prüfung wird die Datei an PostAI übertragen; gespeichert wird sie nur, wenn Sie danach ausdrücklich auf Entwurf speichern tippen." : "PDF met tekst die je kunt selecteren; een scan of foto in een PDF werkt nog niet. Maximaal 10 MB en 20 pagina’s. Voor de controle sturen we het bestand naar PostAI. We bewaren het pas als je daarna op Concept opslaan tikt."}</p>
+        <div className="flex flex-wrap items-center gap-3">
+        <input id="letter-pdf" type="file" accept="application/pdf,.pdf" aria-describedby="pdf-help" disabled={busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="peer sr-only" onChange={(event) => {
           const selected = event.target.files?.[0] ?? null;
           setResult(null); setSender(""); setRecipient(""); setUrl(null); setActiveDraft(null); setViewed({ total: 0, pages: [] }); setAcknowledged(false); setDraftError(""); setDraftMessage("");
-          if (selected && (selected.type !== "application/pdf" || selected.size > MAX_FILE || selected.size === 0)) {
+          if (selected && ((selected.type !== "application/pdf" && !(selected.type === "" && /\.pdf$/i.test(selected.name))) || selected.size > MAX_FILE || selected.size === 0)) {
+            event.target.value = "";
             setFile(null);
             setError(de ? "Bitte wählen Sie eine PDF-Datei bis 10 MB." : "Kies een PDF-bestand van maximaal 10 MB.");
           } else { setFile(selected); setUrl(selected ? URL.createObjectURL(selected) : null); setError(""); }
         }} />
+        <label htmlFor="letter-pdf" className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-brand-50 px-5 text-sm font-bold text-accent-deep peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:cursor-not-allowed peer-disabled:opacity-50"><FileText size={17} aria-hidden />{de ? "PDF auswählen" : "Kies een PDF"}</label>
+        <span className="min-w-0 break-all text-sm text-mute" aria-live="polite">{file ? file.name : (de ? "Noch keine Datei ausgewählt" : "Nog geen bestand gekozen")}</span>
+        </div>
         <button type="submit" disabled={!file || busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-          <Upload size={16} aria-hidden />{busy ? (de ? "Wird gelesen…" : "Bezig met lezen…") : (de ? "Text prüfen" : "Tekst controleren")}
+          <Upload size={16} aria-hidden />{busy ? (de ? "PDF wird gelesen…" : "PDF wordt gelezen…") : (de ? "PDF lesen und Angaben zeigen" : "PDF lezen en gegevens tonen")}
         </button>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </form>
+      {file && <section className="space-y-3 rounded-2xl border border-brand-200 bg-brand-50/60 p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-ink">{t("uploadPreview.orderHeading")}</h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-mute">{t("uploadPreview.orderText")}</p>
+        {isDemo ? <p className="text-sm text-amber-900">{t("uploadPreview.orderDemoDisabled")}</p> : <button type="button" onClick={() => void continueToGuestOrder()} disabled={guestCheckoutBusy || busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+          {guestCheckoutBusy ? t("uploadPreview.ordering") : t("uploadPreview.orderContinue")}<ArrowRight size={16} aria-hidden />
+        </button>}
+        {guestCheckoutError && <p role="alert" className="text-sm text-rose-800">{guestCheckoutError}</p>}
+      </section>}
       {file && url && <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><FileText size={19} aria-hidden />{de ? "Originaldatei" : "Origineel bestand"}</h2>
         <p className="break-all text-sm text-mute">{file.name}</p>
@@ -210,7 +257,7 @@ export function UploadPreview() {
         <OriginalPreview key={url} file={file} onPageRendered={recordPage} />
       </section>}
       {result && <section className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">{de ? "Erkennung kontrollieren" : "Herkenning controleren"} · {result.pages} {result.pages === 1 ? (de ? "Seite" : "pagina") : (de ? "Seiten" : "pagina’s")}</h2>
+        <h2 className="text-lg font-semibold">{de ? "Schritt 2: Erkannte Angaben prüfen" : "Stap 2: Controleer de gevonden gegevens"} · {result.pages} {result.pages === 1 ? (de ? "Seite" : "pagina") : (de ? "Seiten" : "pagina’s")}</h2>
         <div className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950" role="status">
           <p className="font-semibold">{de ? "Technische Vorprüfung (keine Druckfreigabe)" : "Technische voorcontrole (geen drukakkoord)"}</p>
           <p>{result.inspection.nonA4PortraitPages.length
@@ -229,7 +276,8 @@ export function UploadPreview() {
         {file && <CandidatePreview key={file.name + file.size} source={file} pages={result.pages} inspection={result.inspection} sender={sender} recipient={recipient} de={de} />}
         <details className="text-sm"><summary className="cursor-pointer font-semibold">{de ? "Erkannten Text anzeigen" : "Herkende tekst tonen"}</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-canvas p-4 font-sans text-xs leading-relaxed">{result.text}</pre></details>
         <div className="space-y-3 rounded-xl border border-line p-4">
-          <p className="text-sm leading-relaxed text-mute">{de ? "Optional: Speichern Sie das Original-PDF und die oben eingegebenen Adressen in Ihrem Konto (höchstens fünf Dateien). Sie bleiben bis zum Löschen gespeichert; Sicherungskopien können länger bestehen." : "Optioneel: bewaar de originele PDF en bovenstaande adressen in je account (maximaal vijf bestanden). Ze blijven bewaard tot je ze verwijdert; back-ups kunnen langer bestaan."}</p>
+          <h3 className="font-semibold text-ink">{de ? "Schritt 3: Als Entwurf speichern (optional)" : "Stap 3: Opslaan als concept (optioneel)"}</h3>
+          <p className="text-sm leading-relaxed text-mute">{de ? "Speichern Sie nur, wenn Sie Original-PDF und Absender- sowie Empfängeradresse in Ihrem Konto behalten möchten (höchstens fünf Dateien). Sie bleiben bis zum Löschen gespeichert; Sicherungskopien können länger bestehen." : "Sla alleen op als je de originele PDF en afzender- en ontvangeradres in je account wilt bewaren (maximaal vijf bestanden). Ze blijven staan tot je ze verwijdert; back-ups kunnen langer bestaan."}</p>
           {isDemo && <p className="text-sm text-amber-800">{de ? "Das Demo-Konto ist gemeinsam genutzt. Speichern ist dort deaktiviert; bitte keine echten persönlichen Daten verwenden." : "Het demo-account is gedeeld. Opslaan is daar uitgeschakeld; gebruik geen echte persoonsgegevens."}</p>}
           <button type="button" onClick={saveDraft} disabled={saving || reviewing || snapshotBusy || isDemo} className="min-h-11 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? (de ? "Speichern…" : "Opslaan…") : activeDraft ? (de ? "Änderungen speichern" : "Wijzigingen opslaan") : (de ? "Als Entwurf speichern" : "Als concept opslaan")}</button>
         </div>
