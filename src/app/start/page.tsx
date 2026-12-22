@@ -5,5 +5,5 @@ export const dynamic = "force-dynamic";
 
 export default async function StartPage() {
   const user = await getCurrentUser();
-  return <GuidedStart initialSignedIn={Boolean(user)} />;
+  return <GuidedStart initialUserId={user?.id ?? null} initialUserEmail={user?.email ?? null} />;
 }

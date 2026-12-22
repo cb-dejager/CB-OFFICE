@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import { Download, Flag, Paperclip, Send } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
@@ -38,6 +38,7 @@ export function ProblemReportView() {
   const pathname = usePathname();
 
   const [items, setItems] = useState<ProblemReportDto[] | null>(null);
+  const createdWhileLoading = useRef<ProblemReportDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -46,13 +47,18 @@ export function ProblemReportView() {
   const [priority, setPriority] = useState<ProblemReportDto["priority"]>("normal");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     api<{ items: ProblemReportDto[] }>("/api/reports", { signal: controller.signal })
-      .then((result) => setItems(result.items))
+      .then((result) => {
+        const created = createdWhileLoading.current;
+        const createdIds = new Set(created.map((item) => item.id));
+        setItems([...created, ...result.items.filter((item) => !createdIds.has(item.id))]);
+      })
       .catch(() => {
-        if (!controller.signal.aborted) setItems([]);
+        if (!controller.signal.aborted) setItems((current) => current ?? createdWhileLoading.current);
       });
     return () => controller.abort();
   }, []);
@@ -65,11 +71,13 @@ export function ProblemReportView() {
       return;
     }
     if (picked.size > MAX_REPORT_ATTACHMENT_BYTES) {
+      setFile(null);
       setFormError(t("err.attachment_too_large"));
       event.target.value = "";
       return;
     }
     if (!(REPORT_ATTACHMENT_TYPES as readonly string[]).includes(picked.type)) {
+      setFile(null);
       setFormError(t("err.attachment_unsupported"));
       event.target.value = "";
       return;
@@ -102,7 +110,8 @@ export function ProblemReportView() {
         method: "POST",
         body,
       });
-      setItems((current) => [created, ...(current ?? [])]);
+      createdWhileLoading.current = [created, ...createdWhileLoading.current.filter((item) => item.id !== created.id)];
+      setItems((current) => [created, ...(current ?? []).filter((item) => item.id !== created.id)]);
       setSubject("");
       setDescription("");
       setFile(null);
@@ -191,15 +200,27 @@ export function ProblemReportView() {
               hint={t("report.attachmentHint")}
               error={formError}
             >
-              <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-paper px-3 py-2.5">
-                <Paperclip className="size-4 shrink-0 text-mute" aria-hidden />
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line-strong bg-paper p-3">
                 <input
+                  ref={attachmentInput}
                   id="report-attachment"
                   type="file"
                   accept={ATTACHMENT_ACCEPT}
                   onChange={onPick}
-                  className="block w-full text-sm text-ink file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3 file:py-1 file:text-xs file:font-semibold file:text-ink ring-1 ring-line"
+                  className="peer sr-only"
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => attachmentInput.current?.click()}
+                  icon={<Paperclip className="size-4" aria-hidden />}
+                  className="min-h-11"
+                >
+                  {t("report.attachmentChoose")}
+                </Button>
+                <span className="min-w-0 break-all text-sm text-mute" aria-live="polite">
+                  {file?.name ?? t("report.attachmentNone")}
+                </span>
               </div>
             </Field>
             <Button type="submit" loading={loading} icon={<Send className="size-4" aria-hidden />}>

@@ -14,6 +14,7 @@ import { isProfileComplete } from "@/lib/profile/repository";
 import { Button, Card, EmptyState, LinkButton, Skeleton } from "@/components/ui";
 import { LetterStatusBadge, OrderStatusBadge } from "@/components/status-badges";
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
+import { OrderOriginalPreviewModal } from "@/components/orders/order-original-preview-modal";
 import { orderSnapshotToPrintableLetter } from "@/lib/letters/layout";
 import { formatDate } from "@/lib/format";
 import { formatMoney } from "@/lib/pricing";
@@ -128,8 +129,19 @@ export function DashboardView({ userName }: { userName?: string }) {
         <div className="flex items-center gap-3"><Users className="size-5 shrink-0 text-accent" aria-hidden /><p>{t("dash.quickContactText")}</p></div>
         <LinkButton variant="outline" size="sm" href="/contacten">{t("nav.contacts")}<ArrowRight className="size-4" aria-hidden /></LinkButton>
       </div>
-      <DinA4PreviewModal open={!!preview} onClose={() => setPreview(null)} title={preview?.snapshot.title ?? ""}
-        letter={preview ? orderSnapshotToPrintableLetter(preview.snapshot) : null} fileName={`postai-${preview?.id.slice(0, 8)}.pdf`} />
+      {preview?.snapshot.sourceDocument === "uploaded_pdf" ? (
+        <OrderOriginalPreviewModal
+          open={Boolean(preview)}
+          onClose={() => setPreview(null)}
+          title={preview.snapshot.title}
+          apiPath={`/api/orders/${preview.id}/document`}
+          fileName={`postai-${preview.id.slice(0, 8)}.pdf`}
+          canDownload={preview.status === "paid" || preview.status === "sent"}
+        />
+      ) : (
+        <DinA4PreviewModal open={!!preview} onClose={() => setPreview(null)} title={preview?.snapshot.title ?? ""}
+          letter={preview ? orderSnapshotToPrintableLetter(preview.snapshot) : null} fileName={`postai-${preview?.id.slice(0, 8)}.pdf`} />
+      )}
     </div>
   );
 }

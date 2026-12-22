@@ -128,19 +128,47 @@ test("admin: select paid letters, export one PDF, never mark them sent on downlo
   await expect(page.locator("#admin-password")).toBeVisible();
 });
 
-test("demo signs in from home without cookies or browser storage and loads protected pages", async ({ page }) => {
+test("demo signs in from home without cookies or browser storage and loads protected pages", async ({ page, request }) => {
+  // This cross-origin flow visits several routes; give Next dev's first-use
+  // compilation enough time without changing the timeout for the rest of the suite.
+  test.setTimeout(120_000);
+  // Precompile the routes outside the restricted iframe. Next dev can HMR-reload
+  // on first use, which would erase the in-memory-only session this test checks.
+  const warmLogin = await request.post("/api/auth/login", {
+    data: { email: "demo@postai.app", password: "demo1234" },
+  });
+  expect(warmLogin.status()).toBe(200);
+  for (const path of ["/", "/dashboard", "/mijn-post", "/start", "/dossier"]) {
+    expect((await request.get(path)).status(), `prewarm ${path}`).toBe(200);
+  }
+  for (const path of [
+    "/api/auth/me",
+    "/api/auth/passkey/status",
+    "/api/notifications",
+    "/api/readiness",
+    "/api/orders",
+    "/api/letters",
+    "/api/deadlines",
+    "/api/profile",
+  ]) {
+    expect((await request.get(path)).status(), `prewarm ${path}`).toBe(200);
+  }
+
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
   const frame = await restrictedFrame(page, "/");
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible();
-  await frame.getByRole("link", { name: "Mijn brieven", exact: true }).click();
-  await expect(frame.getByRole("heading", { name: "Mijn brieven", exact: true })).toBeVisible();
-  await expect(frame.locator("tbody tr").first()).toBeVisible();
-  await frame.getByRole("navigation", { name: "Werkruimte" }).getByRole("link", { name: "Nieuwe brief", exact: true }).click();
-  await expect(frame.locator("#instruction")).toBeVisible();
-  await frame.getByRole("button", { name: "Uitloggen" }).click();
-  await expect(frame.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
+  const workspaceNav = frame.getByRole("navigation", { name: "Werkruimte" });
+  await workspaceNav.getByRole("link", { name: "Mijn Post", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Bestellingen", exact: true })).toBeVisible();
+  await workspaceNav.getByRole("link", { name: "Versturen", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Wat wil je versturen?" })).toBeVisible();
+  await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
+  await expect(frame.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 20_000 });
   expect(errors.map((error) => error.name)).toEqual([]);
 });
 
@@ -199,18 +227,21 @@ test("regular login uses the cookie and all main mobile views fit", async ({ pag
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, `${route} scroll width`).toBeLessThanOrEqual(375);
   }
-  await page.getByRole("button", { name: "Menu openen" }).click();
+  await page.getByRole("button", { name: "Snelle navigatie openen" }).click();
+  await page.getByRole("navigation", { name: "Snelle navigatie" }).getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/dossier$/);
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
   expect((await page.request.get("/api/auth/me")).status()).toBe(401);
 });
 
 test("multipage print, live A4 preview and jsPDF have the same page count", async ({ page }) => {
-  await page.goto("/login?next=/generator");
+  const next = encodeURIComponent("/generator?mode=letter&intent=reply");
+  await page.goto(`/login?next=${next}`);
   await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.getByRole("button", { name: /Brief versturen/ }).click();
+  await expect(page.getByRole("heading", { name: "Ontvangen brief beantwoorden" })).toBeVisible();
   await page.getByRole("button", { name: "Fictief Duits voorbeeld" }).click();
-  await page.getByRole("button", { name: "Analyseer met AI" }).click();
+  await page.getByRole("button", { name: "Maak een antwoordvoorstel" }).click();
   // Wizard navigation: step back to the compose view and forward again without
   // losing the analyzed result.
   await page.getByRole("button", { name: "Terug", exact: true }).click();
@@ -223,7 +254,7 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
   await page.getByRole("button", { name: "Volgende pagina" }).click();
   await expect(page.getByText("Testregel 95", { exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Genereer Print-klare PDF" }).click();
+  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
   const saved = await readFile(await (await download).path());
   const printed = await page.pdf({ preferCSSPageSize: true });
   for (const pdf of [saved, printed]) {
@@ -251,7 +282,9 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     // skip the welcome step and open the letter generator directly.
     await frame.getByRole("button", { name: "Account aanmaken" }).click();
     await expect(frame.locator("#instruction")).toBeVisible();
-    await frame.getByRole("navigation").getByRole("link", { name: "Mijn gegevens" }).click();
+    await frame.getByRole("navigation").getByRole("link", { name: "Account", exact: true }).click();
+    await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+    await frame.getByRole("link", { name: "Mijn profiel", exact: true }).click();
     await expect(frame.locator("#fullName")).toHaveValue("Voorbeeld Klant");
     await frame.locator("#street").fill("Voorbeeldweg 1");
     await frame.locator("#country").selectOption("NL");
@@ -264,7 +297,7 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await frame.locator("body").evaluate(() => window.history.back());
     await expect(frame.locator("#instruction")).toBeVisible();
     await frame.getByRole("button", { name: "Fictief Nederlands voorbeeld" }).click();
-    await frame.getByRole("button", { name: "Analyseer met AI" }).click();
+    await frame.getByRole("button", { name: "Maak een antwoordvoorstel" }).click();
     await expect(frame.locator("#recipient-display")).toContainText("PostAI Voorbeeldloket");
     await expect(frame.locator("#print-area")).toContainText("Voorbeeld Klant");
     await expect(frame.locator("blockquote")).toContainText("vóór 15 januari 2027");
@@ -307,7 +340,9 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await expect(frame.locator("#admin-password")).toBeVisible();
     await frame.locator("body").evaluate(() => window.history.back());
     await expect(frame.getByText(tracking)).toBeVisible();
-    await frame.getByRole("navigation").getByRole("link", { name: "Agenda", exact: true }).click();
+    await frame.getByRole("navigation", { name: "Werkruimte" }).getByRole("link", { name: "Mijn Post", exact: true }).click();
+    await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();
+    await frame.getByRole("link", { name: "Agenda openen" }).click();
     await expect(frame.getByRole("button", { name: "Afronden: Nabellen over mijn aanvraag" })).toBeVisible();
   } finally {
     // The random, test-owned account cascades to only this test's letters, sessions and orders.

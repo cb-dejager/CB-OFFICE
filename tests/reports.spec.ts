@@ -34,9 +34,10 @@ async function fileReport(
     .locator("#report-description")
     .fill("Op mobiel doet de knop om een afspraak toe te voegen niets na de eerste tik.");
   if (withAttachment) {
-    await page
-      .locator("#report-attachment")
-      .setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG_1PX });
+    const chooserEvent = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Kies een bestand", exact: true }).click();
+    await (await chooserEvent).setFiles({ name: "shot.png", mimeType: "image/png", buffer: PNG_1PX });
+    await expect(page.getByText("shot.png", { exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "Melding versturen" }).click();
   await expect(page.getByText("Bedankt! Je melding is verstuurd.")).toBeVisible();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CloudUpload, PenTool, Plus, RotateCcw, Save, ShieldCheck, Trash2, UserRound, MapPin, Phone, IdCard } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
+import { useAppUser } from "@/components/auth/app-session";
 import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
 import { Button, Card, Field, IconButton, Input, PageHeader, Select, Skeleton } from "@/components/ui";
@@ -17,13 +18,21 @@ const REQUIRED_FIELDS: Array<keyof Profile> = ["fullName", "street", "postalCode
 
 export function ProfileForm() {
   const { t } = useI18n();
-  const { profile, isSample, status, save, reset } = useProfile();
+  const user = useAppUser();
+  const isDemo = user?.email.toLowerCase() === "demo@postai.app";
+  const { profile, isSample, status, storageError, save, reset } = useProfile();
   const [privacyVisible, setPrivacyVisible] = useState(true);
   const [revision, setRevision] = useState(0);
 
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t("nav.sectionMain")} title={t("prof.title")} description={t("prof.subtitle")} />
+
+      {storageError ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+          {t("prof.storageError")}
+        </div>
+      ) : null}
 
       {privacyVisible ? (
         <Card className="relative overflow-hidden border-[#6f42ec26] bg-linear-to-br from-[#f5f3ff] via-white to-paper p-5 sm:p-6">
@@ -57,6 +66,7 @@ export function ProfileForm() {
           key={`${revision}-${isSample ? "sample" : "stored"}`}
           initial={profile}
           isSample={isSample}
+          isDemo={isDemo}
           onSave={save}
           onReset={async () => {
             await reset();
@@ -71,11 +81,13 @@ export function ProfileForm() {
 function ProfileEditor({
   initial,
   isSample,
+  isDemo,
   onSave,
   onReset,
 }: {
   initial: Profile;
   isSample: boolean;
+  isDemo: boolean;
   onSave: (profile: Profile) => Promise<ProfileStorage>;
   onReset: () => Promise<void>;
 }) {
@@ -88,6 +100,10 @@ function ProfileEditor({
   const [syncing, setSyncing] = useState(false);
 
   async function syncToCloud() {
+    if (isDemo) {
+      toast.info(t("prof.demoMemoryOnly"));
+      return;
+    }
     if (!form.fullName.trim()) {
       toast.error(t("prof.incomplete"));
       return;
@@ -150,7 +166,7 @@ function ProfileEditor({
           .map((ref) => ({ ...ref, label: ref.label.trim(), value: ref.value.trim() }))
           .filter((ref) => ref.label || ref.value),
       });
-      if (storage === "device") toast.success(t("prof.saved"));
+      if (storage === "server") toast.success(t("prof.saved"));
       else toast.info(t("prof.savedTemp"));
     } catch (error) {
       toast.error(describeError(error, t));
@@ -281,6 +297,7 @@ function ProfileEditor({
           size="sm"
           variant="outline"
           loading={syncing}
+          disabled={isDemo}
           onClick={syncToCloud}
           icon={<CloudUpload className="h-4 w-4" aria-hidden="true" />}
         >

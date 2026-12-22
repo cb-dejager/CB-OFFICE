@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createWorker } from "tesseract.js";
@@ -18,8 +17,6 @@ const MAX_IMAGE_DIMENSION = 1800;
 const MAX_RENDERED_BYTES = 8 * 1024 * 1024;
 const MAX_OCR_CHARACTERS = 24_000;
 const MIN_OCR_CHARACTERS = 20;
-const packageRequire = createRequire(`${process.cwd()}/package.json`);
-
 let inferenceActive = false;
 let ocrActive = false;
 
@@ -94,8 +91,9 @@ async function withInferenceLock<T>(fn: () => Promise<T>): Promise<T> {
 type PdfJsLegacy = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
 
 function configurePdfJsWorker(pdfjs: PdfJsLegacy): void {
-  const workerPath = packageRequire.resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+  pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(
+    join(process.cwd(), "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"),
+  ).href;
 }
 
 async function renderDocumentImages(document: {
@@ -160,10 +158,9 @@ async function renderDocumentImages(document: {
 }
 
 function copyLanguageData(destination: string, code: "nld" | "deu"): void {
-  const packagePath = code === "nld"
-    ? packageRequire.resolve("@tesseract.js-data/nld")
-    : packageRequire.resolve("@tesseract.js-data/deu");
-  const dataPath = join(dirname(packagePath), "4.0.0_best_int", `${code}.traineddata.gz`);
+  const dataPath = join(
+    process.cwd(), "node_modules", `@tesseract.js-data/${code}`, "4.0.0_best_int", `${code}.traineddata.gz`,
+  );
   writeFileSync(join(destination, `${code}.traineddata.gz`), readFileSync(dataPath));
 }
 

@@ -131,6 +131,19 @@ export const profileReferenceSchema = z.object({
   value: z.string().trim().max(200),
 });
 
+export const personalProfileSchema = z.object({
+  fullName: z.string().trim().max(200),
+  street: z.string().trim().max(200),
+  postalCode: z.string().trim().max(20),
+  city: z.string().trim().max(120),
+  country: countrySchema,
+  email: emailOrEmptySchema,
+  phone: z.string().trim().max(40),
+  birthDate: z.string().trim().max(20),
+  references: z.array(profileReferenceSchema).max(30),
+  signatureDataUrl: signatureDataUrlSchema.nullable().optional(),
+});
+
 export const clientProfileCreateSchema = z.object({
   label: z.string().trim().min(1).max(120),
   fullName: z.string().trim().min(1).max(200),

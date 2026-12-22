@@ -9,7 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { api, describeError } from "@/lib/api-client";
 import { useAppUser } from "@/components/auth/app-session";
-import { profileRepository } from "@/lib/profile/repository";
+import { clearLegacyProfile, profileRepository } from "@/lib/profile/repository";
 
 /** AVG/DSGVO self-service: data portability (JSON download) and right to erasure. */
 export function PrivacyControls() {
@@ -29,9 +29,9 @@ export function PrivacyControls() {
   async function exportData() {
     setExporting(true);
     try {
+      if (user) await profileRepository.get(user.id, user.email);
       const data = await api<Record<string, unknown>>("/api/privacy/export");
-      const localProfile = user ? await profileRepository.get(user.id, user.email) : null;
-      const blob = new Blob([JSON.stringify({ ...data, localKnowledgeProfile: localProfile }, null, 2)], {
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);
@@ -52,7 +52,7 @@ export function PrivacyControls() {
     setDeleting(true);
     try {
       await api("/api/privacy/delete", { method: "POST", json: { confirm: confirmText.trim() } });
-      if (user) await profileRepository.clear(user.id);
+      if (user) clearLegacyProfile(user.id, user.email);
       toast.success(t("privacy.deleteDone"));
       router.replace("/");
       router.refresh();

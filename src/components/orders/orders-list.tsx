@@ -8,9 +8,10 @@ import { Modal } from "@/components/ui/modal";
 import { Button, Card, EmptyState, IconButton, LinkButton, PageHeader, Skeleton } from "@/components/ui";
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
 import { FormPreviewModal } from "@/components/forms/form-a4-preview";
+import { OrderOriginalPreviewModal } from "@/components/orders/order-original-preview-modal";
 import { OrderStatusBadge } from "@/components/status-badges";
 import { useCollection } from "@/hooks/use-collection";
-import { api, describeError } from "@/lib/api-client";
+import { api, apiFile, describeError } from "@/lib/api-client";
 import { formatDate, slugify } from "@/lib/format";
 import { orderSnapshotToPrintableLetter } from "@/lib/letters/layout";
 import { downloadLetterPdf } from "@/lib/pdf/din5008-pdf";
@@ -28,10 +29,22 @@ export function OrdersList() {
 
   async function downloadSnapshot(order: OrderDto) {
     try {
-      await downloadLetterPdf(
-        orderSnapshotToPrintableLetter(order.snapshot),
-        `order-${order.id.slice(0, 8)}-${slugify(order.snapshot.title)}.pdf`,
-      );
+      const name = `order-${order.id.slice(0, 8)}-${slugify(order.snapshot.title)}.pdf`;
+      if (order.snapshot.sourceDocument === "uploaded_pdf") {
+        if (order.status !== "paid" && order.status !== "sent") {
+          toast.error(t("orders.originalPending"));
+          return;
+        }
+        const result = await apiFile(`/api/orders/${order.id}/document`);
+        const url = URL.createObjectURL(result.blob);
+        const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = result.filename || name; anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } else if (order.snapshot.kind === "form") {
+        await downloadFormPdf(orderSnapshotToPrintableForm(order.snapshot), name);
+      } else {
+        await downloadLetterPdf(orderSnapshotToPrintableLetter(order.snapshot), name);
+      }
       toast.success(t("gen.pdfReady"));
     } catch (error) {
       toast.error(describeError(error, t));
@@ -162,7 +175,16 @@ export function OrdersList() {
         }
       />
 
-      {previewOrder?.snapshot.kind === "form" ? (
+      {previewOrder?.snapshot.sourceDocument === "uploaded_pdf" ? (
+        <OrderOriginalPreviewModal
+          open={previewOrder !== null}
+          onClose={() => setPreviewOrder(null)}
+          title={previewOrder ? `${t("orders.previewTitle")} · #${previewOrder.id.slice(0, 8).toUpperCase()}` : ""}
+          apiPath={previewOrder ? `/api/orders/${previewOrder.id}/document` : "/api/orders/invalid/document"}
+          fileName={previewOrder ? `order-${previewOrder.id.slice(0, 8)}-${slugify(previewOrder.snapshot.title)}.pdf` : "brief.pdf"}
+          canDownload={previewOrder?.status === "paid" || previewOrder?.status === "sent"}
+        />
+      ) : previewOrder?.snapshot.kind === "form" ? (
         <FormPreviewModal
           open={previewOrder !== null}
           onClose={() => setPreviewOrder(null)}

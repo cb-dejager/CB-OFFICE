@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { join } from "node:path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ font: s
   const { font } = await params;
   if (!fonts.has(font)) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   try {
-    const path = createRequire(`${process.cwd()}/package.json`).resolve(`pdfjs-dist/standard_fonts/${font}`);
+    const path = join(process.cwd(), "node_modules", "pdfjs-dist", "standard_fonts", font);
     const bytes = await readFile(path);
     const contentType = font.endsWith(".ttf") ? "font/ttf" : font.endsWith(".pfb") ? "application/octet-stream" : "text/plain; charset=utf-8";
     return new Response(new Uint8Array(bytes), { headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=0, must-revalidate", "X-Content-Type-Options": "nosniff" } });

@@ -14,7 +14,7 @@ export async function reservePostageAttempt(jobId: string, stripe: Stripe, trust
     const [row] = await db.select({ jobState: postalPostageJobs.state, jobSession: postalPostageJobs.stripeSessionId, orderId: orders.id, userId: orders.userId, status: orders.status, paidAt: orders.paidAt, paymentMethod: orders.paymentMethod, orderSession: orders.stripeSessionId, amount: orders.amountCents, currency: orders.currency })
       .from(postalPostageJobs).innerJoin(orders, eq(postalPostageJobs.orderId, orders.id))
       .where(eq(postalPostageJobs.id, jobId)).limit(1);
-    if (!row || row.jobState !== "ready" || row.status !== "paid" || !row.paidAt || row.paymentMethod === "demo" || row.jobSession !== row.orderSession || row.currency.toLowerCase() !== "eur") return { ok: false, reason: "not_ready" };
+    if (!row || !row.userId || row.jobState !== "ready" || row.status !== "paid" || !row.paidAt || row.paymentMethod === "demo" || row.jobSession !== row.orderSession || row.currency.toLowerCase() !== "eur") return { ok: false, reason: "not_ready" };
     const evidence = await verifyPostalPayment(stripe, { accountId: trustedAccountId, orderId: row.orderId, userId: row.userId, checkoutSessionId: row.jobSession, amountCents: row.amount, currency: "eur" });
     if (!evidence.ok) return { ok: false, reason: "payment_not_verified" };
     // Recheck all local fields after the network call; the atomic state change
@@ -54,7 +54,7 @@ export async function beginPostageCheckout(jobId: string, stripe: Stripe, truste
   try {
     const [row] = await db.select({ jobState: postalPostageJobs.state, jobSession: postalPostageJobs.stripeSessionId, intent: postalPostageJobs.paymentIntentId, charge: postalPostageJobs.chargeId, cart: postalPostageJobs.providerCartId, orderId: orders.id, userId: orders.userId, status: orders.status, paidAt: orders.paidAt, paymentMethod: orders.paymentMethod, orderSession: orders.stripeSessionId, amount: orders.amountCents, currency: orders.currency })
       .from(postalPostageJobs).innerJoin(orders, eq(postalPostageJobs.orderId, orders.id)).where(eq(postalPostageJobs.id, jobId)).limit(1);
-    if (!row || row.jobState !== "cart_ready" || !row.cart || !row.intent || !row.charge || row.status !== "paid" || !row.paidAt || row.paymentMethod === "demo" || row.jobSession !== row.orderSession || row.currency.toLowerCase() !== "eur") return false;
+    if (!row || !row.userId || row.jobState !== "cart_ready" || !row.cart || !row.intent || !row.charge || row.status !== "paid" || !row.paidAt || row.paymentMethod === "demo" || row.jobSession !== row.orderSession || row.currency.toLowerCase() !== "eur") return false;
     const evidence = await verifyPostalPayment(stripe, { accountId: trustedAccountId, orderId: row.orderId, userId: row.userId, checkoutSessionId: row.jobSession, amountCents: row.amount, currency: "eur" });
     if (!evidence.ok || evidence.paymentIntentId !== row.intent || evidence.chargeId !== row.charge) return false;
     const [updated] = await db.update(postalPostageJobs).set({ state: "checkout_started", checkoutStartedAt: new Date() })

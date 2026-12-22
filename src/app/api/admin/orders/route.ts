@@ -18,11 +18,13 @@ async function listOrders(req: Request) {
   const rows = await db
     .select({ order: orders, customerName: users.name, customerEmail: users.email })
     .from(orders)
-    .innerJoin(users, eq(users.id, orders.userId))
+    .leftJoin(users, eq(users.id, orders.userId))
     .where(inArray(orders.status, ["paid", "sent"]))
     .orderBy(desc(orders.paidAt), desc(orders.createdAt));
   const items: AdminOrderDto[] = rows.map(({ order, customerName, customerEmail }) => ({
-    ...toOrderDto(order), customerName, customerEmail,
+    ...toOrderDto(order),
+    customerName: customerName ?? order.snapshot.sender.name ?? "Guest",
+    customerEmail: customerEmail ?? order.snapshot.sender.email ?? "",
   }));
   return NextResponse.json({ items, cookieActive: access === "cookie" }, { headers: { "Cache-Control": "private, no-store" } });
 }

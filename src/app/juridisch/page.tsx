@@ -38,8 +38,8 @@ export default async function LegalPage() {
           <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
             <li>
               {isDe
-                ? "Lokales Profil („Meine Daten“): wird ausschließlich im localStorage Ihres Browsers gespeichert und lässt sich jederzeit löschen."
-                : "Lokaal profiel (“Mijn gegevens”): wordt uitsluitend opgeslagen in de localStorage van uw browser en kan op elk moment worden gewist."}
+                ? "Persönliches Profil („Meine Daten“): wird für Ihr Konto verschlüsselt in der Datenbank gespeichert. Veraltete lokale Browserkopien werden nach erfolgreicher Migration gelöscht; das gemeinsam genutzte Demokonto speichert keine persönlichen Angaben auf dem Server."
+                : "Persoonlijk profiel (“Mijn gegevens”): wordt versleuteld in de database bij je account opgeslagen. Oude lokale browserkopieën worden na een geslaagde migratie verwijderd; het gedeelde demo-account bewaart geen persoonsgegevens op de server."}
             </li>
             <li>
               {isDe
@@ -48,8 +48,8 @@ export default async function LegalPage() {
             </li>
             <li>
               {isDe
-                ? "Hochgeladene Briefentwürfe: Das Original-PDF und die eingegebenen Adressen werden nur auf Ihren ausdrücklichen Wunsch in Ihrem Konto gespeichert. Optional gespeicherte Kontrollversionen enthalten auch frühere Adressen und bleiben bis zum Löschen des Entwurfs gespeichert. Ein optional gespeichertes PDF-Probeexemplar wird bei Adressänderung oder Löschung des Entwurfs aus der Datenbank entfernt. Sie können den Entwurf und seine Kontrollversionen jederzeit löschen; Sicherungskopien können länger bestehen. Im gemeinsamen Demokonto ist die Speicherung deaktiviert."
-                : "Geüploade briefconcepten: de originele PDF en de ingevulde adressen worden alleen op jouw verzoek in je account opgeslagen. Optioneel opgeslagen controleversies bevatten ook eerdere adressen en blijven bewaard tot je het concept verwijdert. Een optioneel opgeslagen PDF-proefvoorbeeld wordt bij adreswijziging of verwijdering van het concept uit de database verwijderd. Je kunt het concept en de controleversies verwijderen; back-ups kunnen langer bestaan. Opslaan is uitgeschakeld in het gedeelde demo-account."}
+                ? "Hochgeladene Briefentwürfe: Das Original-PDF wird nur auf Ihren ausdrücklichen Wunsch gespeichert und in der Datenbank mit AES-256-GCM verschlüsselt. Absender- und Empfängeradressen sowie Kontrollversionen sind kontogeschützt; frühere Adressen bleiben bis zum Löschen des Entwurfs gespeichert. Ein optional gespeichertes PDF-Probeexemplar wird bei Adressänderung oder Löschung des Entwurfs entfernt. Sicherungskopien können länger bestehen. Im gemeinsamen Demokonto ist die Speicherung deaktiviert."
+                : "Geüploade briefconcepten: de originele PDF wordt alleen op jouw verzoek bewaard en met AES-256-GCM versleuteld opgeslagen. Afzender- en ontvangeradressen en controleversies zijn afgeschermd per account; eerdere adressen blijven bewaard tot je het concept verwijdert. Een optioneel PDF-proefvoorbeeld wordt bij adreswijziging of verwijdering verwijderd. Back-ups kunnen langer bestaan. Opslaan is uitgeschakeld in het gedeelde demo-account."}
             </li>
             <li>
               {isDe

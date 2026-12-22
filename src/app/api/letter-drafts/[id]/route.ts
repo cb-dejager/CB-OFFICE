@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { uploadedLetterDrafts, uploadedLetterPreviews } from "@/db/schema";
@@ -6,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { UUID_RE } from "@/lib/validation";
 import { updateDraftAddressSchema } from "@/lib/postal/draft-address";
 import { readBoundedJson } from "@/lib/postal/bounded-json";
+import { decryptDocumentBytes, documentReadFailure } from "@/lib/secure-document";
 
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ id: string }> };
@@ -15,10 +17,14 @@ export async function GET(_req: Request, { params }: RouteContext) {
   if (!user) return apiError("unauthorized", 401);
   const { id } = await params;
   if (!UUID_RE.test(id)) return apiError("invalid_id", 400);
-  const [row] = await db.select({ data: uploadedLetterDrafts.pdfData }).from(uploadedLetterDrafts)
+  const [row] = await db.select({ data: uploadedLetterDrafts.pdfData, sha256: uploadedLetterDrafts.sha256, pdfSize: uploadedLetterDrafts.pdfSize }).from(uploadedLetterDrafts)
     .where(and(eq(uploadedLetterDrafts.id, id), eq(uploadedLetterDrafts.userId, user.id))).limit(1);
   if (!row) return apiError("not_found", 404);
-  return new Response(new Uint8Array(row.data), { headers: {
+  let bytes: Buffer;
+  try { bytes = decryptDocumentBytes(row.data); }
+  catch (error) { const failure = documentReadFailure(error); return apiError(failure.code, failure.status); }
+  if (bytes.length !== row.pdfSize || createHash("sha256").update(bytes).digest("hex") !== row.sha256) return apiError("source_integrity_error", 409);
+  return new Response(new Uint8Array(bytes), { headers: {
     "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="brief.pdf"',
     "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",

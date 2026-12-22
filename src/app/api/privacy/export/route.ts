@@ -1,17 +1,20 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, contacts, deadlines, letters, orders, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
+import { clientProfiles, contacts, deadlines, letters, orders, personalProfiles, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
+import { decryptStoredSecret } from "@/lib/secure-settings";
+import { decryptDocumentBytes } from "@/lib/secure-document";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/privacy/export
  * AVG/DSGVO right of access + data portability: everything PostAI stores about the
- * account, as a downloadable JSON file. The personal knowledge profile lives in the
- * browser (localStorage) and is added client-side.
+ * account, as a downloadable JSON file. The personal profile is decrypted only
+ * for this authenticated export response; its database payload remains encrypted.
  */
 export async function GET() {
   const user = await getCurrentUser();
@@ -23,10 +26,11 @@ export async function GET() {
     .where(eq(users.id, user.id))
     .limit(1);
 
-  const [letterRows, contactRows, profileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows, postageJobRows] = await Promise.all([
+  const [letterRows, contactRows, profileRows, personalProfileRows, orderRows, deadlineRows, draftRows, snapshotRows, previewRows, postageJobRows] = await Promise.all([
     db.select().from(letters).where(eq(letters.userId, user.id)).orderBy(desc(letters.updatedAt)),
     db.select().from(contacts).where(eq(contacts.userId, user.id)),
     db.select().from(clientProfiles).where(eq(clientProfiles.userId, user.id)),
+    db.select({ encryptedData: personalProfiles.encryptedData }).from(personalProfiles).where(eq(personalProfiles.userId, user.id)).limit(1),
     db.select().from(orders).where(eq(orders.userId, user.id)).orderBy(desc(orders.createdAt)),
     db.select().from(deadlines).where(eq(deadlines.userId, user.id)),
     db.select().from(uploadedLetterDrafts).where(eq(uploadedLetterDrafts.userId, user.id)).orderBy(desc(uploadedLetterDrafts.createdAt)),
@@ -35,12 +39,42 @@ export async function GET() {
     db.select({ job: postalPostageJobs }).from(postalPostageJobs).innerJoin(orders, eq(postalPostageJobs.orderId, orders.id)).where(eq(orders.userId, user.id)),
   ]);
 
+  let personalProfile: unknown = null;
+  try {
+    const encryptedData = personalProfileRows[0]?.encryptedData;
+    if (encryptedData) {
+      const plaintext = decryptStoredSecret(encryptedData);
+      if (!plaintext) throw new Error("empty_profile");
+      personalProfile = JSON.parse(plaintext);
+    }
+  } catch {
+    return apiError("profile_unavailable", 503);
+  }
+
+  let uploadedLetterDraftExports: unknown[];
+  let uploadedLetterPreviewExports: unknown[];
+  try {
+    uploadedLetterDraftExports = draftRows.map(({ pdfData, ...draft }) => {
+      const bytes = decryptDocumentBytes(pdfData);
+      if (bytes.byteLength !== draft.pdfSize || createHash("sha256").update(bytes).digest("hex") !== draft.sha256) throw new Error("document_integrity_error");
+      return { ...draft, pdfBase64: bytes.toString("base64") };
+    });
+    uploadedLetterPreviewExports = previewRows.map(({ preview: { pdfData, ...preview } }) => {
+      const bytes = decryptDocumentBytes(pdfData);
+      if (bytes.byteLength !== preview.pdfSize || createHash("sha256").update(bytes).digest("hex") !== preview.sha256) throw new Error("document_integrity_error");
+      return { ...preview, pdfBase64: bytes.toString("base64") };
+    });
+  } catch {
+    return apiError("document_unavailable", 503);
+  }
+
   return NextResponse.json(
     {
       exportedAt: new Date().toISOString(),
       generator: "PostAI — AVG/DSGVO export",
       note:
-        "Dit bestand bevat alle gegevens die PostAI over jouw account bewaart. Je lokale profiel (Mijn gegevens) wordt aan de client toegevoegd.",
+        "Dit bestand bevat alle gegevens die PostAI over jouw account bewaart, inclusief het versleuteld opgeslagen persoonlijke profiel.",
+      personalProfile,
       account,
       letters: letterRows,
       contacts: contactRows,
@@ -48,14 +82,10 @@ export async function GET() {
       orders: orderRows,
       postalPostageJobs: postageJobRows.map(({ job }) => job),
       deadlines: deadlineRows,
-      // JSON has no binary type. Base64 preserves the exact bytes for portable export.
+      // JSON has no binary type. Base64 preserves the original plaintext PDF bytes for portability.
       uploadedLetterSnapshots: snapshotRows.map(({ snapshot }) => snapshot),
-      uploadedLetterPreviews: previewRows.map(({ preview: { pdfData, ...preview } }) => ({
-        ...preview, pdfBase64: Buffer.from(pdfData).toString("base64"),
-      })),
-      uploadedLetterDrafts: draftRows.map(({ pdfData, ...draft }) => ({
-        ...draft, pdfBase64: Buffer.from(pdfData).toString("base64"),
-      })),
+      uploadedLetterPreviews: uploadedLetterPreviewExports,
+      uploadedLetterDrafts: uploadedLetterDraftExports,
     },
     {
       headers: {

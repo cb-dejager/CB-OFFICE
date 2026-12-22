@@ -95,6 +95,44 @@ export async function api<T = unknown>(url: string, init: ApiInit = {}): Promise
   return data as T;
 }
 
+export type ApiFile = { blob: Blob; filename: string | null };
+
+/** Same-origin private binary download, with the same tab-session fallback as api(). */
+export async function apiFile(url: string): Promise<ApiFile> {
+  const headers = new Headers();
+  if (url.startsWith("/api/admin/")) {
+    const token = adminToken.get();
+    if (token) headers.set(ADMIN_SESSION_HEADER, token);
+  } else if (url.startsWith("/api/")) {
+    const token = userToken.get();
+    if (token) headers.set(USER_SESSION_HEADER, token);
+  }
+  const response = await fetch(url, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+  });
+  if (!response.ok) {
+    const data: unknown = await response.json().catch(() => null);
+    const code = data && typeof data === "object" && "error" in data && typeof data.error === "string"
+      ? data.error
+      : "generic";
+    throw new ApiError(code, response.status);
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const extended = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1]?.trim();
+  const plain = disposition.match(/filename\s*=\s*"?([^";]+)"?/i)?.[1]?.trim();
+  let filename = plain || null;
+  if (extended) {
+    try { filename = decodeURIComponent(extended.replace(/^"|"$/g, "")); }
+    catch { /* Fall back to the quoted ASCII filename. */ }
+  }
+  return { blob: await response.blob(), filename };
+}
+
 export function describeError(error: unknown, t: (key: MessageKey) => string): string {
   return error instanceof ApiError ? t(errorKey(error.code)) : t("err.generic");
 }

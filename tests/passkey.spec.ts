@@ -24,9 +24,17 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
   });
 
   try {
-    await page.goto("/login", { waitUntil: "networkidle" });
+    // Compile the email-check route before mounting the interactive page; Next
+    // dev can HMR-refresh the login form on its first request.
+    const warmup = await page.request.post("/api/auth/passkey/email-check", {
+      data: { email },
+    });
+    expect(warmup.status()).toBe(200);
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    const continueButton = page.getByRole("button", { name: "Verder" });
+    await expect(continueButton).toBeEnabled();
     await page.locator("#auth-email").fill(email);
-    await expect(page.getByRole("button", { name: "Verder" })).toBeEnabled();
+    await expect(continueButton).toBeEnabled();
     await page.locator("form button[type=submit]").click();
 
     // Unknown e-mail → the multi-step sign-up overlay.
@@ -72,9 +80,11 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
 
     // Sign out and exercise the real assertion ceremony, not just registration.
     await page.evaluate(async () => { await fetch("/api/auth/logout", { method: "POST" }); });
-    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    const passkeyContinueButton = page.getByRole("button", { name: "Verder" });
+    await expect(passkeyContinueButton).toBeEnabled();
     await page.locator("#auth-email").fill(email);
-    await page.getByRole("button", { name: "Verder" }).click();
+    await passkeyContinueButton.click();
     const loginButton = page.getByRole("button", { name: "Inloggen met je passkey" });
     await expect(loginButton).toBeEnabled();
     await loginButton.click();
@@ -135,7 +145,9 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
 
   try {
     // Legacy register form (kept for direct sign-up links and existing tests).
-    await page.goto("/login?mode=register", { waitUntil: "networkidle" });
+    await page.goto("/login?mode=register", { waitUntil: "domcontentloaded" });
+    const registerButton = page.getByRole("button", { name: "Account aanmaken" });
+    await expect(registerButton).toBeEnabled();
     await page.locator("#auth-name").fill("Legacy Tester");
     await page.locator("#auth-email").fill(email);
     await page.locator("#auth-password").fill(password);
@@ -164,7 +176,7 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
 
 test("mobile sign-in uses focused app chrome and stays within the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/login", { waitUntil: "networkidle" });
+  await page.goto("/login", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Welkom terug" })).toBeVisible();
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.locator(".auth-app-header")).toBeVisible();

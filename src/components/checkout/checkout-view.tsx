@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, CreditCard, FileText, Lock, Mail, Plus, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { AlertTriangle, ArrowRight, Check, CreditCard, FileText, Lock, Mail, Plus, ShieldCheck, Sparkles, Truck } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useAppUser } from "@/components/auth/app-session";
 import { useToast } from "@/components/ui/toast";
@@ -36,6 +37,7 @@ export function CheckoutView({
   plan?: PlanType;
 }) {
   const { t, locale } = useI18n();
+  const reducedMotion = useReducedMotion();
   const appUser = useAppUser();
   const simulated = demoMode;
   const activePlan: PlanType = plan ?? appUser?.plan ?? "free";
@@ -119,6 +121,14 @@ export function CheckoutView({
   return (
     <div className="space-y-8">
       <PageHeader title={t("checkout.title")} description={t(simulated ? "checkout.demoSubtitle" : "checkout.subtitle")} />
+
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50/70 p-4 sm:p-5">
+        <div className="flex min-w-0 gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-accent"><FileText size={19} aria-hidden /></span>
+          <div><p className="font-semibold text-ink">{t("checkout.uploadedPdfTitle")}</p><p className="mt-1 max-w-2xl text-sm leading-relaxed text-mute">{t("checkout.uploadedPdfText")}</p></div>
+        </div>
+        <Link href="/brief-upload" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-bold text-ink hover:border-accent hover:text-accent">{t("checkout.uploadedPdfCta")}<ArrowRight size={15} aria-hidden /></Link>
+      </div>
 
       {cancelled ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">{t("checkout.cancelled")}</div>
@@ -339,11 +349,11 @@ export function CheckoutView({
                 <span>
                   {t("checkout.shipping")} · {t(method === "registered" ? "orders.methodRegistered" : "orders.methodStandard")}
                 </span>
-                <span>{formatMoney(amount, locale)}</span>
+                <motion.span key={`shipping-${amount}`} initial={reducedMotion ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.16 }}>{formatMoney(amount, locale)}</motion.span>
               </div>
               <div className="flex items-center justify-between pt-1 text-base font-semibold text-slate-950">
                 <span>{t("checkout.total")}</span>
-                <span>{formatMoney(amount, locale)}</span>
+                <motion.span key={`total-${amount}`} aria-live="polite" initial={reducedMotion ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.16 }}>{formatMoney(amount, locale)}</motion.span>
               </div>
               <p className="text-xs text-slate-500">{t("checkout.vatNote")}</p>
             </div>

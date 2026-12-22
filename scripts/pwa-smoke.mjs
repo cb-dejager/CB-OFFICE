@@ -3,7 +3,10 @@ import { chromium, devices } from "@playwright/test";
 
 const baseUrl = new URL(process.env.PWA_BASE_URL ?? "http://127.0.0.1:3000");
 const failures = [];
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+});
 
 try {
   const context = await browser.newContext({ serviceWorkers: "allow" });

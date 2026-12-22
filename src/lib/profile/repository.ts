@@ -1,14 +1,12 @@
 import type { ClientProfileDto, Country, SenderInfo } from "@/lib/types";
+import { api } from "@/lib/api-client";
 
 /**
- * User Knowledge profile ("Mijn gegevens").
- *
- * Storage is isolated behind the `ProfileRepository` interface. Today it uses
- * browser localStorage. To move to Supabase later, implement the same interface
- * (e.g. `supabaseProfileRepository` querying a `profiles` table keyed by auth.uid())
- * and switch the export at the bottom of this file. No UI code has to change.
+ * Personal profile used in letters. New values are stored server-side as an
+ * AES-256-GCM encrypted JSON payload. The localStorage reader exists only to
+ * migrate profiles written by older app versions; successful migration removes
+ * the old browser copy. The shared demo account is memory-only.
  */
-
 export interface ProfileReference {
   id: string;
   label: string;
@@ -29,17 +27,19 @@ export interface Profile {
   signatureDataUrl?: string | null;
 }
 
-export type ProfileStorage = "device" | "memory";
+export type ProfileStorage = "server" | "memory";
 
 export interface ProfileRepository {
   get(userId: string, email: string): Promise<Profile | null>;
-  save(userId: string, profile: Profile): Promise<ProfileStorage>;
-  clear(userId: string): Promise<void>;
+  save(userId: string, email: string, profile: Profile): Promise<ProfileStorage>;
+  clear(userId: string, email: string): Promise<void>;
 }
 
 const LEGACY_KEY = "postai.profile.v1";
 const keyFor = (userId: string) => `postai.profile.v2.${userId}`;
 const temporaryProfiles = new Map<string, Profile>();
+const inFlightReads = new Map<string, Promise<Profile | null>>();
+const DEMO_EMAIL = "demo@postai.app";
 
 function str(value: unknown): string {
   return typeof value === "string" ? value : "";
@@ -75,52 +75,98 @@ function sanitizeProfile(value: unknown): Profile | null {
   };
 }
 
-/** Keep each signed-in account separate on shared devices, including the demo. */
-export const localProfileRepository: ProfileRepository = {
-  async get(userId, email) {
-    if (typeof window === "undefined") return null;
-    const temporary = temporaryProfiles.get(userId);
-    if (temporary) return temporary;
-    try {
-      const store = window.localStorage;
-      const raw = store.getItem(keyFor(userId));
-      if (raw) return sanitizeProfile(JSON.parse(raw));
-      // An older, unscoped profile must not be exposed to a different user.
-      const legacy = store.getItem(LEGACY_KEY);
-      if (legacy && email) {
-        const previous = sanitizeProfile(JSON.parse(legacy));
-        if (previous && previous.email.trim().toLowerCase() === email.trim().toLowerCase()) {
-          store.setItem(keyFor(userId), JSON.stringify(previous));
-          store.removeItem(LEGACY_KEY);
-          return previous;
-        }
-      }
-    } catch { /* Sandboxed browser or malformed legacy profile. */ }
+function matchingLegacyProfile(userId: string, email: string): Profile | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const store = window.localStorage;
+    const scoped = store.getItem(keyFor(userId));
+    if (scoped) return sanitizeProfile(JSON.parse(scoped));
+    const legacy = store.getItem(LEGACY_KEY);
+    if (!legacy || !email) return null;
+    const profile = sanitizeProfile(JSON.parse(legacy));
+    return profile?.email.trim().toLowerCase() === email.trim().toLowerCase() ? profile : null;
+  } catch {
+    // Sandboxed browser, blocked storage, or malformed legacy value.
     return null;
-  },
-  async save(userId, profile) {
-    if (typeof window === "undefined") throw new Error("Client profile storage only");
+  }
+}
+
+/** Remove only this account's old profile key and an email-matched unscoped key. */
+export function clearLegacyProfile(userId: string, email: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const store = window.localStorage;
+    store.removeItem(keyFor(userId));
+    const legacy = store.getItem(LEGACY_KEY);
+    if (legacy && email) {
+      const profile = sanitizeProfile(JSON.parse(legacy));
+      if (profile?.email.trim().toLowerCase() === email.trim().toLowerCase()) store.removeItem(LEGACY_KEY);
+    }
+  } catch {
+    // Best effort only; browser storage may be disabled or contain malformed JSON.
+  }
+}
+
+async function readAndMigrate(userId: string, email: string): Promise<Profile | null> {
+  if (email.toLowerCase() === DEMO_EMAIL) {
+    const inMemory = temporaryProfiles.get(userId);
+    if (inMemory) return inMemory;
+    // A shared demo account cannot reliably establish which visitor wrote an old
+    // user-scoped browser profile. Purge that unsafe legacy copy; never expose it.
+    clearLegacyProfile(userId, email);
+    return null;
+  }
+
+  const result = await api<{ profile: unknown | null }>("/api/profile");
+  const stored = sanitizeProfile(result.profile);
+  if (stored) {
+    clearLegacyProfile(userId, email);
+    return stored;
+  }
+
+  const legacy = matchingLegacyProfile(userId, email);
+  if (!legacy) return null;
+  const migrated = await api<{ profile: unknown }>("/api/profile", { method: "PUT", json: legacy });
+  const profile = sanitizeProfile(migrated.profile);
+  if (!profile) throw new Error("Could not verify the migrated profile.");
+  clearLegacyProfile(userId, email);
+  return profile;
+}
+
+/** Keep each account read/migration single-flight across profile consumers. */
+export const profileRepository: ProfileRepository = {
+  async get(userId, email) {
+    const active = inFlightReads.get(userId);
+    if (active) return active;
+    const task = readAndMigrate(userId, email);
+    inFlightReads.set(userId, task);
     try {
-      window.localStorage.setItem(keyFor(userId), JSON.stringify(profile));
-      temporaryProfiles.delete(userId);
-      return "device";
-    } catch {
-      temporaryProfiles.set(userId, profile);
+      return await task;
+    } finally {
+      inFlightReads.delete(userId);
+    }
+  },
+
+  async save(userId, email, profile) {
+    const sanitized = sanitizeProfile(profile);
+    if (!sanitized) throw new Error("Invalid profile.");
+    if (email.toLowerCase() === DEMO_EMAIL) {
+      // Never place visitor-provided personal details in the shared demo account.
+      temporaryProfiles.set(userId, sanitized);
+      clearLegacyProfile(userId, email);
       return "memory";
     }
+    await api("/api/profile", { method: "PUT", json: sanitized });
+    clearLegacyProfile(userId, email);
+    return "server";
   },
-  async clear(userId) {
-    const temporary = temporaryProfiles.delete(userId);
-    try {
-      window.localStorage.removeItem(keyFor(userId));
-    } catch (error) {
-      if (!temporary) throw error;
-    }
+
+  async clear(userId, email) {
+    temporaryProfiles.delete(userId);
+    if (email.toLowerCase() !== DEMO_EMAIL) await api("/api/profile", { method: "DELETE" });
+    clearLegacyProfile(userId, email);
   },
 };
-
-/** Active repository. Swap this single export when connecting Supabase. */
-export const profileRepository: ProfileRepository = localProfileRepository;
 
 export const EMPTY_PROFILE: Profile = {
   fullName: "",
@@ -134,7 +180,7 @@ export const EMPTY_PROFILE: Profile = {
   references: [],
 };
 
-/** Realistic sample so the app feels alive on first visit. */
+/** Realistic, synthetic sample shown only in the shared demo workspace. */
 export const SAMPLE_PROFILE: Profile = {
   fullName: "Jan de Vries",
   street: "Lindenstraße 14",

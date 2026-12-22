@@ -34,11 +34,13 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   });
   if (!updated) return apiError("order_not_pending", 409);
 
-  await createNotification(updated.userId, "order_sent", {
-    title: updated.snapshot.title,
-    orderId: updated.id,
-    trackingCode: updated.trackingCode ?? null,
-  });
+  if (updated.userId) {
+    await createNotification(updated.userId, "order_sent", {
+      title: updated.snapshot.title,
+      orderId: updated.id,
+      trackingCode: updated.trackingCode ?? null,
+    });
+  }
 
   return NextResponse.json(toOrderDto(updated), { headers: { "Cache-Control": "private, no-store" } });
 }

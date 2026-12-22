@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -29,7 +29,14 @@ export async function extractPdfText(bytes: Uint8Array): Promise<{ text: string;
   let task: ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument> | undefined;
   try {
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const worker = createRequire(`${process.cwd()}/package.json`).resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
+    const worker = join(
+      process.cwd(),
+      "node_modules",
+      "pdfjs-dist",
+      "legacy",
+      "build",
+      "pdf.worker.mjs",
+    );
     pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(worker).href;
     task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: true, stopAtErrors: true });
     const pdf = await task.promise;

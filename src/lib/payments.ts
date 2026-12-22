@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { letters, orders, stripeCreditGrants, users } from "@/db/schema";
+import { guestOrderDrafts, letters, orders, stripeCreditGrants, users } from "@/db/schema";
 import { createNotification } from "@/lib/notifications";
 import { getResolvedSettings } from "@/lib/system-settings";
 import type { OrderStatus } from "@/lib/types";
@@ -14,7 +14,16 @@ import type { OrderStatus } from "@/lib/types";
 
 export async function resolveStripe(): Promise<Stripe | null> {
   const settings = await getResolvedSettings();
-  return settings.stripeSecretKey ? new Stripe(settings.stripeSecretKey) : null;
+  if (!settings.stripeSecretKey) return null;
+  // A loopback-only Stripe protocol stub is available solely to explicitly
+  // enabled Playwright runs and only with its synthetic sentinel key. It cannot
+  // redirect real or production credentials to a configurable host.
+  if (process.env.NODE_ENV !== "production" &&
+      process.env.RUN_LOCAL_STRIPE_CHECKOUT_E2E === "1" &&
+      settings.stripeSecretKey === "sk_test_postai_local_only") {
+    return new Stripe(settings.stripeSecretKey, { host: "127.0.0.1", port: 19431, protocol: "http", telemetry: false });
+  }
+  return new Stripe(settings.stripeSecretKey);
 }
 
 export async function applySubscriptionStatus(
@@ -56,69 +65,78 @@ export type CheckoutOutcome =
   | { kind: "pro" }
   | { kind: "unknown" };
 
+type OrderPaymentBinding = { sessionId: string; userId?: string; guestSessionId?: string };
+
 export async function markOrderPaid(
   orderId: string,
   paymentMethod: string | null,
+  binding?: OrderPaymentBinding,
 ): Promise<void> {
   const now = new Date();
-  const updated = await db
-    .update(orders)
-    .set({
-      status: "paid",
-      paidAt: now,
-      paymentMethod: paymentMethod ?? undefined,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(orders.id, orderId),
-        inArray(orders.status, ["pending_payment", "failed"]),
-      ),
-    )
-    .returning({
-      letterId: orders.letterId,
-      userId: orders.userId,
-      amountCents: orders.amountCents,
-      snapshot: orders.snapshot,
-    });
+  const ownerFilter = binding?.guestSessionId
+    ? eq(orders.guestSessionId, binding.guestSessionId)
+    : binding?.userId
+      ? eq(orders.userId, binding.userId)
+      : undefined;
+  if (binding && (!binding.sessionId || !ownerFilter)) return;
+  const predicates = [eq(orders.id, orderId), inArray(orders.status, ["pending_payment", "failed"])];
+  if (binding) predicates.push(eq(orders.stripeSessionId, binding.sessionId), ownerFilter!);
+  const updated = await db.transaction(async (tx) => {
+    const paid = await tx.update(orders)
+      .set({ status: "paid", paidAt: now, paymentMethod: paymentMethod ?? undefined, updatedAt: now })
+      .where(and(...predicates))
+      .returning({
+        letterId: orders.letterId,
+        userId: orders.userId,
+        guestSessionId: orders.guestSessionId,
+        amountCents: orders.amountCents,
+        snapshot: orders.snapshot,
+      });
+    if (paid[0]?.guestSessionId) {
+      // The immutable encrypted order copy now owns the file; remove the
+      // temporary encrypted upload after successful payment.
+      await tx.delete(guestOrderDrafts).where(eq(guestOrderDrafts.guestSessionId, paid[0].guestSessionId));
+    }
+    return paid;
+  });
 
   const paid = updated[0];
   if (!paid) return;
-
   if (paid.letterId) {
-    await db
-      .update(letters)
-      .set({ status: "ordered", updatedAt: now })
-      .where(eq(letters.id, paid.letterId));
+    await db.update(letters).set({ status: "ordered", updatedAt: now }).where(eq(letters.id, paid.letterId));
   }
-
-  await createNotification(paid.userId, "order_paid", {
-    title: paid.snapshot.title,
-    orderId,
-    amountCents: paid.amountCents,
-  });
+  if (paid.userId) {
+    await createNotification(paid.userId, "order_paid", {
+      title: paid.snapshot.title,
+      orderId,
+      amountCents: paid.amountCents,
+    });
+  }
 }
 
-export async function markOrderFailed(orderId: string): Promise<void> {
-  await db
-    .update(orders)
-    .set({ status: "failed", updatedAt: new Date() })
-    .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment")));
+export async function markOrderFailed(
+  orderId: string,
+  sessionId: string,
+  userId: string | null,
+  guestSessionId?: string | null,
+): Promise<void> {
+  if (!orderId || !sessionId || (!userId && !guestSessionId)) return;
+  const owner = guestSessionId ? eq(orders.guestSessionId, guestSessionId) : eq(orders.userId, userId!);
+  await db.update(orders).set({ status: "failed", updatedAt: new Date() }).where(and(
+    eq(orders.id, orderId), owner, eq(orders.stripeSessionId, sessionId), eq(orders.status, "pending_payment"),
+  ));
 }
 
-export async function markOrderCancelled(orderId: string): Promise<void> {
+export async function markOrderCancelled(orderId: string, sessionId?: string): Promise<void> {
   const now = new Date();
-  const updated = await db
-    .update(orders)
-    .set({ status: "cancelled", updatedAt: now })
-    .where(and(eq(orders.id, orderId), eq(orders.status, "pending_payment")))
-    .returning({ letterId: orders.letterId });
+  const predicates = [eq(orders.id, orderId), eq(orders.status, "pending_payment")];
+  if (sessionId) predicates.push(eq(orders.stripeSessionId, sessionId));
+  const updated = await db.update(orders).set({ status: "cancelled", updatedAt: now })
+    .where(and(...predicates)).returning({ letterId: orders.letterId });
 
   const letterId = updated[0]?.letterId;
   if (letterId) {
-    await db
-      .update(letters)
-      .set({ status: "ready", updatedAt: now })
+    await db.update(letters).set({ status: "ready", updatedAt: now })
       .where(and(eq(letters.id, letterId), eq(letters.status, "ordered")));
   }
 }
@@ -184,12 +202,27 @@ export async function applyCheckoutSession(
   }
 
   const orderId = session.metadata?.orderId;
-  if (!orderId) return;
+  const userId = session.metadata?.userId;
+  const guestSessionId = session.metadata?.guestSessionId;
+  if (!orderId || session.mode !== "payment" || session.metadata?.kind !== "letter") return;
+  if (!guestSessionId && !userId) return;
 
+  // Bind every order transition to the exact Checkout Session and owner recorded
+  // before the browser receives its redirect URL. Signed metadata alone is not
+  // enough if it is stale or inconsistent with a local order row.
+  const owner = guestSessionId ? eq(orders.guestSessionId, guestSessionId) : eq(orders.userId, userId!);
+  const [matchingOrder] = await db.select({ id: orders.id }).from(orders).where(and(
+    eq(orders.id, orderId), owner, eq(orders.stripeSessionId, session.id),
+  )).limit(1);
+  if (!matchingOrder) return;
+
+  const binding: OrderPaymentBinding = guestSessionId
+    ? { sessionId: session.id, guestSessionId }
+    : { sessionId: session.id, userId: userId! };
   if (session.payment_status === "paid") {
-    await markOrderPaid(orderId, paymentMethodOf(session));
+    await markOrderPaid(orderId, paymentMethodOf(session), binding);
   } else if (session.status === "expired") {
-    await markOrderCancelled(orderId);
+    await markOrderCancelled(orderId, session.id);
   }
 }
 

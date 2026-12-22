@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/provider";
 
-type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
+type PdfJsModule = typeof import("pdfjs-dist/legacy/build/pdf.mjs");
+type PdfDocument = import("pdfjs-dist/legacy/build/pdf.mjs").PDFDocumentProxy;
 
 /** Render one original PDF page at a time, locally in the browser; no retypesetting. */
 export function OriginalPreview({ file, onPageRendered, variant = "original" }: { file: File; onPageRendered: (page: number, total: number) => void; variant?: "original" | "addressSheet" | "packet" }) {
@@ -17,10 +18,12 @@ export function OriginalPreview({ file, onPageRendered, variant = "original" }: 
 
   useEffect(() => {
     let cancelled = false;
-    let loading: ReturnType<typeof import("pdfjs-dist").getDocument> | undefined;
+    let loading: ReturnType<PdfJsModule["getDocument"]> | undefined;
     (async () => {
       try {
-        const pdfjs = await import("pdfjs-dist");
+        // The legacy build includes required ECMAScript polyfills for browsers
+        // that do not yet implement Map.prototype.getOrInsertComputed.
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = "/api/pdf-worker";
         const bytes = await file.arrayBuffer();
         if (cancelled) return;
@@ -39,7 +42,7 @@ export function OriginalPreview({ file, onPageRendered, variant = "original" }: 
   useEffect(() => {
     if (!document || !canvas.current) return;
     let cancelled = false;
-    let task: import("pdfjs-dist").RenderTask | undefined;
+    let task: import("pdfjs-dist/legacy/build/pdf.mjs").RenderTask | undefined;
     (async () => {
       try {
         const pdfPage = await document.getPage(page);
