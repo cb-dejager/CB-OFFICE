@@ -112,7 +112,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               <LanguageSwitcher />
               {view.screen === "open" ? (
                 <>
-                  <Link href="/dashboard" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
+                  <Link href="/mijn-post" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
                     {t("nav.toDashboard")}
                   </Link>
                   <Button size="sm" variant="primary" aria-label={t("admin.lock")} loading={locking} onClick={lock} icon={<LockKeyhole className="size-4" aria-hidden />} className="max-sm:size-9 max-sm:p-0">

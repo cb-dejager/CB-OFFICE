@@ -56,16 +56,16 @@ export async function getSocialLoginFlags(): Promise<{
 /** Only same-site relative redirects may travel through the OAuth round trip. */
 export function safeNext(value: string | null | undefined): string {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return "/dashboard";
+    return "/mijn-post";
   }
   try {
     const url = new URL(value, "https://postai.invalid");
     if (url.origin !== "https://postai.invalid" || url.pathname.startsWith("//") || url.pathname === "/login" || url.pathname.startsWith("/api/")) {
-      return "/dashboard";
+      return "/mijn-post";
     }
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
-    return "/dashboard";
+    return "/mijn-post";
   }
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
+import { api } from "@/lib/api-client";
 import type { ReadinessItem } from "@/lib/readiness";
 
 type Readiness = { complete: boolean; items: ReadinessItem[] };
@@ -36,15 +37,14 @@ const details: Record<ReadinessItem["id"], { nl: string; de: string; href: strin
   smtp: { nl: "SMTP is niet volledig getest", de: "SMTP ist nicht vollständig getestet", href: "/admin#smtp" },
 };
 
+/** Operator checklist: names the exact settings that keep a service unavailable. */
 export function ReadinessNotice() {
   const { locale } = useI18n();
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/readiness", { cache: "no-store" });
-      if (!response.ok) throw new Error("Readiness check failed");
-      setReadiness(await response.json() as Readiness);
+      setReadiness(await api<Readiness>("/api/admin/readiness"));
       setUnavailable(false);
     } catch {
       setUnavailable(true);

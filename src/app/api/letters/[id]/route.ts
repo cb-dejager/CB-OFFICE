@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { letters } from "@/db/schema";
 import { apiError, parseBody, withoutUndefined } from "@/lib/api";
@@ -42,10 +42,13 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   if (!parsed.ok) return parsed.response;
 
   return db.transaction(async (tx) => {
-    const { senderProfileId } = parsed.data;
+    const { senderProfileId, status } = parsed.data;
     if (!await canLinkSender(tx, user.id, senderProfileId)) return apiError("sender_missing", 404);
     const [row] = await tx.update(letters).set({
       ...withoutUndefined(parsed.data),
+      // Only the order itself releases an ordered letter. Otherwise saving in an
+      // old tab would make a letter with a running order orderable a second time.
+      ...(status ? { status: sql`CASE WHEN ${letters.status} IN ('ordered', 'sent') THEN ${letters.status} ELSE ${status} END` } : {}),
       ...(senderProfileId !== undefined ? { usesClientProfile: Boolean(senderProfileId) } : {}),
       updatedAt: new Date(),
     }).where(and(eq(letters.id, id), eq(letters.userId, user.id))).returning();

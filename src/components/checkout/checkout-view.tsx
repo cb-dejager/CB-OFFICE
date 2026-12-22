@@ -56,6 +56,9 @@ export function CheckoutView({
   );
   const selected = chosenLetterId ? selectable.find((letter) => letter.id === chosenLetterId) : selectable[0];
 
+  // Leaving the payment page keeps the order; its letter is therefore no longer in this list.
+  const unpaidOrder = cancelled && chosenLetterId === initialLetterId && letters.items.some((letter) => letter.id === initialLetterId && letter.status === "ordered");
+
   const key = storedSenderKey(selected, selected?.id === initialLetterId ? initialProfileId : undefined);
   const senders = useSenderProfiles(key, selected?.id ?? "checkout");
   const profile = senders.activeProfile;
@@ -122,28 +125,24 @@ export function CheckoutView({
     <div className="space-y-8">
       <PageHeader title={t("checkout.title")} description={t(simulated ? "checkout.demoSubtitle" : "checkout.subtitle")} />
 
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50/70 p-4 sm:p-5">
-        <div className="flex min-w-0 gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-accent"><FileText size={19} aria-hidden /></span>
-          <div><p className="font-semibold text-ink">{t("checkout.uploadedPdfTitle")}</p><p className="mt-1 max-w-2xl text-sm leading-relaxed text-mute">{t("checkout.uploadedPdfText")}</p></div>
+      {unpaidOrder ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+          <p className="min-w-0 flex-[1_1_260px]"><strong className="block">{t("checkout.unpaidTitle")}</strong>{t("checkout.unpaidText")}</p>
+          <LinkButton href="/bestellingen" variant="outline">{t("checkout.unpaidCta")}</LinkButton>
         </div>
-        <Link href="/brief-upload" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-bold text-ink hover:border-accent hover:text-accent">{t("checkout.uploadedPdfCta")}<ArrowRight size={15} aria-hidden /></Link>
-      </div>
-
-      {cancelled ? (
+      ) : cancelled ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">{t("checkout.cancelled")}</div>
       ) : null}
 
-      {!paymentsReady ? (
-        <div role="alert" className="flex items-start gap-3 rounded-[1.2rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-950">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{locale === "de" ? "Zahlungen sind noch nicht verfügbar: erforderlich sind ein Live-Stripe-Schlüssel (sk_live_), Webhook-Einstellungen und ein signiertes Testereignis. Verwalten Sie dies unter " : "Betalingen zijn nog niet beschikbaar: een live Stripe-sleutel (sk_live_), webhook-instellingen en een ondertekend testevent zijn vereist. Beheer dit via "}<Link className="font-semibold underline underline-offset-2" href="/admin#stripe">{locale === "de" ? "Systemeinstellungen → Stripe" : "Systeeminstellingen → Stripe"}</Link>{locale === "de" ? ". Es wird keine echte Zahlung gestartet, bevor die Prüfung erfolgreich ist." : ". Er wordt geen echte betaling gestart voordat de controle slaagt."}</span>
-        </div>
-      ) : null}
       {simulated ? (
         <div className="flex items-start gap-3 rounded-[1.2rem] border border-[#6f42ec29] bg-[#f5f3ff] px-5 py-4 text-sm text-ink-2">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-          {locale === "de" ? "Demokonto: Dies ist ausschließlich eine lokale Beispielzahlung und keine echte Zahlung." : "Demo-account: dit is uitsluitend een lokale voorbeeldbetaling en geen echte betaling."}
+          {t("checkout.demoNotice")}
+        </div>
+      ) : !paymentsReady ? (
+        <div role="alert" className="flex items-start gap-3 rounded-[1.2rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-950">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p><strong className="block">{t("checkout.unavailableTitle")}</strong>{t("checkout.unavailableText")}</p>
         </div>
       ) : null}
 
@@ -171,11 +170,11 @@ export function CheckoutView({
                 <EmptyState
                   icon={FileText}
                   title={t("checkout.noLetters")}
-                  action={<LinkButton href="/generator?mode=letter" icon={<Plus className="h-4 w-4" aria-hidden="true" />}>{t("checkout.noLetterCta")}</LinkButton>}
+                  action={<LinkButton href="/start" icon={<Plus className="h-4 w-4" aria-hidden="true" />}>{t("checkout.noLetterCta")}</LinkButton>}
                 />
               ) : (
                 <div role="radiogroup" aria-label={t("checkout.selectLetter")} className="grid grid-cols-1 gap-3">
-                  {!selected && <p role="alert" className="text-sm text-rose-800">{t("letters.notFound")}. {t("checkout.selectLetterText")}</p>}
+                  {!selected && !unpaidOrder && <p role="alert" className="text-sm text-rose-800">{t("letters.notFound")}. {t("checkout.selectLetterText")}</p>}
                   {selectable.map((letter) => {
                     const active = selected?.id === letter.id;
                     return (
@@ -370,33 +369,6 @@ export function CheckoutView({
               </p>
             ) : null}
 
-            {/* Wallet shortcuts: the same Stripe Checkout session, where Apple Pay
-                and Google Pay complete the payment on supported devices. */}
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full"
-                loading={paying === "letter"}
-                disabled={!selected || !!issue || !profileReady || paying !== null || (!paymentsReady && !simulated)}
-                onClick={pay}
-                icon={<ApplePayIcon />}
-              >
-                Apple&nbsp;Pay
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full"
-                loading={paying === "letter"}
-                disabled={!selected || !!issue || !profileReady || paying !== null || (!paymentsReady && !simulated)}
-                onClick={pay}
-                icon={<GooglePayIcon />}
-              >
-                Google&nbsp;Pay
-              </Button>
-            </div>
-
             <Button
               size="lg"
               variant="accent"
@@ -418,30 +390,19 @@ export function CheckoutView({
                   </span>
                 ))}
               </div>
-              {!simulated && <p className="text-xs leading-relaxed text-mute">{t("checkout.secureNote")}</p>}
+              <p className="text-xs leading-relaxed text-mute">{t("checkout.payMethodsNote")} {t("checkout.secureNote")}</p>
             </div>
           </Card>
         </aside>
       </div>
+
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50/70 p-4 sm:p-5">
+        <div className="flex min-w-0 gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-accent"><FileText size={19} aria-hidden /></span>
+          <div><p className="font-semibold text-ink">{t("checkout.uploadedPdfTitle")}</p><p className="mt-1 max-w-2xl text-sm leading-relaxed text-mute">{t("checkout.uploadedPdfText")}</p></div>
+        </div>
+        <Link href="/bestellen" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-line-strong bg-white px-4 py-2 text-sm font-bold text-ink hover:border-accent hover:text-accent">{t("checkout.uploadedPdfCta")}<ArrowRight size={15} aria-hidden /></Link>
+      </div>
     </div>
-  );
-}
-
-function ApplePayIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-      <path d="M16.365 1.43c0 1.14-.47 2.2-1.23 3.01-.79.84-2.07 1.49-3.11 1.4-.13-1.1.45-2.28 1.19-3.05.79-.83 2.15-1.45 3.15-1.36Zm4.425 7.27c-.16.1-2.42 1.39-2.39 4.14.03 3.27 2.86 4.36 2.89 4.37-.02.07-.45 1.55-1.49 3.07-1.04 1.52-2.13 3.03-3.83 3.06-1.67.03-2.21-.99-4.11-.99-1.9 0-2.49.96-4.06 1.02-1.64.06-2.9-1.64-3.95-3.15C1.66 16.98.28 11.53 2.28 8.17c1-1.67 2.78-2.73 4.7-2.76 1.61-.03 3.13 1.08 4.11 1.08.98 0 2.81-1.33 4.75-1.13.81.03 3.1.33 4.56 2.47-.12.07-3.63 2.12-3.62 6.01.03 4.67 4.09 6.29 4.13 6.31-.03.11-.65 2.21-2.15 4.37-1.34 1.92-2.73 3.83-4.93 3.87-2.16.04-2.86-1.28-5.37-1.28s-3.28 1.24-5.39 1.32c-2.14.07-3.77-2.07-5.13-3.98-2.76-3.89-4.87-11-2.04-15.8 1.4-2.38 3.92-3.89 6.66-3.92 2.07-.04 4.02 1.4 5.3 1.4 1.27 0 3.64-1.73 6.14-1.48.84.03 3.62.34 5.33 2.58Z" />
-    </svg>
-  );
-}
-
-function GooglePayIcon() {
-  return (
-    <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65Z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19Z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
-    </svg>
   );
 }

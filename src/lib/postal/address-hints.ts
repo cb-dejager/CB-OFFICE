@@ -27,3 +27,12 @@ export function labelledAddressHints(text: string): AddressHints {
     recipient: find(/^(?:empf[aä]nger|recipient|ontvanger)\s*:/i),
   };
 }
+
+/** Splits a "name / street / postcode city" block; null unless it is a complete German address. */
+export function parseAddressHint(block: string | null | undefined): { name: string; street: string; postalCode: string; city: string } | null {
+  const lines = (block ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 3) return null;
+  const locality = lines[lines.length - 1].match(/^(\d{5})\s+(.+)$/);
+  if (!locality) return null;
+  return { name: lines.slice(0, -2).join(", "), street: lines[lines.length - 2], postalCode: locality[1], city: locality[2] };
+}
