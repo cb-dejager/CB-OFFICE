@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { and, eq } from "drizzle-orm";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { db } from "../src/db";
-import { guestOrderDrafts, guestOrderSessions, notifications, orderDocuments, orders, stripeCreditGrants, users } from "../src/db/schema";
+import { guestOrderDrafts, guestOrderSessions, notifications, orderConfirmationOutbox, orderDocuments, orders, stripeCreditGrants, users } from "../src/db/schema";
 import { encryptDocumentBytes } from "../src/lib/secure-document";
 
 const baseURL = "http://localhost:3000";
@@ -47,6 +47,34 @@ async function createSyntheticOrder(userId: string, sessionId: string) {
     },
   }).returning({ id: orders.id });
   return order!.id;
+}
+
+async function createSyntheticGuestOrder(purchaserEmail: string, sessionId: string) {
+  const [guestSession] = await db.insert(guestOrderSessions).values({
+    tokenHash: createHash("sha256").update(randomBytes(32)).digest("hex"),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+  }).returning({ id: guestOrderSessions.id });
+  const [order] = await db.insert(orders).values({
+    guestSessionId: guestSession!.id,
+    stripeSessionId: sessionId,
+    shippingMethod: "registered",
+    carrier: "deutsche_post",
+    amountCents: 1195,
+    currency: "EUR",
+    status: "pending_payment",
+    snapshot: {
+      kind: "letter",
+      sourceDocument: "uploaded_pdf",
+      title: "Synthetic guest webhook order",
+      sender: { name: "Synthetic guest", street: "Teststraße 1", postalCode: "10115", city: "Berlin", country: "DE", email: purchaserEmail, phone: "" },
+      recipient: { name: "Synthetic recipient", line1: "Testweg 2", line2: "50667 Köln" },
+      reference: "",
+      subject: "Synthetic fixture",
+      body: "No real document or customer data.",
+      letterDate: "2026-01-01T00:00:00.000Z",
+    },
+  }).returning({ id: orders.id });
+  return { orderId: order!.id, guestSessionId: guestSession!.id };
 }
 
 async function sendSignedEvent(
@@ -99,6 +127,9 @@ test("letter-order payment webhook is bound to its stored Checkout Session and i
     expect(mismatchedSession.status()).toBe(200);
     const [pendingOrder] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId)).limit(1);
     expect(pendingOrder?.status).toBe("pending_payment");
+    const beforePayment = await db.select({ orderId: orderConfirmationOutbox.orderId })
+      .from(orderConfirmationOutbox).where(eq(orderConfirmationOutbox.orderId, orderId));
+    expect(beforePayment).toHaveLength(0);
 
     const completed = await sendSignedEvent(request, "checkout.session.completed", session);
     const duplicate = await sendSignedEvent(request, "checkout.session.async_payment_succeeded", session);
@@ -107,11 +138,51 @@ test("letter-order payment webhook is bound to its stored Checkout Session and i
     const [paidOrder] = await db.select({ status: orders.status, paidAt: orders.paidAt }).from(orders).where(eq(orders.id, orderId)).limit(1);
     expect(paidOrder?.status).toBe("paid");
     expect(paidOrder?.paidAt).toBeTruthy();
+    const confirmations = await db.select({
+      recipientEmail: orderConfirmationOutbox.recipientEmail,
+      locale: orderConfirmationOutbox.locale,
+    }).from(orderConfirmationOutbox).where(eq(orderConfirmationOutbox.orderId, orderId));
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]).toMatchObject({ recipientEmail: user.email, locale: "nl" });
     const paidNotifications = await db.select({ id: notifications.id }).from(notifications)
       .where(and(eq(notifications.userId, user.id), eq(notifications.kind, "order_paid")));
     expect(paidNotifications).toHaveLength(1);
   } finally {
     await db.delete(users).where(eq(users.id, user.id));
+  }
+});
+
+test("paid guest orders enqueue one localized confirmation to the guest sender email", async ({ request }) => {
+  test.skip(!localDatabase || !webhookSecret || process.env.RUN_LOCAL_STRIPE_WEBHOOK_E2E !== "1" || !process.env.DATABASE_URL,
+    "Requires the isolated DB and explicit local synthetic-webhook mode");
+  const sessionId = `cs_test_${randomUUID()}`;
+  const purchaserEmail = `guest-${randomUUID()}@example.invalid`;
+  const { orderId, guestSessionId } = await createSyntheticGuestOrder(purchaserEmail, sessionId);
+  const session = {
+    id: sessionId,
+    object: "checkout.session",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    payment_method_types: ["card"],
+    metadata: { orderId, guestSessionId, kind: "letter", locale: "de" },
+  };
+
+  try {
+    const completed = await sendSignedEvent(request, "checkout.session.completed", session);
+    const duplicate = await sendSignedEvent(request, "checkout.session.async_payment_succeeded", session);
+    expect(completed.status()).toBe(200);
+    expect(duplicate.status()).toBe(200);
+
+    const confirmations = await db.select({
+      recipientEmail: orderConfirmationOutbox.recipientEmail,
+      locale: orderConfirmationOutbox.locale,
+    }).from(orderConfirmationOutbox).where(eq(orderConfirmationOutbox.orderId, orderId));
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0]).toMatchObject({ recipientEmail: purchaserEmail, locale: "de" });
+  } finally {
+    await db.delete(orders).where(eq(orders.id, orderId));
+    await db.delete(guestOrderSessions).where(eq(guestOrderSessions.id, guestSessionId));
   }
 });
 
@@ -138,6 +209,9 @@ test("failed letter payments stay failed until a matching late success arrives, 
     expect(duplicateFailure.status()).toBe(200);
     let [order] = await db.select({ status: orders.status, paidAt: orders.paidAt }).from(orders).where(eq(orders.id, orderId)).limit(1);
     expect(order).toMatchObject({ status: "failed", paidAt: null });
+    const beforeSuccess = await db.select({ orderId: orderConfirmationOutbox.orderId })
+      .from(orderConfirmationOutbox).where(eq(orderConfirmationOutbox.orderId, orderId));
+    expect(beforeSuccess).toHaveLength(0);
 
     const lateSuccess = await sendSignedEvent(request, "checkout.session.async_payment_succeeded", { ...session, payment_status: "paid" });
     const duplicateSuccess = await sendSignedEvent(request, "checkout.session.completed", { ...session, payment_status: "paid" });
@@ -146,6 +220,9 @@ test("failed letter payments stay failed until a matching late success arrives, 
     [order] = await db.select({ status: orders.status, paidAt: orders.paidAt }).from(orders).where(eq(orders.id, orderId)).limit(1);
     expect(order?.status).toBe("paid");
     expect(order?.paidAt).toBeTruthy();
+    const confirmations = await db.select({ orderId: orderConfirmationOutbox.orderId })
+      .from(orderConfirmationOutbox).where(eq(orderConfirmationOutbox.orderId, orderId));
+    expect(confirmations).toHaveLength(1);
     const paidNotifications = await db.select({ id: notifications.id }).from(notifications)
       .where(and(eq(notifications.userId, user.id), eq(notifications.kind, "order_paid")));
     expect(paidNotifications).toHaveLength(1);

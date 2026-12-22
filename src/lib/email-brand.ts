@@ -26,10 +26,12 @@ export function brandEmailHtml(input: {
   title: string;
   paragraphs: string[];
   note?: string;
+  locale?: "nl" | "de";
 }): string {
   const note = input.note ?? "PostAI";
+  const locale = input.locale === "de" ? "de" : "nl";
   return `<!doctype html>
-<html lang="nl">
+<html lang="${locale}">
 <body style="margin:0;padding:0;background:#f4f5fb;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(input.title)}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5fb;padding:24px 12px;">
