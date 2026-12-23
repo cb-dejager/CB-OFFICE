@@ -246,24 +246,28 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
 async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
   const edit = page.locator(`#${idPrefix}-edit`);
   const input = page.locator(`#${idPrefix}-input`);
+  const inputVisible = async () => input.isVisible().catch(() => false);
   // In CI dev mode the SSR button paints long before React hydrates; clicking
-  // before hydration is a no-op, so wait until React owns the button.
-  await expect.poll(
-    () => edit.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps"))).catch(() => false),
-    { timeout: 60_000 },
-  ).toBe(true);
-  const strategies: Array<() => Promise<void>> = [
-    () => edit.click({ timeout: 3000 }),
-    async () => { await edit.focus({ timeout: 3000 }); await page.keyboard.press("Enter"); },
-    () => edit.dispatchEvent("click"),
-    () => edit.click({ force: true, timeout: 3000 }),
-  ];
-  for (const act of strategies) {
-    if (await input.isVisible().catch(() => false)) return;
-    await act().catch(() => undefined);
-    await input.waitFor({ state: "visible", timeout: 2500 }).catch(() => undefined);
+  // before hydration is a no-op. Loop until the button is React-owned, try to
+  // open the editor, and verify — within a generous budget for slow runners.
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (await inputVisible()) return;
+    const hydrated = await edit
+      .evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))
+      .catch(() => false);
+    if (hydrated) {
+      await edit.click({ timeout: 3000 }).catch(() => undefined);
+      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+      await edit.focus({ timeout: 3000 }).catch(() => undefined);
+      await page.keyboard.press("Enter").catch(() => undefined);
+      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+      await edit.dispatchEvent("click").catch(() => undefined);
+      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+    }
+    await page.waitForTimeout(1000);
   }
-  await expect(input).toBeVisible({ timeout: 5000 });
+  await expect(input).toBeVisible({ timeout: 30_000 });
 }
 
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {

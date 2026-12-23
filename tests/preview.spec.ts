@@ -52,10 +52,10 @@ async function restrictedFrame(page: Page, route: "/" | "/admin" | "/login", tab
  * mode) a fill/click in that gap is silently lost because controlled inputs reset
  * and handlers are not attached yet. Wait until React owns the element.
  */
-async function waitForHydrated(locator: Locator) {
+async function waitForHydrated(locator: Locator, timeout = 30_000) {
   await expect.poll(
     () => locator.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps"))).catch(() => false),
-    { timeout: 30_000 },
+    { timeout },
   ).toBe(true);
 }
 
@@ -170,7 +170,7 @@ test("demo signs in from home without cookies or browser storage and loads prote
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
   const frame = await restrictedFrame(page, "/");
-  await waitForHydrated(frame.getByRole("button", { name: "Probeer de demo", exact: true }));
+  await waitForHydrated(frame.getByRole("button", { name: "Probeer de demo", exact: true }), 90_000);
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();
   await expect(frame.getByText("Welkom terug, Jan")).toBeVisible({ timeout: 30_000 });
   const workspaceNav = frame.getByRole("navigation", { name: "Menu" });
