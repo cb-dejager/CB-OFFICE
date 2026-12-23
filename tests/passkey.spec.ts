@@ -67,7 +67,7 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await dialog.getByRole("button", { name: "Opslaan", exact: true }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Hallo, Sanne" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welkom terug, Sanne" })).toBeVisible();
     // Authenticators can report multiple transports; preserve them as separate values.
     const pool = new Pool({ connectionString: testDatabaseUrl() });
     try {
@@ -89,7 +89,7 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await expect(loginButton).toBeEnabled();
     await loginButton.click();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Hallo, Sanne" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welkom terug, Sanne" })).toBeVisible();
   } finally {
     await cdp
       .send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
