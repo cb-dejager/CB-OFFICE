@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, BookOpenText, Eye, FilePlus2, Search, ShieldCheck } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, ArrowRight, BookOpenText, CheckCircle2, Eye, FilePlus2, Search, ShieldCheck } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
 import { useToast } from "@/components/ui/toast";
-import { Badge, Button, Card, CountryBadge, Input, PageHeader, Select } from "@/components/ui";
+import { Badge, Button, Card, CountryBadge, Input, PageHeader } from "@/components/ui";
 import { CountryFlag } from "@/components/ui/flags";
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
 import { SenderSelect } from "@/components/profiles/sender-select";
@@ -40,17 +41,23 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
   const letterLink = useLetterLink(senders.selectedKey);
 
   const [query, setQuery] = useState("");
-  const [country, setCountry] = useState<"all" | Country>("all");
-  const [category, setCategory] = useState<"all" | TemplateCategory>("all");
+  const [flowStep, setFlowStep] = useState<"country" | "category" | "results">("country");
+  const [country, setCountry] = useState<"all" | Country | null>(null);
+  const [category, setCategory] = useState<TemplateCategory | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<LetterTemplate | null>(null);
   const [creatingId, setCreatingId] = useState<string | null>(null);
-  const [introStep, setIntroStep] = useState<0 | 1>(0);
+
+  const today = formatLetterDate();
+  const reducedMotion = useReducedMotion();
+  const availableCategories = useMemo(() => Array.from(new Set(
+    LETTER_TEMPLATES.filter((template) => !country || country === "all" || template.country === country).map((template) => template.category),
+  )), [country]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return LETTER_TEMPLATES.filter((template) => {
-      if (country !== "all" && template.country !== country) return false;
-      if (category !== "all" && template.category !== category) return false;
+      if (country && country !== "all" && template.country !== country) return false;
+      if (category && template.category !== category) return false;
       if (!needle) return true;
       return [
         template.name.nl,
@@ -61,71 +68,6 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
       ].some((value) => value.toLowerCase().includes(needle));
     });
   }, [query, country, category]);
-
-  const showIntro = country === "all" && category === "all";
-  if (showIntro) {
-    const countries: Country[] = ["NL", "DE"];
-    const categories = Object.keys(CATEGORY_LABEL) as TemplateCategory[];
-    const countryName = (code: Country) => (code === "NL" ? "Nederland" : "Deutschland");
-    return (
-      <section className="mx-auto max-w-2xl space-y-7 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-10">
-        {introStep === 0 ? (
-          <>
-            <div className="space-y-2 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent">{t("tpl.intro.step", { step: 1 })}</p>
-              <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t("tpl.intro.countryTitle")}</h2>
-              <p className="text-sm leading-relaxed text-mute">{t("tpl.intro.countryHelp")}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {countries.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => { setCountry(code); setIntroStep(1); }}
-                  className="flex min-h-20 items-center gap-4 rounded-2xl border border-line bg-paper p-5 text-left transition hover:border-accent hover:bg-brand-50"
-                >
-                  <CountryFlag country={code} size="md" />
-                  <span className="text-lg font-semibold text-ink">{countryName(code)}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="space-y-2 text-center">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent">{t("tpl.intro.step", { step: 2 })}</p>
-              <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t("tpl.intro.categoryTitle")}</h2>
-              <p className="text-sm leading-relaxed text-mute">{t("tpl.intro.categoryHelp", { country: countryName(country as Country) })}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {categories.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setCategory(key)}
-                  className="rounded-2xl border border-line bg-paper p-4 text-left text-base font-semibold text-ink transition hover:border-accent hover:bg-brand-50"
-                >
-                  {t(CATEGORY_LABEL[key])}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setCategory("all")}
-                className="rounded-2xl border border-dashed border-line-strong bg-white p-4 text-left text-base font-semibold text-mute transition hover:border-ink"
-              >
-                {t("common.all")}
-              </button>
-            </div>
-            <button type="button" onClick={() => setIntroStep(0)} className="mx-auto block text-sm font-semibold text-accent underline">
-              {t("guestOrder.action.previous")}
-            </button>
-          </>
-        )}
-      </section>
-    );
-  }
-
-  const today = formatLetterDate();
 
   async function applyTemplate(template: LetterTemplate) {
     setCreatingId(template.id);
@@ -177,6 +119,17 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
       }
     : null;
 
+  if (flowStep !== "results") return <TemplateChooser
+    step={flowStep}
+    country={country}
+    categories={availableCategories}
+    categoryLabel={CATEGORY_LABEL}
+    reducedMotion={Boolean(reducedMotion)}
+    onCountry={(selected) => { setCountry(selected); setCategory(null); setFlowStep("category"); }}
+    onCategory={(selected) => { setCategory(selected); setFlowStep("results"); }}
+    onBack={() => setFlowStep("country")}
+  />;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -196,8 +149,16 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
         }
       />
 
-      <Card className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,0.8fr)_minmax(0,1fr)] lg:items-center">
+      <Card className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setFlowStep("country")}>
+            {t("tpl.changeCountry")}: {country === "all" ? t("tpl.countryBoth") : t(country === "NL" ? "common.country.NL" : "common.country.DE")}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setFlowStep("category")}>
+            {t("tpl.changeCategory")}: {category ? t(CATEGORY_LABEL[category]) : t("common.all")}
+          </Button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 md:items-center">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <Input
@@ -208,41 +169,6 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
               aria-label={t("common.search")}
             />
           </div>
-
-          <div className="inline-flex w-fit rounded-full border border-line-strong bg-canvas p-0.5 text-xs font-semibold" role="group" aria-label={t("field.country")}>
-            {(["all", "NL", "DE"] as const).map((code) => {
-              const title = code === "all" ? t("common.all") : code === "NL" ? "Nederland" : "Deutschland";
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={country === code}
-                  aria-label={title}
-                  title={title}
-                  onClick={() => setCountry(code)}
-                  className={`inline-flex cursor-pointer items-center justify-center rounded-full px-3 py-1.5 transition ${
-                    country === code ? "bg-graphite text-white shadow-xs" : "text-mute hover:text-ink"
-                  }`}
-                >
-                  {code === "all" ? t("common.all") : <CountryFlag country={code} size="sm" />}
-                </button>
-              );
-            })}
-          </div>
-
-          <Select
-            aria-label={t("field.category")}
-            value={category}
-            onChange={(event) => setCategory(event.target.value as "all" | TemplateCategory)}
-          >
-            <option value="all">{t("common.all")}</option>
-            {(Object.keys(CATEGORY_LABEL) as TemplateCategory[]).map((key) => (
-              <option key={key} value={key}>
-                {t(CATEGORY_LABEL[key])}
-              </option>
-            ))}
-          </Select>
-
           <SenderSelect
             options={senders.options}
             value={senders.selectedKey}
@@ -313,6 +239,155 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
         letter={previewLetter}
         fileName={`sjabloon-${slugify(previewTemplate?.id ?? "brief")}.pdf`}
       />
+    </div>
+  );
+}
+
+type TemplateChooserProps = {
+  step: "country" | "category";
+  country: "all" | Country | null;
+  categories: TemplateCategory[];
+  categoryLabel: Record<TemplateCategory, MessageKey>;
+  reducedMotion: boolean;
+  onCountry: (country: "all" | Country) => void;
+  onCategory: (category: TemplateCategory | null) => void;
+  onBack: () => void;
+};
+
+function TemplateChooser({
+  step,
+  country,
+  categories,
+  categoryLabel,
+  reducedMotion,
+  onCountry,
+  onCategory,
+  onBack,
+}: TemplateChooserProps) {
+  const { t } = useI18n();
+  const selectedCountry = country ?? "all";
+  const countryChoices: Array<{
+    value: "NL" | "DE" | "all";
+    label: string;
+    description: string;
+  }> = [
+    { value: "NL", label: t("common.country.NL"), description: t("tpl.countryNLText") },
+    { value: "DE", label: t("common.country.DE"), description: t("tpl.countryDEText") },
+    { value: "all", label: t("tpl.countryBoth"), description: t("tpl.countryBothText") },
+  ];
+  const templateCount = (selectedCategory: TemplateCategory | null) => LETTER_TEMPLATES.filter((template) =>
+    (selectedCountry === "all" || template.country === selectedCountry)
+    && (!selectedCategory || template.category === selectedCategory),
+  ).length;
+  const stepNumber = step === "country" ? 1 : 2;
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        {step === "category" ? (
+          <Button variant="ghost" size="sm" onClick={onBack} icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}>
+            {t("common.back")}
+          </Button>
+        ) : <span />}
+        <span className="text-xs font-semibold text-mute">{t("tpl.stepIndicator", { step: stepNumber })}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={1} aria-valuemax={2} aria-valuenow={stepNumber} aria-label={t(step === "country" ? "tpl.stepCountry" : "tpl.stepCategory")}>
+        <motion.div
+          className="h-full rounded-full bg-accent"
+          initial={false}
+          animate={{ width: step === "country" ? "50%" : "100%" }}
+          transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeOut" }}
+        />
+      </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.section
+          key={step}
+          aria-labelledby="template-chooser-title"
+          initial={reducedMotion ? false : { opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: reducedMotion ? 0 : -12 }}
+          transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
+        >
+          <Card className="overflow-hidden p-5 sm:p-8">
+            <p className="eyebrow">{t("tpl.title")}</p>
+            <h1 id="template-chooser-title" className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              {t(step === "country" ? "tpl.chooseCountryTitle" : "tpl.chooseCategoryTitle")}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
+              {t(step === "country" ? "tpl.chooseCountryText" : "tpl.chooseCategoryText")}
+            </p>
+
+            {step === "country" ? (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {countryChoices.map((choice) => (
+                  <button
+                    key={choice.value}
+                    type="button"
+                    aria-pressed={country === choice.value}
+                    onClick={() => onCountry(choice.value)}
+                    className={`group flex min-h-32 w-full flex-col rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${
+                      country === choice.value
+                        ? "border-accent bg-accent-soft shadow-[0_0_0_2px_#6f42ec1a]"
+                        : "border-line bg-white hover:border-accent/60 hover:bg-paper"
+                    }`}
+                  >
+                    <span className="flex w-full items-center justify-between gap-3">
+                      <span className="flex items-center gap-3 text-base font-semibold text-ink">
+                        {choice.value === "all" ? (
+                          <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                            <CountryFlag country="NL" size="md" />
+                            <CountryFlag country="DE" size="md" />
+                          </span>
+                        ) : <CountryFlag country={choice.value} size="md" />}
+                        {choice.label}
+                      </span>
+                      {country === choice.value ? <CheckCircle2 className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" /> : <ArrowRight className="h-4 w-4 shrink-0 text-mute transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden="true" />}
+                    </span>
+                    <span className="mt-3 text-sm leading-relaxed text-mute">{choice.description}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => onCategory(null)}
+                  className="group flex min-h-28 w-full items-center justify-between gap-4 rounded-2xl border border-dashed border-accent/50 bg-accent-soft/50 p-4 text-left transition hover:border-accent hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:col-span-2"
+                >
+                  <span>
+                    <span className="block text-base font-semibold text-ink">{t("tpl.allCategories")}</span>
+                    <span className="mt-1 block text-sm text-mute">{t("tpl.allCategoriesText")}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    <span className="text-xs font-semibold text-mute">{t("tpl.templatesCount", { count: templateCount(null) })}</span>
+                    <ArrowRight className="h-4 w-4 text-accent" aria-hidden="true" />
+                  </span>
+                </button>
+                {categories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => onCategory(category)}
+                    className="group flex min-h-28 w-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-4 text-left transition hover:border-accent/60 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                  >
+                    <span className="flex min-w-0 items-start gap-3">
+                      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-canvas text-ink-2 transition group-hover:bg-accent-soft group-hover:text-accent">
+                        <BookOpenText className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink">{t(categoryLabel[category])}</span>
+                        <span className="mt-1 block text-xs text-mute">{t("tpl.templatesCount", { count: templateCount(category) })}</span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-mute transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        </motion.section>
+      </AnimatePresence>
     </div>
   );
 }

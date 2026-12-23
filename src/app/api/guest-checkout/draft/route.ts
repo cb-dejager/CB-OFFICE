@@ -30,6 +30,10 @@ const addressUpdateSchema = z.object({
   sender: guestDraftDataSchema.shape.sender,
   recipient: guestDraftDataSchema.shape.recipient,
 }).strict();
+const uploadIdentitySchema = z.object({
+  senderName: z.string().max(120).optional().default(""),
+  senderCountry: z.enum(["NL", "DE"]).optional().default("DE"),
+}).strict();
 
 export async function GET() {
   const access = await createOrReadGuestSessionForRead();
@@ -67,11 +71,23 @@ export async function POST(req: Request) {
     return apiError("invalid_input", 400);
   }
 
+  const identityInput = uploadIdentitySchema.safeParse({
+    ...(upload.form.has("senderName") ? { senderName: upload.form.get("senderName") } : {}),
+    ...(upload.form.has("senderCountry") ? { senderCountry: upload.form.get("senderCountry") } : {}),
+  });
+  if (!identityInput.success || upload.form.getAll("senderName").length > 1 || upload.form.getAll("senderCountry").length > 1) return apiError("invalid_input", 422);
+  const initialData = emptyGuestDraftData();
+  initialData.sender.name = identityInput.data.senderName.trim();
+  initialData.sender.country = identityInput.data.senderCountry;
+  initialData.recipient.country = identityInput.data.senderCountry;
+  const initialDataValidation = guestDraftDataSchema.safeParse(initialData);
+  if (!initialDataValidation.success) return apiError("invalid_input", 422);
+
   let encryptedPdfData: Buffer;
   let encryptedData: string;
   try {
     encryptedPdfData = encryptDocumentBytes(upload.bytes);
-    encryptedData = encodeGuestDraftData(emptyGuestDraftData());
+    encryptedData = encodeGuestDraftData(initialDataValidation.data);
   } catch {
     return apiError("document_encryption_not_configured", 503);
   }
@@ -121,7 +137,7 @@ export async function POST(req: Request) {
     pageCount: result.draft.pageCount,
     sha256: result.draft.sha256,
     revision: result.revision,
-    ...guestDraftDataForClient(emptyGuestDraftData()),
+    ...guestDraftDataForClient(initialDataValidation.data),
     text: parsedPdf.text,
     inspection: parsedPdf.inspection,
   }, { status: 201, headers: privateHeaders });

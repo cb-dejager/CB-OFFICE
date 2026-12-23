@@ -401,6 +401,7 @@ export function LetterDetail({ id, initialProfileId }: { id: string; initialProf
                     idPrefix="detail-form-recipient"
                     className="sm:col-span-2"
                     label={t("field.recipientAddress")}
+                    country={senders.activeProfile.country}
                     value={{ name: draft.recipientName, line1: draft.recipientLine1, line2: draft.recipientLine2 }}
                     onChange={(next) =>
                       setDraft({ ...draft, recipientName: next.name, recipientLine1: next.line1, recipientLine2: next.line2 })
@@ -414,7 +415,7 @@ export function LetterDetail({ id, initialProfileId }: { id: string; initialProf
                 <FormFieldsEditor fields={fields} onChange={setFields} disabled={busy !== null} />
               </>
             ) : (
-              <LetterFields value={draft} onChange={setDraft} disabled={busy !== null} />
+              <LetterFields value={draft} onChange={setDraft} disabled={busy !== null} country={senders.activeProfile.country} />
             )}
           </Card>
 

@@ -4,7 +4,7 @@ import type { ChangeEvent } from "react";
 import { useI18n } from "@/i18n/provider";
 import { Field, Input, Textarea } from "@/components/ui";
 import { RecipientAddress } from "@/components/ui/recipient-address";
-import type { LetterContent } from "@/lib/types";
+import type { Country, LetterContent } from "@/lib/types";
 import { BODY_SOFT_LIMIT_CHARS } from "@/lib/letters/layout";
 
 /** Editable DIN 5008 text blocks. Fully controlled, so the live preview updates instantly. */
@@ -12,10 +12,12 @@ export function LetterFields({
   value,
   onChange,
   disabled = false,
+  country = "DE",
 }: {
   value: LetterContent;
   onChange: (next: LetterContent) => void;
   disabled?: boolean;
+  country?: Country;
 }) {
   const { t } = useI18n();
 
@@ -33,6 +35,7 @@ export function LetterFields({
           idPrefix="recipient"
           className="sm:col-span-2"
           label={t("field.recipientAddress")}
+          country={country}
           value={{ name: value.recipientName, line1: value.recipientLine1, line2: value.recipientLine2 }}
           onChange={(next) =>
             onChange({ ...value, recipientName: next.name, recipientLine1: next.line1, recipientLine2: next.line2 })

@@ -10,9 +10,8 @@ export type Country = "NL" | "DE";
 
 /** Dutch 1234 AB / 1234AB or German 12345 postcode, captured with the rest of the locality line. */
 const POSTAL_RE = /^(?:([1-9]\d{3}\s?[A-Z]{2})|((\d{5})))\s+(.+)$/i;
-/** Loose match used while collecting hint lines. */
-const POSTAL_LINE_RE = /\b(?:[1-9]\d{3}\s?[A-Z]{2}|\d{5})\b/i;
-const LABEL_RE = /^(?:absender|empf[aä]nger|sender|recipient|verzender|ontvanger)\s*:/i;
+/** A new sender or recipient label ends the current candidate block. */
+const LABEL_RE = /^(?:absender|afzender|empf[aä]nger|sender|recipient|verzender|ontvanger)\s*:/i;
 
 export function countryFromPostcode(postalCode: string | null | undefined): Country | null {
   if (!postalCode) return null;
@@ -25,6 +24,8 @@ export type AddressHints = { sender: string | null; recipient: string | null };
 
 export function labelledAddressHints(text: string): AddressHints {
   const lines = text.replace(/\r\n?/g, "\n").split("\n").map((line) => line.trim());
+  const postalCityLine = (line: string) =>
+    /(?:\b\d{5}\s+\S|\b\d{4}\s?[A-Z]{2}\s+\S)/i.test(line);
   const find = (label: RegExp): string | null => {
     const matches = lines.flatMap((line, index) => (label.test(line) ? [index] : []));
     if (matches.length !== 1) return null;
@@ -35,14 +36,14 @@ export function labelledAddressHints(text: string): AddressHints {
       const line = lines[i];
       if (!line || LABEL_RE.test(line)) break;
       parts.push(line);
-      if (POSTAL_LINE_RE.test(line)) break;
+      if (postalCityLine(line)) break;
     }
-    // Require a postcode and at least name, street and city lines.
-    if (parts.length < 3 || !POSTAL_LINE_RE.test(parts[parts.length - 1])) return null;
+    // Require a labelled, complete-looking address; the result remains a user-verified hint.
+    if (parts.length < 3 || !postalCityLine(parts[parts.length - 1])) return null;
     return parts.join("\n");
   };
   return {
-    sender: find(/^(?:absender|sender|verzender)\s*:/i),
+    sender: find(/^(?:absender|afzender|sender|verzender)\s*:/i),
     recipient: find(/^(?:empf[aä]nger|recipient|ontvanger)\s*:/i),
   };
 }
