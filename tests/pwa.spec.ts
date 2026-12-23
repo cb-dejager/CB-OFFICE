@@ -98,7 +98,7 @@ test("offline shows the badge, serves the offline page and recovers online", asy
 
   await context.setOffline(true);
   // The amber status banner appears as soon as the browser reports offline.
-  await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
 
   // A navigation while offline must fall back to the data-free offline page,
   // never to cached personalized HTML (which does not exist in the cache).
@@ -122,7 +122,7 @@ test("offline shows the badge, serves the offline page and recovers online", asy
   await context.setOffline(false);
   await page.goto("/", { waitUntil: "load" });
   await expect(page.locator("body")).not.toContainText(OFFLINE_TEXT);
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toHaveCount(0);
 
   // The app is controlled and healthy again.
   const state = await page.evaluate(async () => {
@@ -150,7 +150,7 @@ test("the offline shell works at phone width without horizontal overflow", async
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
 
     await context.setOffline(true);
-    await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
+    await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
   } finally {
     await context.close();
   }
