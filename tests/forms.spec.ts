@@ -246,7 +246,17 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
 async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
   const edit = page.locator(`#${idPrefix}-edit`);
   const input = page.locator(`#${idPrefix}-input`);
+  const nameInput = page.locator(`#${idPrefix}-name`);
+  const pasteToggle = page.getByRole("button", { name: "Of plak het volledige adres" });
   const inputVisible = async () => input.isVisible().catch(() => false);
+  // The editor opens structured fields (name / country / address lookup); the
+  // free-text paste area these tests fill sits behind the paste toggle.
+  const openPasteArea = async () => {
+    const opened = await nameInput.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false);
+    if (!opened) return false;
+    await pasteToggle.click({ timeout: 3000 }).catch(() => undefined);
+    return input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false);
+  };
   // In CI dev mode the SSR button paints long before React hydrates; clicking
   // before hydration is a no-op. Loop until the button is React-owned, try to
   // open the editor, and verify — within a generous budget for slow runners.
@@ -258,12 +268,12 @@ async function openAddressEditor(page: import("@playwright/test").Page, idPrefix
       .catch(() => false);
     if (hydrated) {
       await edit.click({ timeout: 3000 }).catch(() => undefined);
-      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+      if (await openPasteArea()) return;
       await edit.focus({ timeout: 3000 }).catch(() => undefined);
       await page.keyboard.press("Enter").catch(() => undefined);
-      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+      if (await openPasteArea()) return;
       await edit.dispatchEvent("click").catch(() => undefined);
-      if (await input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) return;
+      if (await openPasteArea()) return;
     }
     await page.waitForTimeout(1000);
   }
@@ -290,8 +300,8 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#guest-first-name")).toBeVisible();
 });
 
 test("public free tool: no account needed, nothing stored, per-visitor rate limit", async ({ request }) => {
@@ -449,13 +459,14 @@ test("dashboard form filler can start from a built-in form and send it by post",
   await page.waitForURL("**/generator**", { timeout: 20000 });
   await page.getByRole("tab", { name: "Formulier invullen" }).click();
   await page.getByRole("button", { name: "Autoschade melden" }).click();
-  await expect(page.locator("#print-area")).toContainText("Schadenmeldung");
+  // The A4 preview mounts #print-area only after its async layout pass.
+  await expect(page.locator("#print-area")).toContainText("Schadenmeldung", { timeout: 30_000 });
   await expect(page.locator("#print-area")).toContainText("Jan de Vries");
 
   // Wizard navigation: back to the upload view and forward to the review again.
   await page.getByRole("button", { name: "Terug", exact: true }).click();
   await page.getByRole("button", { name: "Volgende: resultaat controleren", exact: true }).click();
-  await expect(page.locator("#print-area")).toContainText("Schadenmeldung");
+  await expect(page.locator("#print-area")).toContainText("Schadenmeldung", { timeout: 30_000 });
 
   // Fill the recipient through the compact single-field address editor, then continue
   // to the paid postal checkout.
@@ -469,7 +480,7 @@ test("dashboard form filler can start from a built-in form and send it by post",
     await expect(page.locator("#form-recipient-display")).toContainText("52064 Aachen");
   }
   await page.getByRole("button", { name: "Laten versturen" }).click();
-  await expect(page).toHaveURL(/\/checkout/);
+  await expect(page).toHaveURL(/\/checkout/, { timeout: 30_000 });
   await expect(page.getByText("Aangetekend", { exact: false }).first()).toBeVisible();
 });
 

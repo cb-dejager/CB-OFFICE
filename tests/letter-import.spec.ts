@@ -437,10 +437,10 @@ test("signed-in PDF preview continues to guest checkout with the same uploaded o
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Verder met deze PDF bestellen" }).click();
   await expect(page).toHaveURL(`${baseURL}/bestellen`, { timeout: 60_000 });
-  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "Controleer het originele document" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Controleer het originele document" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Stappen voor je bestelling" }).getByRole("listitem")).toHaveCount(5);
+  await expect(page.locator(".guest-flow-progress li")).toHaveCount(6);
+  await expect(page.locator('.guest-flow-progress li[aria-current="step"]')).toHaveAttribute("aria-label", "3. Voorbeeld");
 });
 
 test("PDF standard fonts and licence files are same-origin allowlisted assets", async ({ request }) => {

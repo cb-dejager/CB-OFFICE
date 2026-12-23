@@ -9,16 +9,31 @@ const PNG_1PX = Buffer.from(
   "base64",
 );
 
+async function waitForHydrated(page: import("@playwright/test").Page, selector: string) {
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(selector)
+          .evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))
+          .catch(() => false),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+}
+
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/login", { waitUntil: "load" });
-  // Best-effort hydration wait: never hang the test on a dev-server hiccup,
-  // but give React time to attach the submit handler before clicking.
-  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => undefined);
+  // Filling before React hydrates loses the value (controlled inputs re-render
+  // empty and the submit stays disabled), so wait for hydration first.
+  await waitForHydrated(page, "#auth-email");
   await page.locator("#auth-email").fill("demo@postai.app");
   await page.locator("form button[type=submit]").click();
+  await waitForHydrated(page, "#auth-password");
   await page.locator("#auth-password").fill("demo1234");
+  await expect(page.locator("form button[type=submit]")).toBeEnabled();
   await page.locator("form button[type=submit]").click();
-  await expect(page).toHaveURL(/\/mijn-post/);
+  await expect(page).toHaveURL(/\/mijn-post/, { timeout: 30_000 });
 }
 
 async function fileReport(

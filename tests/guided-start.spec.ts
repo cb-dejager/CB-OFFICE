@@ -93,7 +93,7 @@ test("signed-in start opens the PDF preview with an explicit continuation to gue
   // Compile /bestellen (including the wizard's client chunks) in the browser before
   // the click transition; a plain request does not build client JS in dev mode.
   await page.goto("/bestellen");
-  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 60_000 });
   await page.goto("/start");
   await acceptCookies(page);
   const alternatives = page.locator(".guided-choice");
@@ -102,7 +102,7 @@ test("signed-in start opens the PDF preview with an explicit continuation to gue
   await expect(alternatives.nth(2)).toContainText("Wij printen hem en geven hem af bij de post");
   await alternatives.nth(2).click();
   await expect(page).toHaveURL(/\/bestellen$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 30_000 });
 });
 
 test("German copy and mobile tabs keep the direct PDF order visible", async ({ page }) => {

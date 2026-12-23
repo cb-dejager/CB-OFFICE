@@ -169,11 +169,12 @@ test("demo signs in from home without cookies or browser storage and loads prote
 
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
-  // Compile the landing page's client chunks in this top-level page first: inside
+  // Compile the login page's client chunks in this top-level page first: inside
   // the restricted iframe, first-hit dev compiles can keep reloading the document
-  // before hydration ever completes.
-  await page.goto("/");
-  const frame = await restrictedFrame(page, "/");
+  // before hydration ever completes. (The landing page no longer carries the demo
+  // button; the embedded order wizard replaced the hero.)
+  await page.goto("/login");
+  const frame = await restrictedFrame(page, "/login");
   await waitForHydrated(frame.getByRole("button", { name: "Probeer de demo", exact: true }), 90_000);
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();
   await expect(frame.getByText("Welkom terug, Jan")).toBeVisible({ timeout: 30_000 });
@@ -186,16 +187,16 @@ test("demo signs in from home without cookies or browser storage and loads prote
   await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible({ timeout: 30_000 });
   await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
-  await expect(frame.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
-  await expect(frame.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(frame.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 20_000 });
+  await expect(frame.locator("#guest-first-name")).toBeVisible();
   expect(errors.map((error) => error.name)).toEqual([]);
 });
 
-test("mobile navigation and public example work without authentication", async ({ page }) => {
+test("mobile navigation works without authentication", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  const publicHeading = page.getByRole("heading", { level: 1 });
+  const publicHeading = page.getByRole("heading", { name: "Hoe mogen we je noemen?" });
   const officialLogo = page.locator('header a[aria-label="CollaBrains PostAI"] img');
   for (const [width, height] of [[320, 720], [375, 812], [768, 1024], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -205,28 +206,11 @@ test("mobile navigation and public example work without authentication", async (
   }
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(officialLogo).toHaveAttribute("src", /collabrains-logo[.]png/);
-  await page.getByRole("button", { name: "Bekijk voorbeeldbrief" }).click();
-  await expect(page.locator('[role="dialog"] #print-area')).toBeVisible();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Afdrukken", exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(dialog.getByRole("button", { name: "Download Print-PDF" })).toBeInViewport({ ratio: 1 });
-  await page.emulateMedia({ media: "print" });
-  const address = await page.locator('[data-block="address"]').first().evaluate((el) => {
-    // The inline DIN layout uses physical millimetres; viewport coordinates are
-    // shifted by the browser's current scroll position when print media is active.
-    return [Number.parseFloat(el.style.left), Number.parseFloat(el.style.top)];
-  });
-  expect(address[0]).toBeCloseTo(20, 1);
-  expect(address[1]).toBeCloseTo(45, 1);
-  const sample = await page.pdf({ preferCSSPageSize: true });
-  expect(sample.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
-  await page.emulateMedia({ media: "screen" });
-  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Menu openen" }).click();
   await expect(page.locator("#mobile-nav")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("contentinfo").getByRole("link", { name: "Beheer", exact: true }).click();
-  await expect(page.locator("#admin-password")).toBeVisible();
+  await expect(page.locator("#admin-password")).toBeVisible({ timeout: 60_000 });
 });
 
 test("regular login uses the cookie and all main mobile views fit", async ({ page, playwright }) => {
@@ -304,11 +288,11 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
   }
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#guest-first-name")).toBeVisible();
 });
 
-test("temporary user: register, save in memory, generate, registered demo mail and track shipment in a blocked iframe", async ({ page }) => {
+test("temporary user: register, save in memory, generate, registered demo mail and track shipment in a blocked iframe", async ({ page, request }) => {
   // This single flow covers several authenticated routes plus a synthetic checkout in a
   // deliberately restricted iframe, so give it more headroom on slower CI runners.
   test.setTimeout(180_000);
@@ -317,6 +301,28 @@ test("temporary user: register, save in memory, generate, registered demo mail a
   const email = `postai-e2e-${randomUUID()}@example.invalid`;
   const tracking = `DEMO-${randomUUID().slice(0, 8)}`;
   try {
+    // Precompile every route/API this flow touches outside the restricted iframe:
+    // a first-hit dev compile inside the iframe HMR-reloads the document and
+    // drops the in-memory-only session (same guard as the demo-sign-in test).
+    const warmLogin = await request.post("/api/auth/login", {
+      data: { email: "demo@postai.app", password: "demo1234" },
+    });
+    expect(warmLogin.status()).toBe(200);
+    for (const path of ["/", "/dossier", "/profiel", "/start", "/generator", "/checkout", "/bestellingen", "/mijn-post", "/agenda", "/admin", "/login"]) {
+      expect((await request.get(path)).status(), `prewarm ${path}`).toBe(200);
+    }
+    for (const path of [
+      "/api/auth/me",
+      "/api/auth/passkey/status",
+      "/api/notifications",
+      "/api/readiness",
+      "/api/orders",
+      "/api/letters",
+      "/api/deadlines",
+      "/api/profile",
+    ]) {
+      expect((await request.get(path)).status(), `prewarm ${path}`).toBe(200);
+    }
     const frame = await restrictedFrame(page, "/");
     await frame.getByRole("link", { name: "Kies aangetekend" }).click();
     await frame.locator("#auth-name").fill("Voorbeeld Klant");
@@ -332,10 +338,14 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     // The card exposes both its title and description in its accessible name.
     await frame.getByRole("link", { name: "Mijn gegevens" }).click();
     await expect(frame.locator("#fullName")).toHaveValue("Voorbeeld Klant", { timeout: 30_000 });
-    await frame.locator("#street").fill("Voorbeeldweg 1");
     await frame.locator("#country").selectOption("NL");
-    await frame.locator("#postalCode").fill("1234 AB");
-    await frame.locator("#city").fill("Maastricht");
+    // Address is now the structured lookup editor (postcode / house number / street / city).
+    await frame.locator("#profile-address-postcode").fill("1234 AB");
+    // Street before house number: the editor splits "street houseNumber" back
+    // apart, so a lone house number entered first is not recognised as one yet.
+    await frame.locator("#profile-address-street").fill("Voorbeeldweg");
+    await frame.locator("#profile-address-house-number").fill("1");
+    await frame.locator("#profile-address-city").fill("Maastricht");
     await frame.getByRole("button", { name: "Opslaan", exact: true }).click();
     await expect(frame.getByText("Je gegevens zijn opgeslagen")).toBeVisible({ timeout: 30_000 });
     // Return to the letter generator's reply-analyze step (where the sample buttons
