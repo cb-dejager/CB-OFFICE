@@ -129,7 +129,7 @@ test("confirm a scanned deadline and reopen its saved draft with the correct cli
       label: "Dossier Janssen", fullName: "Eva Janssen", street: "Bosweg 12", country: "NL", city: "Venlo", postalCode: "1234 AB",
     } })).json();
     await page.goto(`/generator?profileId=${profile.id}`);
-    await expect(page.getByRole("main").getByRole("combobox", { name: "Afzenderprofiel" })).toHaveValue(profile.id);
+    await expect(page.getByRole("main").getByRole("combobox", { name: "Afzender" })).toHaveValue(profile.id);
     await page.getByRole("button", { name: "Fictief Duits voorbeeld" }).click();
     await page.getByRole("button", { name: "Maak een antwoordvoorstel" }).click();
     await expect(page.locator("blockquote")).toContainText("bis spätestens 15.01.2027");

@@ -148,6 +148,13 @@
       "when": 1797954085251,
       "tag": "0020_marketing_preferences_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797980187197,
+      "tag": "0021_activity_email_log",
+      "breakpoints": true
     }
   ]
 }

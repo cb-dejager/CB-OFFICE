@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowRight,
   BookOpenText,
   Camera,
   Check,
@@ -371,28 +372,31 @@ export function LetterGenerator({
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{t("gen.writeTitle")}</h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{t("gen.writeSubtitle")}</p>
         </div>
-        <Card className="space-y-4 p-5 sm:p-6">
-          <div>
-            <h2 className="text-lg font-bold text-ink">{t("gen.writeCardTitle")}</h2>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-mute">{t("gen.writeCardDescription")}</p>
-          </div>
+        <Card className="space-y-5 p-5 sm:p-6">
+          <Field label={t("gen.writeRecipient")} htmlFor="write-contact">
+            <Select id="write-contact" value={contactId} disabled={busy !== null} onChange={(event) => setContactId(event.target.value)}>
+              <option value="">{t("gen.writeRecipientNone")}</option>
+              {contacts.items.map((contact) => (
+                <option key={contact.id} value={contact.id}>{countryFlagEmoji(contact.country)} {contact.name}</option>
+              ))}
+            </Select>
+          </Field>
           <Button
             size="lg"
             className="w-full sm:w-auto"
             loading={busy === "blank"}
             disabled={!senders.ready || busy !== null}
             onClick={startBlankLetter}
-            icon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
+            icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
           >
-            {t("gen.startBlank")}
+            {t("gen.writeStart")}
           </Button>
         </Card>
-        <p className="text-sm text-mute">
-          {t("gen.replyAlternative")} {" "}
-          <Link href="/generator?mode=letter&intent=reply" className="font-semibold text-accent-deep underline underline-offset-2">
-            {t("gen.title")}
-          </Link>
-        </p>
+        <Link href={templatesHref} className="group flex items-center gap-4 rounded-[1.4rem] border border-line bg-white p-5 transition hover:border-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-accent"><BookOpenText className="size-5" aria-hidden /></span>
+          <span className="min-w-0 flex-1"><span className="block font-bold text-ink">{t("gen.writeTemplateTitle")}</span><span className="mt-1 block text-sm leading-relaxed text-mute">{t("gen.writeTemplateText")}</span></span>
+          <ArrowRight className="size-4 shrink-0 text-mute group-hover:text-accent" aria-hidden />
+        </Link>
       </section>
     );
   }
@@ -640,7 +644,7 @@ export function LetterGenerator({
         </div>
         {step === "upload" ? (
           <WizardNav
-            onBack={() => router.replace("/generator")}
+            onBack={() => router.push("/start")}
             onNext={hasResult ? () => setStep("review") : undefined}
             nextLabel={t("gen.nextResult")}
             nextHidden={!hasResult}

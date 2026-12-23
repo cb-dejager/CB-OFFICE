@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getOrderOutcome, syncCheckoutSession, type CheckoutOutcome } from "@/lib/payments";
-import { UUID_RE } from "@/lib/validation";
+import { resolveCheckoutOutcome } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -11,24 +10,13 @@ export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return apiError("unauthorized", 401);
 
-  const url = new URL(req.url);
-  const sessionId = url.searchParams.get("session_id");
-  const orderId = url.searchParams.get("order");
-  const plan = url.searchParams.get("plan");
-
-  let outcome: CheckoutOutcome = { kind: "unknown" };
-  try {
-    if (sessionId) {
-      outcome = await syncCheckoutSession(sessionId, user.id);
-    } else if (orderId && UUID_RE.test(orderId)) {
-      outcome = await getOrderOutcome(orderId, user.id);
-    } else if (plan === "pro") {
-      outcome = user.plan === "pro" ? { kind: "pro" } : { kind: "unknown" };
-    }
-  } catch (error) {
-    console.error("[checkout outcome] could not verify session", error);
-    outcome = { kind: "unknown" };
-  }
+  const params = new URL(req.url).searchParams;
+  const outcome = await resolveCheckoutOutcome({
+    sessionId: params.get("session_id"),
+    orderId: params.get("order"),
+    plan: params.get("plan"),
+    credits: params.get("credits"),
+  }, user);
 
   return NextResponse.json({ outcome }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -663,3 +663,58 @@ export type ClientProfileRow = typeof clientProfiles.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
 export type ProblemReportRow = typeof problemReports.$inferSelect;
 export type SystemSettingsRow = typeof systemSettings.$inferSelect;
+
+/**
+ * Immutable, always-on audit trail of meaningful user actions. Never contains
+ * secrets, tokens or message bodies; `detail` holds only whitelisted context.
+ */
+export const activityLog = pgTable(
+  "activity_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Stable action code, e.g. "auth.login", "letter.create", "order.create". */
+    action: varchar("action", { length: 60 }).notNull(),
+    /** Whitelisted context only (ids, counts). Never secrets or content. */
+    detail: jsonb("detail").$type<Record<string, unknown> | null>(),
+    /** Best-effort client address; null when not available. */
+    ip: varchar("ip", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("activity_log_created_idx").on(table.createdAt),
+    index("activity_log_user_idx").on(table.userId),
+  ],
+);
+
+/**
+ * Log of sent and (if a mailbox is configured) received emails. Outbound rows
+ * are written only when email delivery is configured; never stores provider
+ * error text beyond a sanitized status/code.
+ */
+export const emailLog = pgTable(
+  "email_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    direction: varchar("direction", { length: 3 }).$type<"in" | "out">().notNull(),
+    kind: varchar("kind", { length: 32 }).notNull().default("out"),
+    toAddress: varchar("to_address", { length: 255 }),
+    fromAddress: varchar("from_address", { length: 255 }),
+    subject: varchar("subject", { length: 255 }),
+    status: varchar("status", { length: 24 }).notNull().default("sent"),
+    /** Sanitized provider status code only. */
+    providerCode: varchar("provider_code", { length: 64 }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    leadId: uuid("lead_id").references(() => emailLeads.id, { onDelete: "set null" }),
+    campaignId: uuid("campaign_id").references(() => marketingCampaigns.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("email_log_created_idx").on(table.createdAt),
+    index("email_log_user_idx").on(table.userId),
+    check("email_log_direction_check", sql`${table.direction} IN ('in', 'out')`),
+  ],
+);
+
+export type ActivityLogRow = typeof activityLog.$inferSelect;
+export type EmailLogRow = typeof emailLog.$inferSelect;

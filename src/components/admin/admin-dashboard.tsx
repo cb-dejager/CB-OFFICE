@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Flag, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Flag, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
@@ -17,6 +17,7 @@ import { PrintQueue } from "@/components/admin/print-queue";
 import { ReportTriage } from "@/components/admin/report-triage";
 import { AdminSettings } from "@/components/admin/admin-settings";
 import { MarketingCampaigns } from "@/components/admin/marketing-campaigns";
+import { ActivityLog } from "@/components/admin/activity-log";
 
 type AdminView =
   | { screen: "checking" | "unavailable" }
@@ -29,7 +30,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
   const [view, setView] = useState<AdminView>({ screen: hasSession ? "checking" : "locked" });
   const [attempt, setAttempt] = useState(0);
   const [locking, setLocking] = useState(false);
-  const [adminTab, setAdminTab] = useState<"print" | "reports" | "campaigns" | "settings">("print");
+  const [adminTab, setAdminTab] = useState<"print" | "reports" | "campaigns" | "logs" | "settings">("print");
 
   // Do not rerun the auth request on language changes or replace an active login with an old 401.
   useEffect(() => {
@@ -112,7 +113,7 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               <LanguageSwitcher />
               {view.screen === "open" ? (
                 <>
-                  <Link href="/dashboard" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
+                  <Link href="/mijn-post" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
                     {t("nav.toDashboard")}
                   </Link>
                   <Button size="sm" variant="primary" aria-label={t("admin.lock")} loading={locking} onClick={lock} icon={<LockKeyhole className="size-4" aria-hidden />} className="max-sm:size-9 max-sm:p-0">
@@ -168,6 +169,18 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={adminTab === "logs"}
+                  onClick={() => setAdminTab("logs")}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
+                    adminTab === "logs" ? "bg-graphite text-white font-bold shadow-xs" : "text-mute hover:text-ink"
+                  }`}
+                >
+                  <Activity className="size-3.5" aria-hidden />
+                  {t("admin.tabLogs")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={adminTab === "settings"}
                   onClick={() => setAdminTab("settings")}
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
@@ -186,6 +199,8 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               <ReportTriage />
             ) : adminTab === "campaigns" ? (
               <MarketingCampaigns />
+            ) : adminTab === "logs" ? (
+              <ActivityLog />
             ) : (
               <AdminSettings />
             )}

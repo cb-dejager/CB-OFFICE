@@ -9,6 +9,7 @@ import { ensureDemoClientProfiles, ensureDemoData } from "@/lib/seed";
 import { loginSchema } from "@/lib/validation";
 import { isProduction } from "@/lib/provider-errors";
 import { clientIp, peekRateLimit, rateLimit, rateLimitedResponse, resetRateLimit } from "@/lib/rate-limit";
+import { recordActivity } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
   resetRateLimit(failKey);
   await ensureDemoClientProfiles(user.id, user.email);
   const token = await createSession(user.id, req);
+  void recordActivity({ userId: user.id, action: "auth.login", ip: clientIp(req) });
 
   return NextResponse.json(
     {

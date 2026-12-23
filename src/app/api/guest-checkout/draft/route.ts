@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { guestOrderDrafts, guestOrderSessions, orders } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { readBoundedJson } from "@/lib/postal/bounded-json";
-import { rateLimit } from "@/lib/rate-limit";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { extractPdfText, PdfImportError } from "@/lib/postal/pdf-text";
 import { readPdfUpload, UploadBodyError } from "@/lib/postal/multipart";
 import { encryptDocumentBytes } from "@/lib/secure-document";
@@ -35,10 +35,6 @@ const uploadIdentitySchema = z.object({
   senderCountry: z.enum(["NL", "DE"]).optional().default("DE"),
 }).strict();
 
-function clientAddress(req: Request) {
-  return (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim().slice(0, 80);
-}
-
 export async function GET() {
   const access = await createOrReadGuestSessionForRead();
   if (!access) return apiError("guest_session_required", 401);
@@ -62,7 +58,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!isSameOriginMutation(req)) return apiError("invalid_origin", 403);
-  if (!rateLimit(`guest-upload-ip:${clientAddress(req)}`, 12, 60 * 60 * 1000).allowed) return apiError("too_many_requests", 429);
+  if (!rateLimit(`guest-upload-ip:${clientIp(req)}`, 12, 60 * 60 * 1000).allowed) return apiError("too_many_requests", 429);
 
   let upload: Awaited<ReturnType<typeof readPdfUpload>>;
   let parsedPdf: Awaited<ReturnType<typeof extractPdfText>>;

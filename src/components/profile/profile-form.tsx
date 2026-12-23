@@ -307,7 +307,7 @@ function ProfileEditor({
         </Button>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/92 backdrop-blur-lg lg:left-72">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper/92 backdrop-blur-lg max-lg:bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] lg:left-72 lg:bottom-0">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between text-xs font-semibold text-ink-2">

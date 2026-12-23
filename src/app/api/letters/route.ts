@@ -8,6 +8,7 @@ import { canLinkSender } from "@/lib/letters/sender-access";
 import { getCurrentUser } from "@/lib/auth/session";
 import { toLetterDto } from "@/lib/serializers";
 import { letterCreateSchema } from "@/lib/validation";
+import { recordActivity } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
     const [row] = await tx.insert(letters).values({
       ...data, userId: user.id, usesClientProfile: Boolean(data.senderProfileId),
     }).returning();
+    void recordActivity({ userId: user.id, action: "letter.create", detail: { id: row.id, sourceKind: data.sourceKind } });
     return NextResponse.json(toLetterDto(row), { status: 201 });
   });
 }

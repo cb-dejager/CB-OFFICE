@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, CircleHelp, CreditCard, FileText, LockKeyhole, LogIn, ShieldCheck, UploadCloud } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, CircleHelp, Clock, CreditCard, FileText, LockKeyhole, LogIn, Plus, ShieldCheck, UploadCloud } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { ApiError, api } from "@/lib/api-client";
+import { Modal } from "@/components/ui/modal";
 import { OriginalPreview } from "@/components/postal/original-preview";
 import { BrandMark } from "@/components/layout/marketing-shell";
 import { CountryFlag } from "@/components/ui/flags";
@@ -62,7 +63,7 @@ function saveDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export function GuestOrderWizard({ isLoggedIn = false, immersive = false }: { isLoggedIn?: boolean; immersive?: boolean }) {
+export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymentStopped = false }: { isLoggedIn?: boolean; immersive?: boolean; paymentStopped?: boolean }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const reducedMotion = useReducedMotion();
@@ -281,6 +282,15 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false }: { is
     }
   }
 
+  function startOver() {
+    setOrder(null); setDraft(null); setFile(null); setFileUrl(null);
+    setIdentityQuestion("firstName"); setFirstName(""); setLastName("");
+    setSender(emptySender("DE")); setRecipient(emptyRecipient("DE")); setShippingMethod("standard");
+    setViewedPages([]); setFinalPreviewPages([]); setAllPagesConfirmed(false); setFinalReviewConfirmed(false); setTermsAccepted(false);
+    setErrorCode(""); setErrorText(""); setNoticeText(""); setStatusMessage(""); setBusy(false); setInitializing(false);
+    setStep(0);
+  }
+
   function goBack() {
     setErrorText(""); setErrorCode("");
     setStep((current) => Math.max(0, current - 1));
@@ -322,7 +332,7 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false }: { is
     return <GuestFlowFrame step={null} immersive={immersive}>
       <section className="guest-card guest-flow-result mx-auto w-full max-w-3xl space-y-6 p-5 sm:p-8">
         <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-accent"><CheckCircle2 size={23} aria-hidden /></span>
+          <OrderStatusIcon status={order.status} />
           <div><p className="guest-eyebrow">{t("guestOrder.order.reference", { id: order.id.slice(0, 8).toUpperCase() })}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">{orderStatusTitle(order.status, t)}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{orderStatusDescription(order.status, t)}</p></div>
         </div>
         <div className="grid gap-3 rounded-2xl bg-canvas p-4 sm:grid-cols-2">
@@ -333,12 +343,14 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false }: { is
           {order.pageCount && <SummaryRow label={t("guestOrder.summary.pages")} value={String(order.pageCount)} />}
           {order.trackingCode && <SummaryRow label={t("guestOrder.summary.tracking")} value={order.trackingCode} />}
         </div>
+        {paymentStopped && !errorText && order.status === "pending_payment" && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{t("guestOrder.paymentStopped")}</p>}
         {errorText && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{errorText}</p>}
         <div className="flex flex-wrap gap-3">
           {order.canDownload && <button type="button" onClick={() => void downloadOriginal()} className="guest-button guest-button-secondary"><FileText size={16} aria-hidden />{t("guestOrder.order.downloadOriginal")}</button>}
           {order.status === "pending_payment" && <button type="button" onClick={() => void resumePayment()} disabled={busy} className="guest-button guest-button-primary"><CreditCard size={16} aria-hidden />{busy ? t("guestOrder.payment.opening") : t("guestOrder.payment.resume")}</button>}
           {order.status === "cancelled" && <button type="button" onClick={() => void resumePayment()} disabled={busy} className="guest-button guest-button-primary"><CreditCard size={16} aria-hidden />{busy ? t("guestOrder.payment.opening") : t("guestOrder.payment.retry")}</button>}
           <Link href={claimHref} className="guest-button guest-button-secondary"><LockKeyhole size={16} aria-hidden />{t(isLoggedIn ? "guestOrder.account.saveToAccount" : "guestOrder.account.create")}</Link>
+          <RestartOrder order={order} onRestarted={startOver} />
         </div>
         <p className="text-xs leading-relaxed text-mute">{t("guestOrder.account.sameEmail")}</p>
         <Link href="/start" className="inline-flex text-sm font-semibold text-accent underline">{t("guestOrder.backStart")}</Link>
@@ -361,7 +373,7 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false }: { is
               {identityQuestion === "country" && <div role="radiogroup" aria-label={t("guestOrder.identity.countryTitle")} className="guest-country-choices">
                 {(["NL", "DE"] as const).map((country) => {
                   const selected = sender.country === country;
-                  return <button key={country} type="button" role="radio" aria-checked={selected} onClick={() => { setSender({ ...sender, country }); setRecipient({ ...recipient, country }); }} className={`guest-country-choice ${selected ? "is-selected" : ""}`}>
+                  return <button key={country} type="button" role="radio" aria-checked={selected} onClick={() => { setSender({ ...sender, country }); setRecipient({ ...recipient, country }); setTermsAccepted(false); }} className={`guest-country-choice ${selected ? "is-selected" : ""}`}>
                     <CountryFlag country={country} size="md" />
                     <span>{t(`guestOrder.country.${country}` as import("@/i18n/messages").MessageKey)}</span>
                     {selected && <CheckCircle2 className="ml-auto size-5 text-accent" aria-hidden />}
@@ -604,7 +616,7 @@ export function GuestOrderSuccess({ sessionId, isLoggedIn = false }: { sessionId
   const status = order?.status ?? "pending_payment";
   const claimHref = isLoggedIn ? "/bestellingen/claim" : `/login?mode=register&next=${encodeURIComponent("/bestellingen/claim")}`;
   return <section className="guest-card mx-auto max-w-3xl space-y-6 p-5 sm:p-8">
-    <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-accent"><CheckCircle2 size={23} aria-hidden /></span><div><p className="guest-eyebrow">{t("guestOrder.order.successEyebrow")}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">{orderStatusTitle(status, t)}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{order ? orderStatusDescription(status, t) : t("guestOrder.order.waiting")}</p></div></div>
+    <div className="flex items-start gap-3"><OrderStatusIcon status={status} /><div><p className="guest-eyebrow">{t("guestOrder.order.successEyebrow")}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">{orderStatusTitle(status, t)}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{order ? orderStatusDescription(status, t) : t("guestOrder.order.waiting")}</p></div></div>
     {loading && <p role="status" className="text-sm text-mute">{t("common.loading")}</p>}
     {errorText && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{errorText}</p>}
     {order && <div className="grid gap-3 rounded-2xl bg-canvas p-4 sm:grid-cols-2"><SummaryRow label={t("guestOrder.order.referenceLabel")} value={`#${order.id.slice(0, 8).toUpperCase()}`} /><SummaryRow label={t("guestOrder.summary.status")} value={orderStatusTitle(order.status, t)} /><SummaryRow label={t("guestOrder.summary.document")} value={order.filename ?? order.title} /><SummaryRow label={t("guestOrder.summary.total")} value={formatMoney(order.amountCents, locale)} />{order.trackingCode && <SummaryRow label={t("guestOrder.summary.tracking")} value={order.trackingCode} />}</div>}
@@ -613,6 +625,7 @@ export function GuestOrderSuccess({ sessionId, isLoggedIn = false }: { sessionId
       {order?.canDownload && <button type="button" onClick={() => void download()} className="guest-button guest-button-secondary"><FileText size={16} aria-hidden />{t("guestOrder.order.downloadOriginal")}</button>}
       {order?.status === "pending_payment" && <><p className="basis-full text-sm text-mute">{t("guestOrder.order.pendingPaymentNote")}</p><button type="button" onClick={() => void resumePayment()} disabled={busy} className="guest-button guest-button-primary"><CreditCard size={16} aria-hidden />{busy ? t("guestOrder.payment.opening") : t("guestOrder.payment.resume")}</button><button type="button" onClick={() => setRefreshVersion((version) => version + 1)} disabled={loading} className="guest-button guest-button-secondary">{t("guestOrder.order.checkStatus")}</button></>}
       {order && <Link href={claimHref} className="guest-button guest-button-secondary"><LockKeyhole size={16} aria-hidden />{t(isLoggedIn ? "guestOrder.account.saveToAccount" : "guestOrder.account.create")}</Link>}
+      {order && <RestartOrder order={order} onRestarted={() => router.push("/bestellen")} />}
       <button type="button" onClick={() => router.push("/start")} className="guest-button guest-button-secondary">{t("guestOrder.backStart")}</button>
     </div>
     {order && <p className="text-xs leading-relaxed text-mute">{t("guestOrder.account.sameEmail")}</p>}
@@ -638,6 +651,49 @@ export function GuestOrderClaim() {
   return <section className="guest-card mx-auto max-w-2xl space-y-4 p-6 sm:p-8"><h1 className="text-2xl font-bold text-ink">{t("guestOrder.claim.title")}</h1><p role={failed ? "alert" : "status"} className="text-sm leading-relaxed text-mute">{message}</p>{failed && <Link href="/mijn-post" className="font-semibold text-accent underline">{t("guestOrder.backAccount")}</Link>}</section>;
 }
 
+function OrderStatusIcon({ status }: { status: GuestOrder["status"] }) {
+  const [Icon, tone] = status === "paid" || status === "sent"
+    ? [CheckCircle2, "bg-emerald-50 text-emerald-700"] as const
+    : status === "pending_payment"
+      ? [Clock, "bg-amber-50 text-amber-700"] as const
+      : [AlertTriangle, "bg-rose-50 text-rose-700"] as const;
+  return <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${tone}`}><Icon size={23} aria-hidden /></span>;
+}
+
+/** One guest session holds one order, so another letter starts with a clean session. */
+function RestartOrder({ order, onRestarted }: { order: GuestOrder; onRestarted: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const paid = order.status === "paid" || order.status === "sent";
+  const id = order.id.slice(0, 8).toUpperCase();
+
+  async function restart() {
+    if (busy) return;
+    setBusy(true); setError("");
+    try {
+      await api("/api/guest-checkout/restart", { method: "POST", json: {} });
+      onRestarted();
+    } catch (cause) {
+      setError(errorMessage(cause instanceof ApiError ? cause.code : "generic", t));
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <button type="button" onClick={() => setOpen(true)} className="guest-button guest-button-secondary"><Plus size={16} aria-hidden />{t("guestOrder.restart")}</button>
+    <Modal
+      open={open} onClose={() => { if (!busy) setOpen(false); }} size="sm" title={t("guestOrder.restartTitle")}
+      description={t(paid ? "guestOrder.restartText" : "guestOrder.restartUnpaidText", { id: `#${id}` })}
+      footer={<>
+        <button type="button" onClick={() => setOpen(false)} disabled={busy} className="guest-button guest-button-secondary">{t("common.cancel")}</button>
+        <button type="button" onClick={() => void restart()} disabled={busy} className="guest-button guest-button-primary">{busy ? t("common.loading") : t("guestOrder.restartConfirm")}</button>
+      </>}
+    >{error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}</Modal>
+  </>;
+}
+
 function StepHeading({ number, title, text }: { number: string; title: string; text: string }) {
   return <div className="space-y-2"><p className="guest-eyebrow">{number}</p><h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">{title}</h2><p className="text-sm leading-relaxed text-mute">{text}</p></div>;
 }
@@ -652,9 +708,9 @@ function SummaryRow({ label, value, strong = false }: { label: string; value: st
 
 function StepActions({ previous, next, busy, nextLabel, nextIcon, nextDisabled }: { previous: (() => void) | null; next?: (() => void); busy: boolean; nextLabel: string; nextIcon?: ReactNode; nextDisabled?: boolean }) {
   const { t } = useI18n();
-  return <div className="guest-flow-actions flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+  return <div className="guest-flow-actions flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
     {previous ? <button type="button" onClick={previous} disabled={busy} className="guest-button guest-button-secondary"><ArrowLeft size={16} aria-hidden />{t("guestOrder.action.previous")}</button> : <span />}
-    <button type="button" onClick={next} disabled={!next || busy || nextDisabled} className="guest-button guest-button-primary disabled:cursor-not-allowed disabled:opacity-50">{busy ? t("common.saving") : <>{nextIcon}{nextLabel}</>}<ArrowRight size={16} aria-hidden /></button>
+    <button type="button" onClick={next} disabled={!next || busy || nextDisabled} className="guest-button guest-button-primary guest-button-lg min-h-14 w-full justify-center text-base disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy ? t("common.saving") : <>{nextIcon}{nextLabel}</>}<ArrowRight size={18} aria-hidden /></button>
   </div>;
 }
 
@@ -664,6 +720,8 @@ function errorMessage(code: string, t: (key: import("@/i18n/messages").MessageKe
   if (code === "guest_review_required") return t("guestOrder.error.reviewRequired");
   if (code === "guest_addresses_required") return t("guestOrder.error.addresses");
   if (code === "guest_sender_phone_required") return t("guestOrder.shipping.phoneRequired");
+  if (code === "payment_status_unknown") return t("err.payment_status_unknown");
+  if (code === "order_already_paid") return t("err.order_already_paid");
   if (code === "payment_failed") return t("guestOrder.error.paymentFailed");
   if (code === "payment_pending") return t("guestOrder.error.paymentPending");
   if (code === "stripe_session_unknown") return t("guestOrder.error.paymentUnknown");

@@ -601,7 +601,7 @@ export function FormFiller({
         </div>
         {step === "upload" ? (
           <WizardNav
-            onBack={() => router.replace("/generator")}
+            onBack={() => router.push("/start")}
             onNext={hasResult ? () => setStep("review") : undefined}
             nextLabel={t("gen.nextResult")}
             nextHidden={!hasResult}

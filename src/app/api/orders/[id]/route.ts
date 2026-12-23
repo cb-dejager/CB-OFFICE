@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { letters, orders } from "@/db/schema";
+import { orders } from "@/db/schema";
 import { apiError, parseBody } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
+import { cancelPendingOrder, resolveStripe, type PendingPaymentResult } from "@/lib/payments";
 import { toOrderDto } from "@/lib/serializers";
 import { UUID_RE, orderActionSchema } from "@/lib/validation";
 
@@ -31,19 +32,22 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   if (!order) return apiError("not_found", 404);
   if (order.status !== "pending_payment") return apiError("order_not_cancellable", 409);
 
-  const now = new Date();
-  const [updated] = await db
-    .update(orders)
-    .set({ status: "cancelled", updatedAt: now })
-    .where(eq(orders.id, id))
-    .returning();
-
-  if (order.letterId) {
-    await db
-      .update(letters)
-      .set({ status: "ready", updatedAt: now })
-      .where(and(eq(letters.id, order.letterId), eq(letters.status, "ordered")));
+  let result: PendingPaymentResult;
+  try {
+    result = await cancelPendingOrder(order, await resolveStripe());
+  } catch (error) {
+    console.error("[orders] could not close the payment page", error instanceof Error ? error.name : "unknown");
+    return apiError("payment_status_unknown", 503);
   }
+  if (result.state === "paid") return apiError("order_already_paid", 409);
+  if (result.state === "processing") return apiError("payment_pending", 409);
+  if (result.state !== "cancelled") return apiError("payment_status_unknown", 503);
 
+  const [updated] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, id), eq(orders.userId, user.id)))
+    .limit(1);
+  if (!updated) return apiError("not_found", 404);
   return NextResponse.json(toOrderDto(updated));
 }

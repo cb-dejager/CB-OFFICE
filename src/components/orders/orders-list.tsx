@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Eye, Package, Plus, RefreshCw, Truck, XCircle } from "lucide-react";
+import { CreditCard, Download, Eye, Package, Plus, RefreshCw, Truck, XCircle } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
@@ -26,6 +26,7 @@ export function OrdersList() {
   const [pendingCancel, setPendingCancel] = useState<OrderDto | null>(null);
   const [previewOrder, setPreviewOrder] = useState<OrderDto | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
 
   async function downloadSnapshot(order: OrderDto) {
     try {
@@ -48,6 +49,19 @@ export function OrdersList() {
       toast.success(t("gen.pdfReady"));
     } catch (error) {
       toast.error(describeError(error, t));
+    }
+  }
+
+  async function finishPayment(order: OrderDto) {
+    setPaying(order.id);
+    try {
+      const { url } = await api<{ url: string }>(`/api/orders/${order.id}/pay`, { method: "POST" });
+      window.location.assign(url);
+    } catch (error) {
+      toast.error(describeError(error, t));
+      // The answer usually means the order moved on; show its current status.
+      await reload();
+      setPaying(null);
     }
   }
 
@@ -77,7 +91,7 @@ export function OrdersList() {
         title={t("orders.title")}
         description={t("orders.subtitle")}
         actions={
-          <LinkButton href="/generator?mode=letter" variant="outline" icon={<Plus className="h-4 w-4" aria-hidden="true" />}>
+          <LinkButton href="/start" variant="outline" icon={<Plus className="h-4 w-4" aria-hidden="true" />}>
             {t("nav.generator")}
           </LinkButton>
         }
@@ -104,7 +118,7 @@ export function OrdersList() {
           icon={Truck}
           title={t("orders.empty")}
           description={t("orders.emptyText")}
-          action={<LinkButton href="/generator?mode=letter">{t("nav.generator")}</LinkButton>}
+          action={<LinkButton href="/start">{t("nav.generator")}</LinkButton>}
         />
       ) : (
         <Card className="overflow-hidden">
@@ -135,13 +149,16 @@ export function OrdersList() {
                       {order.trackingCode ? <p className="mt-1.5 font-mono text-xs break-all text-ink-2" title={t("orders.tracking")}>{order.trackingCode}</p> : null}
                     </td>
                     <td className="ml-auto">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
                         <IconButton label={t("common.preview")} onClick={() => setPreviewOrder(order)}>
                           <Eye className="h-4 w-4" aria-hidden="true" />
                         </IconButton>
                         <IconButton label={t("common.downloadPdf")} onClick={() => downloadSnapshot(order)}>
                           <Download className="h-4 w-4" aria-hidden="true" />
                         </IconButton>
+                        {order.status === "pending_payment" ? (
+                          <Button size="sm" loading={paying === order.id} disabled={paying !== null} onClick={() => void finishPayment(order)} icon={<CreditCard className="size-3.5" aria-hidden />}>{t("orders.payNow")}</Button>
+                        ) : null}
                         {order.status === "pending_payment" ? (
                           <IconButton label={t("orders.cancel")} tone="danger" onClick={() => setPendingCancel(order)}>
                             <XCircle className="h-4 w-4" aria-hidden="true" />

@@ -15,9 +15,9 @@ export default async function GuestOrderSuccessPage({
   const sessionId = typeof params.session_id === "string" && params.session_id.length <= 255 ? params.session_id : null;
   return (
     <MarketingShell isLoggedIn={Boolean(user)}>
-      <main className="wrap py-8 sm:py-12">
+      <div className="wrap py-8 sm:py-12">
         <GuestOrderSuccess sessionId={sessionId} isLoggedIn={Boolean(user)} />
-      </main>
+      </div>
     </MarketingShell>
   );
 }

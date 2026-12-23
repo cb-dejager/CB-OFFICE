@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { letters, orders } from "@/db/schema";
 import { apiError, appBaseUrl, parseBody } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
+import { recordActivity } from "@/lib/audit";
 import { LOCALE_COOKIE, isLocale } from "@/i18n/messages";
 import {
   activatePro,
@@ -161,64 +162,71 @@ export async function POST(req: Request) {
     }
 
     const { letterId, shippingMethod, sender } = parsed.data;
-
-    const [letter] = await db
-      .select()
-      .from(letters)
-      .where(and(eq(letters.id, letterId), eq(letters.userId, user.id)))
-      .limit(1);
-
-    if (!letter) return apiError("not_found", 404);
-    if (letter.status === "sent") return apiError("letter_already_sent", 409);
-    if (letter.usesClientProfile && !letter.senderProfileId)
-      return apiError("sender_missing", 422);
-    const issue = fulfillmentIssue(letter);
-    if (issue) return apiError(issue, 422);
-
     const amountCents = shippingAmountCents(shippingMethod);
     const carrier = carrierForCountry(sender.country);
-    const now = new Date();
 
-    const [order] = await db
-      .insert(orders)
-      .values({
-        userId: user.id,
-        letterId: letter.id,
-        shippingMethod,
-        carrier,
-        amountCents,
-        currency: CURRENCY,
-        status: "pending_payment",
-        snapshot: {
-          kind: letter.kind === "form" ? "form" : "letter",
-          title: letter.title,
-          sender,
-          recipient: {
-            name: letter.recipientName,
-            line1: letter.recipientLine1,
-            line2: letter.recipientLine2,
+    // Claiming the letter and creating its order is one transaction with a row
+    // lock: a double click or a second tab can never order the same letter twice.
+    const prepared = await db.transaction(async (tx) => {
+      const [letter] = await tx
+        .select()
+        .from(letters)
+        .where(and(eq(letters.id, letterId), eq(letters.userId, user.id)))
+        .for("update")
+        .limit(1);
+
+      if (!letter) return { error: "not_found", status: 404 } as const;
+      if (letter.status === "sent") return { error: "letter_already_sent", status: 409 } as const;
+      if (letter.status === "ordered") return { error: "letter_already_ordered", status: 409 } as const;
+      if (letter.usesClientProfile && !letter.senderProfileId) return { error: "sender_missing", status: 422 } as const;
+      const issue = fulfillmentIssue(letter);
+      if (issue) return { error: issue, status: 422 } as const;
+
+      const now = new Date();
+      const [order] = await tx
+        .insert(orders)
+        .values({
+          userId: user.id,
+          letterId: letter.id,
+          shippingMethod,
+          carrier,
+          amountCents,
+          currency: CURRENCY,
+          status: "pending_payment",
+          snapshot: {
+            kind: letter.kind === "form" ? "form" : "letter",
+            title: letter.title,
+            sender,
+            recipient: {
+              name: letter.recipientName,
+              line1: letter.recipientLine1,
+              line2: letter.recipientLine2,
+            },
+            recipientEmail: letter.recipientEmail || undefined,
+            reference: letter.reference,
+            subject: letter.subject,
+            body: letter.body,
+            formFields: Array.isArray(letter.formFields)
+              ? letter.formFields.map((field) => ({
+                  label: field.label,
+                  value: field.value,
+                }))
+              : undefined,
+            formImageBase64: letter.formImageBase64 || undefined,
+            letterDate: now.toISOString(),
           },
-          recipientEmail: letter.recipientEmail || undefined,
-          reference: letter.reference,
-          subject: letter.subject,
-          body: letter.body,
-          formFields: Array.isArray(letter.formFields)
-            ? letter.formFields.map((field) => ({
-                label: field.label,
-                value: field.value,
-              }))
-            : undefined,
-          formImageBase64: letter.formImageBase64 || undefined,
-          letterDate: now.toISOString(),
-        },
-      })
-      .returning();
+        })
+        .returning({ id: orders.id });
+      void recordActivity({ userId: user.id, action: "order.create", detail: { id: order!.id, amountCents, shippingMethod } });
+      await tx
+        .update(letters)
+        .set({ status: "ordered", updatedAt: now })
+        .where(eq(letters.id, letter.id));
+      return { order: order!, letter: { id: letter.id, title: letter.title } } as const;
+    });
+    if ("error" in prepared) return apiError(prepared.error!, prepared.status);
+    const { order, letter } = prepared;
     createdOrderId = order.id;
-
-    await db
-      .update(letters)
-      .set({ status: "ordered", updatedAt: now })
-      .where(eq(letters.id, letter.id));
 
     if (!stripe) {
       await markOrderPaid(order.id, "demo");
@@ -257,10 +265,16 @@ export async function POST(req: Request) {
       payment_intent_data: { metadata: { orderId: order.id, userId: user.id, kind: "letter", locale } },
     });
 
-    await db
+    const [stored] = await db
       .update(orders)
       .set({ stripeSessionId: session.id, updatedAt: new Date() })
-      .where(eq(orders.id, order.id));
+      .where(and(eq(orders.id, order.id), eq(orders.status, "pending_payment")))
+      .returning({ id: orders.id });
+    if (!stored) {
+      // Cancelled in another tab while Stripe was preparing the payment page.
+      await stripe.checkout.sessions.expire(session.id).catch(() => undefined);
+      return apiError("order_expired", 409);
+    }
 
     return NextResponse.json({ url: session.url });
   } catch (error) {

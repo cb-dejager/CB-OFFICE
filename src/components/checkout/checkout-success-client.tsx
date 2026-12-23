@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Crown } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Crown, Mail } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { CheckoutAgenda } from "@/components/agenda/checkout-agenda";
 import { Card, LinkButton, Spinner } from "@/components/ui";
@@ -11,7 +11,10 @@ import type { CheckoutOutcome } from "@/lib/payments";
 export function CheckoutSuccessCard({ outcome, demo }: { outcome: CheckoutOutcome; demo: boolean }) {
   const { t } = useI18n();
 
-  const simulated = outcome.kind === "order" ? outcome.demo : demo;
+  const simulated = outcome.kind === "order" || outcome.kind === "email_credits" ? outcome.demo : demo;
+  const retryHref = outcome.kind === "order" && (outcome.status === "failed" || outcome.status === "cancelled")
+    ? outcome.letterId ? `/checkout?letterId=${outcome.letterId}` : "/checkout"
+    : null;
   const view = (() => {
     if (outcome.kind === "pro") {
       return {
@@ -19,6 +22,15 @@ export function CheckoutSuccessCard({ outcome, demo }: { outcome: CheckoutOutcom
         tone: "bg-accent-100 text-accent-600",
         title: t("checkout.success.proTitle"),
         text: t("checkout.success.proText"),
+      };
+    }
+    if (outcome.kind === "email_credits") {
+      const paid = outcome.status === "paid";
+      return {
+        icon: paid ? Mail : Clock,
+        tone: paid ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600",
+        title: t(paid ? "checkout.success.creditsTitle" : "checkout.success.pendingTitle"),
+        text: paid ? t("checkout.success.creditsText", { count: outcome.credits }) : t("checkout.success.creditsPending"),
       };
     }
     if (outcome.kind === "order") {
@@ -64,8 +76,12 @@ export function CheckoutSuccessCard({ outcome, demo }: { outcome: CheckoutOutcom
 
         {outcome.kind === "order" && <CheckoutAgenda receipt letterId={outcome.letterId} />}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <LinkButton href="/bestellingen">{t("checkout.success.toOrders")}</LinkButton>
-          <LinkButton href="/dashboard" variant="outline">
+          {retryHref
+            ? <LinkButton href={retryHref}>{t("checkout.success.retry")}</LinkButton>
+            : outcome.kind === "email_credits"
+              ? <LinkButton href="/generator?mode=form">{t("nav.freeTool")}</LinkButton>
+              : <LinkButton href="/bestellingen">{t("checkout.success.toOrders")}</LinkButton>}
+          <LinkButton href="/mijn-post" variant="outline">
             {t("checkout.success.toDashboard")}
           </LinkButton>
         </div>
@@ -79,11 +95,13 @@ export function CheckoutSuccessClient({
   sessionId,
   order,
   plan,
+  credits,
   demo,
 }: {
   sessionId?: string;
   order?: string;
   plan?: string;
+  credits?: string;
   demo: boolean;
 }) {
   const [outcome, setOutcome] = useState<CheckoutOutcome | null>(null);
@@ -94,6 +112,7 @@ export function CheckoutSuccessClient({
     if (sessionId) qs.set("session_id", sessionId);
     if (order) qs.set("order", order);
     if (plan) qs.set("plan", plan);
+    if (credits) qs.set("credits", credits);
 
     api<{ outcome: CheckoutOutcome }>(`/api/checkout/outcome?${qs.toString()}`)
       .then((data) => {
@@ -106,7 +125,7 @@ export function CheckoutSuccessClient({
     return () => {
       cancelled = true;
     };
-  }, [sessionId, order, plan]);
+  }, [sessionId, order, plan, credits]);
 
   if (!outcome) {
     return (
