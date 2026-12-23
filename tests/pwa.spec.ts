@@ -68,6 +68,9 @@ test("the web manifest and install metadata are complete", async ({ page, reques
 test("the service worker caches only static assets — never HTML or API data", async ({ page }) => {
   await registerServiceWorker(page);
 
+  // Below-fold landing images lazy-load on scroll; visit them so the worker
+  // can cache them, then poll until both asset classes have been stored.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   // Runtime caching lands asynchronously after the controlled reload's load
   // event; poll until both asset classes have been stored.
   await expect

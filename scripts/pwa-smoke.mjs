@@ -52,6 +52,9 @@ try {
 
   // A second navigation is controlled by the activated worker and fills the static cache.
   await page.reload({ waitUntil: "networkidle" });
+  // Below-fold landing images lazy-load on scroll; visit them so the worker caches them.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(1500);
   const cacheSnapshot = await page.evaluate(async () => {
     const result = [];
     for (const name of await caches.keys()) {
