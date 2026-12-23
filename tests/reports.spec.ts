@@ -18,7 +18,7 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.locator("form button[type=submit]").click();
   await page.locator("#auth-password").fill("demo1234");
   await page.locator("form button[type=submit]").click();
-  await expect(page).toHaveURL(/dashboard/);
+  await expect(page).toHaveURL(/\/mijn-post/);
 }
 
 async function fileReport(

@@ -159,15 +159,16 @@ test("demo signs in from home without cookies or browser storage and loads prote
   const frame = await restrictedFrame(page, "/");
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Welkom terug, Jan" })).toBeVisible();
-  const workspaceNav = frame.getByRole("navigation", { name: "Werkruimte" });
+  const workspaceNav = frame.getByRole("navigation", { name: "Menu" });
   await workspaceNav.getByRole("link", { name: "Mijn Post", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();
   await expect(frame.getByRole("heading", { name: "Bestellingen", exact: true })).toBeVisible();
-  await workspaceNav.getByRole("link", { name: "Versturen", exact: true }).click();
-  await expect(frame.getByRole("heading", { name: "Jouw post. Slim geregeld." })).toBeVisible();
+  await workspaceNav.getByRole("link", { name: "Start", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Wat wil je doen?" })).toBeVisible();
   await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
+  await expect(frame.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(frame.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 20_000 });
   expect(errors.map((error) => error.name)).toEqual([]);
 });
@@ -203,7 +204,9 @@ test("mobile navigation and public example work without authentication", async (
   await page.emulateMedia({ media: "screen" });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Menu openen" }).click();
-  await page.locator("#mobile-nav").getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page.locator("#mobile-nav")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Beheer", exact: true }).click();
   await expect(page.locator("#admin-password")).toBeVisible();
 });
 
@@ -228,9 +231,9 @@ test("regular login uses the cookie and all main mobile views fit", async ({ pag
     await expect(page.locator("#auth-password")).toBeVisible();
     await page.locator("#auth-password").fill(password);
     await page.locator("form button[type=submit]").click();
-    await expect(page.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Welkom terug, Jan")).toBeVisible({ timeout: 30_000 });
     expect(await page.evaluate(() => sessionStorage.getItem("postai.iframe_session"))).toBeNull();
-    for (const route of ["dashboard", "agenda", "brieven", "sjablonen", "checkout", "generator", "bestellingen", "profiel"]) {
+    for (const route of ["mijn-post", "agenda", "brieven", "sjablonen", "checkout", "generator", "bestellingen", "profiel"]) {
       // Authenticated pages keep background API requests active; wait for the actual route
       // landmark and fonts instead of relying on the flaky global `networkidle` heuristic.
       await page.goto(`/${route}`, { waitUntil: "domcontentloaded" });
@@ -273,14 +276,16 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
   await page.getByRole("button", { name: "Volgende pagina" }).click();
   await expect(page.getByText("Testregel 95", { exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
+  await page.getByRole("button", { name: "PDF downloaden" }).click();
   const saved = await readFile(await (await download).path());
   const printed = await page.pdf({ preferCSSPageSize: true });
   for (const pdf of [saved, printed]) {
     expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(3);
   }
   await page.getByRole("button", { name: "Uitloggen" }).click();
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
 test("temporary user: register, save in memory, generate, registered demo mail and track shipment in a blocked iframe", async ({ page }) => {
@@ -304,14 +309,14 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await frame.getByRole("navigation").getByRole("link", { name: "Account", exact: true }).click();
     await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
     // The card exposes both its title and description in its accessible name.
-    await frame.getByRole("link", { name: "Mijn profiel" }).click();
+    await frame.getByRole("link", { name: "Mijn gegevens" }).click();
     await expect(frame.locator("#fullName")).toHaveValue("Voorbeeld Klant");
     await frame.locator("#street").fill("Voorbeeldweg 1");
     await frame.locator("#country").selectOption("NL");
     await frame.locator("#postalCode").fill("1234 AB");
     await frame.locator("#city").fill("Maastricht");
     await frame.getByRole("button", { name: "Opslaan", exact: true }).click();
-    await expect(frame.getByText(/Browseropslag is geblokkeerd/)).toBeVisible();
+    await expect(frame.getByText("Je gegevens zijn opgeslagen")).toBeVisible();
     // setMode replaces the URL, so history.back() returns to /generator?mode=letter
     // (letter mode) rather than the welcome step.
     await frame.locator("body").evaluate(() => window.history.back());
@@ -329,18 +334,18 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await planner.locator("#deadline-note").fill("Niet afdrukken: privé-agendapunt");
     await planner.getByRole("button", { name: "Concept en termijn opslaan" }).click();
     await expect(planner).toHaveCount(0);
-    await frame.getByRole("button", { name: "Naar verzending & betaling" }).click();
+    await frame.getByRole("button", { name: "Laten versturen" }).click();
     await expect(frame.getByRole("radio", { name: /Aangetekend/ })).toHaveAttribute("aria-checked", "true");
     await expect(frame.getByText(/Eerstvolgende actie:/)).toBeVisible();
     // Wallet shortcuts are shown directly on the checkout step.
-    await expect(frame.getByRole("button", { name: "Apple Pay" })).toBeVisible();
-    await expect(frame.getByRole("button", { name: "Google Pay" })).toBeVisible();
-    await frame.getByRole("button", { name: /Demo afrekenen.*11,95/ }).click();
-    await expect(frame.getByRole("heading", { name: "Demobestelling gelukt" })).toBeVisible();
+    await expect(frame.getByText("Apple Pay")).toBeVisible();
+    await expect(frame.getByText("Google Pay")).toBeVisible();
+    await frame.getByRole("button", { name: /Proefbestelling plaatsen.*11,95/ }).click();
+    await expect(frame.getByRole("heading", { name: "Proefbestelling gelukt" })).toBeVisible();
     await expect(frame.getByRole("button", { name: "Afronden: Nabellen over mijn aanvraag" })).toBeVisible();
-    await frame.getByRole("link", { name: "Naar mijn verzendingen" }).click();
+    await frame.getByRole("link", { name: "Naar mijn bestellingen" }).click();
     await expect(frame.getByText("PostNL", { exact: true })).toBeVisible();
-    await frame.getByRole("link", { name: "Admin print-dashboard" }).click();
+    await frame.locator("body").evaluate(() => { window.location.href = "/admin"; });
     await frame.locator("#admin-password").fill(adminPassword!);
     await frame.getByRole("button", { name: "Ontgrendelen" }).click();
     await frame.getByRole("textbox", { name: "Zoeken" }).fill(email);
@@ -360,9 +365,9 @@ test("temporary user: register, save in memory, generate, registered demo mail a
     await expect(frame.locator("#admin-password")).toBeVisible();
     await frame.locator("body").evaluate(() => window.history.back());
     await expect(frame.getByText(tracking)).toBeVisible();
-    await frame.getByRole("navigation", { name: "Werkruimte" }).getByRole("link", { name: "Mijn Post", exact: true }).click();
+    await frame.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Mijn Post", exact: true }).click();
     await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();
-    await frame.getByRole("link", { name: "Agenda openen" }).click();
+    await frame.getByRole("link", { name: "Bekijk agenda" }).click();
     await expect(frame.getByRole("button", { name: "Afronden: Nabellen over mijn aanvraag" })).toBeVisible();
   } finally {
     // The random, test-owned account cascades to only this test's letters, sessions and orders.

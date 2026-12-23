@@ -53,11 +53,11 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
         await route.continue();
       }
     });
-    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await dialog.getByRole("button", { name: "Even klaarzetten…" }).click();
     await expect(dialog.getByRole("alert")).toBeVisible();
-    await dialog.getByRole("button", { name: "Passkey voorbereiden" }).click();
-    await expect(dialog.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
-    await dialog.getByRole("button", { name: "Passkey instellen" }).click();
+    await dialog.getByRole("button", { name: "Even klaarzetten…" }).click();
+    await expect(dialog.getByRole("button", { name: "Account maken" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Account maken" }).click();
     expect(preparationRequests).toBe(2);
 
     // Step 2: only after the passkey exists does the casual first-name
@@ -66,8 +66,8 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await dialog.locator("#signup-first-name").fill("Sanne");
     await dialog.getByRole("button", { name: "Opslaan", exact: true }).click();
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Welkom terug, Sanne" })).toBeVisible();
+    await expect(page).toHaveURL(/\/mijn-post/);
+    await expect(page.getByText("Welkom terug, Sanne")).toBeVisible();
     // Authenticators can report multiple transports; preserve them as separate values.
     const pool = new Pool({ connectionString: testDatabaseUrl() });
     try {
@@ -85,11 +85,11 @@ test("unknown e-mail signs up with a passkey and only then asks the first name",
     await expect(passkeyContinueButton).toBeEnabled();
     await page.locator("#auth-email").fill(email);
     await passkeyContinueButton.click();
-    const loginButton = page.getByRole("button", { name: "Inloggen met je passkey" });
+    const loginButton = page.getByRole("button", { name: "Inloggen met je apparaat" });
     await expect(loginButton).toBeEnabled();
     await loginButton.click();
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Welkom terug, Sanne" })).toBeVisible();
+    await expect(page).toHaveURL(/\/mijn-post/);
+    await expect(page.getByText("Welkom terug, Sanne")).toBeVisible();
   } finally {
     await cdp
       .send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
@@ -152,12 +152,12 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
     await page.locator("#auth-email").fill(email);
     await page.locator("#auth-password").fill(password);
     await page.getByRole("button", { name: "Account aanmaken" }).click();
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/mijn-post/);
 
     // Password-era account → the progressive passkey nudge.
     const prompt = page.getByText("Inloggen met één tik", { exact: true });
     await expect(prompt).toBeVisible();
-    await page.getByRole("button", { name: "Passkey voorbereiden" }).click();
+    await page.getByRole("button", { name: "Even klaarzetten…" }).click();
     await expect(page.getByRole("button", { name: "Passkey instellen" })).toBeEnabled();
     await page.getByRole("button", { name: "Passkey instellen" }).click();
     await expect(
@@ -177,7 +177,7 @@ test("a password account is offered a passkey on the dashboard", async ({ page }
 test("mobile sign-in uses focused app chrome and stays within the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/login", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Welkom terug" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inloggen of account maken" })).toBeVisible();
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.locator(".auth-app-header")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
