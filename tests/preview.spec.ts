@@ -169,6 +169,10 @@ test("demo signs in from home without cookies or browser storage and loads prote
 
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
+  // Compile the landing page's client chunks in this top-level page first: inside
+  // the restricted iframe, first-hit dev compiles can keep reloading the document
+  // before hydration ever completes.
+  await page.goto("/");
   const frame = await restrictedFrame(page, "/");
   await waitForHydrated(frame.getByRole("button", { name: "Probeer de demo", exact: true }), 90_000);
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();

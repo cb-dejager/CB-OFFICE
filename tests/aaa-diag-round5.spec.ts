@@ -1,12 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test } from "@playwright/test";
 
 /**
- * TEMPORARY diagnostic (remove after round 4): dumps compact DOM evidence for
- * the signed-in /bestellen h1, the /gratis + generator address editors, and the
- * landing h1 into the failure annotation — the only CI channel readable here.
- * Named zz-* so it runs last, capturing the suite-end server state.
+ * TEMPORARY diagnostic (remove after round 5): runs FIRST (aaa-*) so its
+ * failure annotation survives GitHub's 12-annotation cap. Dumps compact DOM
+ * evidence for signed-in /bestellen, the /gratis address editor, and the
+ * landing page into the thrown error message.
  */
-test("diag: bestellen, editors and landing DOM", async ({ page }) => {
+test("diag: bestellen, gratis editor and landing DOM", async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push("PE:" + e.message.slice(0, 110)));
@@ -18,6 +18,7 @@ test("diag: bestellen, editors and landing DOM", async ({ page }) => {
     return page.evaluate(() => ({
       url: location.href,
       lang: document.documentElement.lang,
+      portal: Boolean(document.querySelector("nextjs-portal")),
       h1s: Array.from(document.querySelectorAll("h1")).map((h) => h.textContent?.trim().slice(0, 60)),
       bodyStart: document.body.innerText.replace(/\s+/g, " ").slice(0, 420),
     })).catch((e) => ({ error: String(e).slice(0, 150) }));
@@ -37,7 +38,7 @@ test("diag: bestellen, editors and landing DOM", async ({ page }) => {
     }
     if (hydrated) {
       await edit.evaluate((el) => { (el as HTMLElement & { __diagMark?: number }).__diagMark = 42; }).catch(() => undefined);
-      await edit.click({ timeout: 15_000 }).catch((e) => errors.push("CLICK:" + editSel + " " + String(e).slice(0, 120)));
+      await edit.click({ timeout: 15_000 }).catch((e) => errors.push("CLICK:" + String(e).slice(0, 120)));
     }
     const samples: string[] = [];
     for (let i = 0; i < sampleSeconds; i++) {
@@ -61,31 +62,22 @@ test("diag: bestellen, editors and landing DOM", async ({ page }) => {
   out.loginStatus = login.status();
 
   await scen("a", async () => {
-    await page.goto("/bestellen");
+    await page.goto("/bestellen", { timeout: 90_000 });
     await page.waitForTimeout(8_000);
     return headingDump();
   });
 
-  await scen("d", async () => {
-    await page.goto("/generator?mode=form");
-    await page.getByRole("tab", { name: "Formulier invullen" }).click({ timeout: 20_000 }).catch(() => undefined);
-    await page.getByRole("button", { name: "Autoschade melden" }).click({ timeout: 20_000 }).catch(() => undefined);
-    await page.getByRole("button", { name: "Terug", exact: true }).click({ timeout: 15_000 }).catch(() => undefined);
-    await page.getByRole("button", { name: "Volgende: resultaat controleren", exact: true }).click({ timeout: 15_000 }).catch(() => undefined);
-    return editorProbe("#form-recipient-edit", "#form-recipient-input", 6);
-  });
-
   await scen("b", async () => {
-    await page.goto("/gratis");
+    await page.goto("/gratis", { timeout: 90_000 });
     return editorProbe("#guest-sender-edit", "#guest-sender-input", 8);
   });
 
   await scen("c", async () => {
-    await page.goto("/");
+    await page.goto("/", { timeout: 90_000 });
     await page.waitForTimeout(3000);
     return headingDump();
   });
 
   out.errors = errors.slice(0, 12);
-  throw new Error("DIAGROUND4 " + JSON.stringify(out).slice(0, 3800));
+  throw new Error("DIAGROUND5 " + JSON.stringify(out).slice(0, 3400));
 });
