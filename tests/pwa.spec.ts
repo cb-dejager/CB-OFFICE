@@ -155,6 +155,11 @@ test("the offline shell works at phone width without horizontal overflow", async
   try {
     const page = await context.newPage();
     await registerServiceWorker(page);
+    // The controlled reload can lag the load event: wait until this document
+    // is actually controlled before measuring.
+    await expect
+      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 30_000 })
+      .toBe(true);
     const layout = await page.evaluate(() => ({
       width: window.innerWidth,
       scrollWidth: document.documentElement.scrollWidth,
