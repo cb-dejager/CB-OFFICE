@@ -8,7 +8,7 @@ import { guestOrderSessions } from "@/db/schema";
 import { authCookieOptions } from "@/lib/auth/cookies";
 import { getCurrentUser } from "@/lib/auth/session";
 import { decryptStoredSecret, encryptStoredSecret } from "@/lib/secure-settings";
-import type { SenderInfo } from "@/lib/types";
+import type { Country, SenderInfo } from "@/lib/types";
 
 export const GUEST_CHECKOUT_COOKIE = "postai_guest_checkout";
 export const GUEST_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -23,7 +23,7 @@ export const guestDraftDataSchema = z.object({
     street: safeField(200),
     postalCode: safeField(20),
     city: safeField(120),
-    country: z.literal("DE"),
+    country: z.enum(["NL", "DE"]),
     email: safeField(254),
     phone: safeField(40),
   }).strict(),
@@ -31,7 +31,7 @@ export const guestDraftDataSchema = z.object({
     name: safeField(200),
     line1: safeField(200),
     line2: safeField(200),
-    country: z.literal("DE"),
+    country: z.enum(["NL", "DE"]),
   }).strict(),
   review: z.object({
     revision: z.number().int().positive(),
@@ -138,7 +138,7 @@ export function isSameOriginMutation(req: Request): boolean {
   }
 }
 
-export function requiredGuestCheckoutData(data: GuestDraftData): { sender: SenderInfo; recipient: { name: string; line1: string; line2: string; country: "DE" } } | null {
+export function requiredGuestCheckoutData(data: GuestDraftData): { sender: SenderInfo; recipient: { name: string; line1: string; line2: string; country: Country } } | null {
   const sender = data.sender;
   const recipient = data.recipient;
   if (!sender.name.trim() || !sender.street.trim() || !sender.postalCode.trim() || !sender.city.trim() ||

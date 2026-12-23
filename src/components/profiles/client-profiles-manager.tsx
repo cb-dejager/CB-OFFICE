@@ -33,6 +33,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { SignaturePad } from "@/components/profile/signature-pad";
+import { AddressLookupFields } from "@/components/postal/address-lookup-fields";
 import { useCollection } from "@/hooks/use-collection";
 import { useProfile } from "@/hooks/use-profile";
 import { api, describeError } from "@/lib/api-client";
@@ -479,21 +480,21 @@ export function ClientProfilesManager() {
                 onChange={(event) => setForm({ ...form, fullName: event.target.value })}
               />
             </Field>
-            <Field label={t("field.street")} htmlFor="cp-street" className="sm:col-span-2">
-              <Input id="cp-street" value={form.street} onChange={(event) => setForm({ ...form, street: event.target.value })} />
-            </Field>
-            <Field label={t("field.postalCode")} htmlFor="cp-zip">
-              <Input id="cp-zip" value={form.postalCode} onChange={(event) => setForm({ ...form, postalCode: event.target.value })} />
-            </Field>
-            <Field label={t("field.city")} htmlFor="cp-city">
-              <Input id="cp-city" value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} />
-            </Field>
             <Field label={t("field.country")} htmlFor="cp-country">
               <Select id="cp-country" value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value as Country })}>
                 <option value="DE">{t("common.country.DE")}</option>
                 <option value="NL">{t("common.country.NL")}</option>
               </Select>
             </Field>
+            <div className="sm:col-span-2">
+              <AddressLookupFields
+                idPrefix="client-profile-address"
+                country={form.country}
+                required={false}
+                value={{ street: form.street, postalCode: form.postalCode, city: form.city }}
+                onChange={(address) => setForm({ ...form, ...address })}
+              />
+            </div>
             <Field label={t("field.birthDate")} htmlFor="cp-birth">
               <Input id="cp-birth" placeholder="14.03.1984" value={form.birthDate} onChange={(event) => setForm({ ...form, birthDate: event.target.value })} />
             </Field>

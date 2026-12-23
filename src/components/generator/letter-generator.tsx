@@ -702,7 +702,7 @@ export function LetterGenerator({
                   <h2 className="text-base font-semibold text-slate-950">{t("letters.reviewTitle")}</h2>
                   <p className="mt-1 text-sm text-slate-600">{t("letters.reviewText")}</p>
                 </div>
-                <LetterFields value={content} onChange={setContent} disabled={busy !== null} />
+                <LetterFields value={content} onChange={setContent} disabled={busy !== null} country={senders.activeProfile.country} />
               </Card>
 
               <Card className="space-y-3 p-5 sm:p-6">

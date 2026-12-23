@@ -40,30 +40,63 @@ const recipient = {
   country: "DE",
 };
 
-test("public guest order page opens without login and explains its five review stages", async ({ page }) => {
+test("public guest order page collects identity before revealing the six-step upload flow", async ({ page }) => {
   await page.goto("/bestellen");
-  await expect(page.getByRole("heading", { name: "Upload. Controleer. Verstuur." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible();
+  await expect(page.getByLabel("Voornaam")).toBeVisible();
+  await expect(page.locator("#guest-pdf")).toHaveCount(0);
+  await expect(page.locator(".guest-flow-progress")).toContainText("1 / 6");
+  await expect(page.locator(".guest-flow-progress ol li")).toHaveCount(6);
+
+  await page.getByLabel("Voornaam").fill("Ada");
+  await page.getByRole("button", { name: "Verder" }).click();
+  await expect(page.getByRole("heading", { name: "En je achternaam?" })).toBeVisible();
+  await page.getByLabel("Achternaam").fill("Lovelace");
+  await page.getByRole("button", { name: "Verder" }).click();
+  await expect(page.getByRole("heading", { name: "Vanuit welk land verstuur je?" })).toBeVisible();
+  await page.getByRole("radio", { name: "Nederland" }).click();
+  await page.getByRole("button", { name: "Begin mijn bestelling" }).click();
+  await expect(page.getByRole("heading", { name: "Kies je originele PDF" })).toBeVisible();
   await expect(page.locator("#guest-pdf")).toBeEnabled();
-  await expect(page.getByRole("list", { name: "Stappen voor je bestelling" }).getByRole("listitem")).toHaveCount(5);
+  await expect(page.locator(".guest-flow-progress")).toContainText("2 / 6");
 });
 
 test("guest upload, address revision, original integrity review and Stripe readiness are session-bound", async ({ request }) => {
   const original = makePdf();
   const upload = await request.post("/api/guest-checkout/draft", {
     headers: { Origin: baseURL },
-    multipart: { file: { name: "original.pdf", mimeType: "application/pdf", buffer: original } },
+    multipart: {
+      file: { name: "original.pdf", mimeType: "application/pdf", buffer: original },
+      senderName: "Anna Meyer",
+      senderCountry: "NL",
+    },
   });
   expect(upload.status()).toBe(201);
   expect(upload.headers()["cache-control"]).toContain("no-store");
-  const uploaded = await upload.json() as { id: string; revision: number; sha256: string; pageCount: number };
+  const uploaded = await upload.json() as {
+    id: string;
+    revision: number;
+    sha256: string;
+    pageCount: number;
+    sender: { name: string; country: string };
+    recipient: { country: string };
+  };
   expect(uploaded.revision).toBe(1);
+  expect(uploaded.sender).toMatchObject({ name: "Anna Meyer", country: "NL" });
+  expect(uploaded.recipient.country).toBe("NL");
   expect(uploaded.pageCount).toBe(1);
   expect(uploaded.sha256).toBe(createHash("sha256").update(original).digest("hex"));
 
   const draftResponse = await request.get("/api/guest-checkout/draft");
   expect(draftResponse.status()).toBe(200);
-  const draft = await draftResponse.json() as { id: string; filename: string; revision: number; sender: { email: string } };
-  expect(draft).toMatchObject({ id: uploaded.id, filename: "original.pdf", revision: 1 });
+  const draft = await draftResponse.json() as { id: string; filename: string; revision: number; sender: { name: string; country: string; email: string }; recipient: { country: string } };
+  expect(draft).toMatchObject({
+    id: uploaded.id,
+    filename: "original.pdf",
+    revision: 1,
+    sender: { name: "Anna Meyer", country: "NL", email: "" },
+    recipient: { country: "NL" },
+  });
 
   const source = await request.get("/api/guest-checkout/draft/source");
   expect(source.status()).toBe(200);

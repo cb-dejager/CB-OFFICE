@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
 import { Button, Card, Field, IconButton, Input, PageHeader, Select, Skeleton } from "@/components/ui";
 import { SignaturePad } from "@/components/profile/signature-pad";
+import { AddressLookupFields } from "@/components/postal/address-lookup-fields";
 import { PrivacyControls } from "@/components/profile/privacy-controls";
 import { CommunicationPreferences } from "@/components/profile/communication-preferences";
 import { useProfile } from "@/hooks/use-profile";
@@ -217,15 +218,14 @@ function ProfileEditor({
       <Card className="p-5 sm:p-6">
         <SectionTitle icon={MapPin} title={t("prof.sectionAddress")} />
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field label={t("field.street")} htmlFor="street" className="sm:col-span-2">
-            <Input id="street" autoComplete="street-address" required value={form.street} onChange={(event) => set("street", event.target.value)} />
-          </Field>
-          <Field label={t("field.postalCode")} htmlFor="postalCode">
-            <Input id="postalCode" autoComplete="postal-code" required value={form.postalCode} onChange={(event) => set("postalCode", event.target.value)} />
-          </Field>
-          <Field label={t("field.city")} htmlFor="city">
-            <Input id="city" autoComplete="address-level2" required value={form.city} onChange={(event) => set("city", event.target.value)} />
-          </Field>
+          <div className="sm:col-span-2">
+            <AddressLookupFields
+              idPrefix="profile-address"
+              country={form.country}
+              value={{ street: form.street, postalCode: form.postalCode, city: form.city }}
+              onChange={(address) => setForm((current) => ({ ...current, ...address }))}
+            />
+          </div>
         </div>
       </Card>
 
