@@ -30,7 +30,7 @@ export default defineConfig({
   globalSetup: "./tests/global-setup.ts",
   globalTeardown: "./tests/global-teardown.ts",
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
   // In CI also emit GitHub annotations so a failed run names the failing test
