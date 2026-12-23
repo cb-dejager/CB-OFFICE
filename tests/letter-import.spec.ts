@@ -45,7 +45,6 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
   expect(login.status()).toBe(201);
   await page.goto("/brief-upload");
-  await expect(page.getByText(/bevestigt zelf elke pagina, adressen en prijs voordat je betaalt/).filter({ visible: true })).toBeVisible();
   const journey = page.getByRole("list", { name: "Stappen" });
   await expect(journey.getByRole("listitem").nth(0)).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#letter-pdf")).toBeEnabled();
@@ -54,6 +53,9 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const chooserEvent = page.waitForEvent("filechooser");
   await page.getByText("Kies een PDF", { exact: true }).click();
   await (await chooserEvent).setFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
+  // The order continuation section only appears once a file is chosen.
+  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
+  await expect(page.getByText(/bevestigt zelf elke pagina, adressen en prijs voordat je betaalt/)).toBeVisible();
   expect((await fontResponse).status()).toBe(200);
   await expect(page.locator("form").getByText("eigen-brief.pdf")).toBeVisible();
   await expect(journey.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");

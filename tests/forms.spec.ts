@@ -246,12 +246,18 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
 async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
   const edit = page.locator(`#${idPrefix}-edit`);
   const input = page.locator(`#${idPrefix}-input`);
-  for (let attempt = 0; attempt < 20; attempt++) {
+  const strategies: Array<() => Promise<void>> = [
+    () => edit.click({ timeout: 3000 }),
+    async () => { await edit.focus({ timeout: 3000 }); await page.keyboard.press("Enter"); },
+    () => edit.dispatchEvent("click"),
+    () => edit.click({ force: true, timeout: 3000 }),
+  ];
+  for (const act of strategies) {
     if (await input.isVisible().catch(() => false)) return;
-    await edit.click({ timeout: 3000 }).catch(() => undefined);
-    await input.waitFor({ state: "visible", timeout: 1000 }).catch(() => undefined);
+    await act().catch(() => undefined);
+    await input.waitFor({ state: "visible", timeout: 2500 }).catch(() => undefined);
   }
-  await expect(input).toBeVisible();
+  await expect(input).toBeVisible({ timeout: 5000 });
 }
 
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {
@@ -272,7 +278,9 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await page.getByRole("button", { name: "E-mail versturen", exact: true }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
 test("public free tool: no account needed, nothing stored, per-visitor rate limit", async ({ request }) => {

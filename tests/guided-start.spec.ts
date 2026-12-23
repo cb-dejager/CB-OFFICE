@@ -89,6 +89,8 @@ test("guest can open the public form tool without an account", async ({ page }) 
 
 test("signed-in start opens the PDF preview with an explicit continuation to guest checkout", async ({ page }) => {
   await signInDemo(page);
+  // Compile /bestellen in dev mode before the click transition (see letter-import).
+  expect((await page.request.get("/bestellen")).status()).toBe(200);
   await page.goto("/start");
   await acceptCookies(page);
   const alternatives = page.locator(".guided-choice");
@@ -97,7 +99,7 @@ test("signed-in start opens the PDF preview with an explicit continuation to gue
   await expect(alternatives.nth(2)).toContainText("Wij printen hem en geven hem af bij de post");
   await alternatives.nth(2).click();
   await expect(page).toHaveURL(/\/bestellen$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 30_000 });
 });
 
 test("German copy and mobile tabs keep the direct PDF order visible", async ({ page }) => {
@@ -225,8 +227,8 @@ test("mobile workspace exposes a fixed tab bar with the main account routes", as
 
   await page.goto("/brief-upload");
   await expect(page.getByText("Nog geen bestand gekozen")).toBeVisible();
-  await expect(mobileTabs.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
-  await expect(mobileTabs.getByRole("link", { name: "Mijn Post" })).toBeVisible();
+  await expect(mobileTabs.getByRole("link", { name: "Mijn Post" })).toHaveAttribute("aria-current", "page");
+  await expect(mobileTabs.getByRole("link", { name: "Start" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

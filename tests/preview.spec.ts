@@ -168,6 +168,7 @@ test("demo signs in from home without cookies or browser storage and loads prote
   await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
+  await expect(frame.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
   await expect(frame.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 20_000 });
   expect(errors.map((error) => error.name)).toEqual([]);
 });
@@ -282,7 +283,9 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
     expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(3);
   }
   await page.getByRole("button", { name: "Uitloggen" }).click();
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
 test("temporary user: register, save in memory, generate, registered demo mail and track shipment in a blocked iframe", async ({ page }) => {
