@@ -1,0 +1,146 @@
+/* CollaBrains Design System – portal tokens. Scoped to .cbp; PostAI styles stay untouched. */
+.cbp {
+  /* Brand */
+  --cbp-navy: #101838;          /* measured in the official Braini icon */
+  --cbp-navy-700: #1c2650;
+  --cbp-violet: #5b32d6;        /* existing brand-700 */
+  --cbp-violet-hover: #4c28b5;  /* existing brand-800 */
+  --cbp-violet-soft: #f1edfd;
+  /* Surfaces and text */
+  --cbp-bg: #f6f7f9;
+  --cbp-surface: #ffffff;
+  --cbp-line: #e1e4ea;
+  --cbp-control-line: #767e93;  /* 4:1 on white for form controls */
+  --cbp-text: #171c33;
+  --cbp-muted: #535a70;
+  /* Status: text / background */
+  --cbp-ok: #14603c; --cbp-ok-bg: #e5f4ec;
+  --cbp-warn: #854600; --cbp-warn-bg: #fff1dc;
+  --cbp-danger: #a3122a; --cbp-danger-bg: #fdecee;
+  --cbp-info: #23306b; --cbp-info-bg: #eaecf8;
+  --cbp-neutral: #454c63; --cbp-neutral-bg: #eef0f3;
+  /* Shape, space, depth */
+  --cbp-radius-s: 14px; --cbp-radius-m: 18px; --cbp-radius-l: 22px;
+  --cbp-space-1: .25rem; --cbp-space-2: .5rem; --cbp-space-3: .75rem; --cbp-space-4: 1rem; --cbp-space-6: 1.5rem; --cbp-space-8: 2rem;
+  --cbp-shadow: 0 1px 2px #1018380d, 0 6px 18px -14px #10183833;
+
+  min-height: 100vh; min-height: 100dvh;
+  background: var(--cbp-bg); color: var(--cbp-text);
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 1rem; line-height: 1.55; letter-spacing: normal;
+}
+.cbp *:focus-visible { outline: 3px solid var(--cbp-violet); outline-offset: 2px; }
+.cbp-side *:focus-visible { outline-color: #fff; }
+.cbp h1 { font-size: 1.65rem; line-height: 1.25; font-weight: 700; margin: 0; }
+.cbp h2 { font-size: 1.15rem; line-height: 1.35; font-weight: 650; margin: 0; }
+.cbp h3 { font-size: 1rem; font-weight: 650; margin: 0; }
+.cbp p { margin: 0; }
+.cbp a { color: var(--cbp-violet); text-decoration: underline; text-underline-offset: .15em; }
+
+.cbp-skip { position: absolute; left: 1rem; top: -10rem; z-index: 60; background: #fff; padding: .7rem 1rem; border-radius: var(--cbp-radius-s); }
+.cbp-skip:focus { top: .75rem; }
+
+/* Shell */
+.cbp-side { background: var(--cbp-navy); color: #fff; }
+.cbp-side-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; }
+.cbp-logo { display: inline-flex; background: #fff; border-radius: var(--cbp-radius-s); padding: .4rem .75rem; }
+.cbp-logo img { width: 124px; height: auto; }
+.cbp-menu-button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid #ffffff55; border-radius: var(--cbp-radius-s); background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.cbp-side-body { display: none; padding: 0 .75rem 1rem; }
+.cbp-side-body[data-open="true"] { display: block; }
+.cbp-side-label { margin: .25rem .75rem .5rem !important; font-size: .8rem; color: #c3c8e0; }
+.cbp-side ul { list-style: none; margin: 0; padding: 0; }
+.cbp .cbp-nav-link { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .4rem .75rem; border: 0; border-radius: var(--cbp-radius-s); background: transparent; color: #e4e7f5; font: inherit; font-weight: 550; text-decoration: none; cursor: pointer; }
+.cbp .cbp-nav-link:hover { background: var(--cbp-navy-700); }
+.cbp .cbp-nav-link[aria-current="page"] { background: #fff; color: var(--cbp-navy); font-weight: 650; }
+.cbp-nav-count { margin-left: auto; min-width: 1.5rem; padding: 0 .4rem; border-radius: 99px; background: var(--cbp-violet); color: #fff; font-size: .8rem; text-align: center; }
+.cbp-side-foot { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid #ffffff26; }
+.cbp-main { max-width: 68rem; margin: 0 auto; padding: 1.25rem 1rem 7rem; }
+.cbp-independent { display: flex; gap: .6rem; align-items: flex-start; padding: .6rem 1rem; background: var(--cbp-surface); border-bottom: 1px solid var(--cbp-line); font-size: .85rem; color: var(--cbp-muted); }
+.cbp-independent svg { flex: none; margin-top: .15rem; }
+@media (min-width: 1024px) {
+  .cbp-side { position: fixed; inset: 0 auto 0 0; width: 16.5rem; overflow-y: auto; z-index: 20; }
+  .cbp-side-head { padding: 1.25rem 1rem; }
+  .cbp-logo { width: 100%; justify-content: center; padding: .65rem; }
+  .cbp-logo img { width: 168px; }
+  .cbp-menu-button { display: none; }
+  .cbp-side-body { display: flex; flex-direction: column; }
+  .cbp-content { margin-left: 16.5rem; }
+  /* Keeps the navigation column navy on pages taller than the window. */
+  .cbp-side::after { content: ""; position: fixed; inset: 0 auto 0 0; width: inherit; background: inherit; z-index: -1; }
+  .cbp-main { padding: 2rem 2rem 7rem; }
+}
+
+/* Layout */
+.cbp-stack { display: grid; gap: var(--cbp-space-6); grid-template-columns: minmax(0, 1fr); }
+.cbp-stack-s { display: grid; gap: var(--cbp-space-3); grid-template-columns: minmax(0, 1fr); }
+.cbp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cbp-space-3); }
+.cbp-between { justify-content: space-between; }
+.cbp-grid { display: grid; gap: var(--cbp-space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 700px) { .cbp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cbp-muted { color: var(--cbp-muted); }
+.cbp-small { font-size: .875rem; }
+.cbp-break { overflow-wrap: anywhere; }
+.cbp-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Components */
+.cbp-card { background: var(--cbp-surface); border: 1px solid var(--cbp-line); border-radius: var(--cbp-radius-m); box-shadow: var(--cbp-shadow); padding: var(--cbp-space-4); min-width: 0; }
+@media (min-width: 640px) { .cbp-card { padding: var(--cbp-space-6); } }
+.cbp-list { list-style: none; margin: 0; padding: 0; }
+.cbp-list > li { padding: var(--cbp-space-4) 0; border-top: 1px solid var(--cbp-line); }
+.cbp-list > li:first-child { border-top: 0; padding-top: 0; }
+.cbp-list > li:last-child { padding-bottom: 0; }
+.cbp .cbp-entry { display: flex; gap: var(--cbp-space-4); align-items: flex-start; width: 100%; text-align: left; text-decoration: none; color: var(--cbp-text); font: inherit; cursor: pointer; }
+.cbp .cbp-entry:hover { border-color: var(--cbp-violet); }
+.cbp-entry-icon { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--cbp-radius-s); background: var(--cbp-violet-soft); color: var(--cbp-violet); overflow: hidden; }
+.cbp-badge { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .65rem; border-radius: 99px; font-size: .8125rem; font-weight: 650; background: var(--cbp-neutral-bg); color: var(--cbp-neutral); }
+.cbp-badge[data-tone="ok"] { background: var(--cbp-ok-bg); color: var(--cbp-ok); }
+.cbp-badge[data-tone="warn"] { background: var(--cbp-warn-bg); color: var(--cbp-warn); }
+.cbp-badge[data-tone="danger"] { background: var(--cbp-danger-bg); color: var(--cbp-danger); }
+.cbp-badge[data-tone="info"] { background: var(--cbp-info-bg); color: var(--cbp-info); }
+.cbp-notice { display: flex; gap: .75rem; align-items: flex-start; padding: var(--cbp-space-4); border-radius: var(--cbp-radius-s); background: var(--cbp-info-bg); color: var(--cbp-info); }
+.cbp-notice[data-tone="ok"] { background: var(--cbp-ok-bg); color: var(--cbp-ok); }
+.cbp-notice[data-tone="warn"] { background: var(--cbp-warn-bg); color: var(--cbp-warn); }
+.cbp-notice[data-tone="danger"] { background: var(--cbp-danger-bg); color: var(--cbp-danger); }
+.cbp-notice svg { flex: none; margin-top: .2rem; }
+.cbp .cbp-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .5rem 1.15rem; border: 1px solid var(--cbp-violet); border-radius: var(--cbp-radius-s); background: var(--cbp-violet); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.cbp .cbp-button:hover { background: var(--cbp-violet-hover); }
+.cbp .cbp-button[data-variant="secondary"] { background: #fff; color: var(--cbp-navy); border-color: var(--cbp-control-line); }
+.cbp .cbp-button[data-variant="secondary"]:hover { background: var(--cbp-neutral-bg); }
+.cbp .cbp-button[data-variant="danger"] { background: #fff; color: var(--cbp-danger); border-color: var(--cbp-danger); }
+.cbp .cbp-button:disabled { opacity: .6; cursor: not-allowed; }
+.cbp-field { display: grid; gap: .3rem; }
+.cbp-field label, .cbp legend { font-weight: 600; }
+.cbp-field input, .cbp-field select, .cbp-field textarea { width: 100%; min-height: 2.75rem; padding: .55rem .75rem; border: 1px solid var(--cbp-control-line); border-radius: var(--cbp-radius-s); background: #fff; color: var(--cbp-text); font: inherit; }
+.cbp-field textarea { min-height: 7rem; resize: vertical; }
+.cbp-field [aria-invalid="true"] { border: 2px solid var(--cbp-danger); }
+.cbp-error-text { color: var(--cbp-danger); font-size: .875rem; font-weight: 600; }
+.cbp fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cbp-choice { display: flex; gap: .75rem; align-items: flex-start; padding: var(--cbp-space-4); border: 1px solid var(--cbp-line); border-radius: var(--cbp-radius-s); background: #fff; cursor: pointer; }
+.cbp-choice:has(input:checked) { border-color: var(--cbp-violet); background: var(--cbp-violet-soft); }
+.cbp-choice input { margin-top: .3rem; accent-color: var(--cbp-violet); }
+.cbp-empty { text-align: center; padding: var(--cbp-space-8) var(--cbp-space-4); display: grid; justify-items: center; gap: var(--cbp-space-3); }
+.cbp-skeleton { height: 5.5rem; border-radius: var(--cbp-radius-m); background: #e9ebf0; animation: cbp-pulse 1.4s ease-in-out infinite; }
+@keyframes cbp-pulse { 50% { opacity: .55; } }
+.cbp-steps { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; font-size: .875rem; }
+.cbp-steps li { padding: .25rem .75rem; border-radius: 99px; border: 1px solid var(--cbp-line); background: #fff; color: var(--cbp-muted); }
+.cbp-steps li[aria-current="step"] { border-color: var(--cbp-navy); background: var(--cbp-navy); color: #fff; font-weight: 600; }
+.cbp-terms { display: grid; gap: var(--cbp-space-3); margin: 0; }
+.cbp-terms dt { font-size: .85rem; color: var(--cbp-muted); }
+.cbp-terms dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Braini: fixed bottom right */
+.cbp-braini-toggle { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: .6rem; padding: .35rem 1rem .35rem .35rem; border: 1px solid #ffffff40; border-radius: 99px; background: var(--cbp-navy); color: #fff; font: inherit; font-weight: 650; box-shadow: 0 10px 24px -12px #101838aa; cursor: pointer; }
+.cbp-braini-avatar { border-radius: 50%; flex: none; }
+.cbp-braini { position: fixed; z-index: 45; right: max(.5rem, env(safe-area-inset-right)); bottom: max(.5rem, env(safe-area-inset-bottom)); width: min(26rem, calc(100vw - 1rem)); height: min(40rem, calc(100dvh - 1rem)); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--cbp-line); border-radius: var(--cbp-radius-l); box-shadow: 0 24px 60px -24px #10183880; overflow: hidden; }
+.cbp-braini-head { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; background: var(--cbp-navy); color: #fff; }
+.cbp-braini-head button { margin-left: auto; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; background: transparent; color: #fff; cursor: pointer; border-radius: var(--cbp-radius-s); }
+.cbp-braini-head *:focus-visible { outline-color: #fff; }
+.cbp-braini-log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+.cbp-braini-question { align-self: flex-end; max-width: 85%; padding: .6rem .85rem; border-radius: var(--cbp-radius-m); background: var(--cbp-violet); color: #fff; overflow-wrap: anywhere; }
+.cbp-braini-answer { display: grid; gap: .55rem; padding: .85rem; border: 1px solid var(--cbp-line); border-radius: var(--cbp-radius-m); background: var(--cbp-bg); overflow-wrap: anywhere; font-size: .925rem; }
+.cbp-braini-form { border-top: 1px solid var(--cbp-line); padding: .75rem; display: grid; gap: .5rem; }
+.cbp .cbp-chip { min-height: 2.25rem; padding: .3rem .8rem; border: 1px solid var(--cbp-control-line); border-radius: 99px; background: #fff; color: var(--cbp-navy); font: inherit; font-size: .85rem; cursor: pointer; }
+.cbp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 420px) { .cbp-braini-toggle { padding-right: .35rem; } .cbp-braini-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (prefers-reduced-motion: reduce) { .cbp-skeleton { animation: none; } }

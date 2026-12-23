@@ -2,9 +2,9 @@ name: PostAI CI
 
 on:
   push:
-    branches: [production-readiness, main]
+    branches: [CB-LIVE-PRODUCTION, production-readiness, main]
   pull_request:
-    branches: [production-readiness, main]
+    branches: [CB-LIVE-PRODUCTION, production-readiness, main]
   workflow_dispatch:
 
 permissions:

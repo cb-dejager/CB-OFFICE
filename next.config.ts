@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@napi-rs/canvas",
     "pdfjs-dist",
+    "playwright-core",
+    "bwip-js",
     "tesseract.js",
     "@tesseract.js-data/nld",
     "@tesseract.js-data/deu",
@@ -38,6 +40,7 @@ const nextConfig: NextConfig = {
       "./node_modules/tesseract.js/**/*",
       "./node_modules/tesseract.js-core/**/*",
       "./node_modules/wasm-feature-detect/**/*",
+      "./node_modules/playwright-core/**/*",
       "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", // Server-side PDF extraction and same-origin browser preview worker.
       "./node_modules/pdfjs-dist/standard_fonts/*", // Same-version PDF.js fallback fonts and licences.
       "./node_modules/@tesseract.js-data/nld/4.0.0_best_int/*.traineddata.gz",

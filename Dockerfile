@@ -34,6 +34,10 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
+# Chromium renders the DIN 5008 letters (/v1/mail-items).
+RUN apk add --no-cache chromium
+ENV MAIL_CHROMIUM_PATH=/usr/bin/chromium-browser
+
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs
 COPY --from=build --chown=nextjs:nodejs /app/public ./public

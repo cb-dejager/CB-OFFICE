@@ -49,6 +49,13 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set the PostAI-only PostgreSQL URL}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set the approved public HTTPS URL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong unique admin password}
+      # Mein CollaBrains portal; keep 0 until the launch checklist is signed off.
+      PORTAL_ENABLED: ${PORTAL_ENABLED:-0}
+      # DIN 5008 mail API. Without a key only a signed-in administrator can use /v1.
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+      PAPERLESS_URL: ${PAPERLESS_URL:-}
+      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+      PAPERLESS_POST_ID_FIELD: ${PAPERLESS_POST_ID_FIELD:-}
       POSTAI_SETTINGS_ENCRYPTION_KEY: ${POSTAI_SETTINGS_ENCRYPTION_KEY:?Set a stable 32-byte hex encryption key}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}

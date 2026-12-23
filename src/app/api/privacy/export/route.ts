@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, contacts, deadlines, emailLeads, letters, orders, personalProfiles, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users } from "@/db/schema";
+import { clientProfiles, contacts, deadlines, emailLeads, letters, orders, personalProfiles, uploadedLetterDrafts, uploadedLetterSnapshots, uploadedLetterPreviews, postalPostageJobs, users, portalApplications, portalAppointments, portalCases, portalDocuments, portalEvents, portalMessages } from "@/db/schema";
 import { apiError } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/session";
 import { decryptStoredSecret } from "@/lib/secure-settings";
@@ -94,8 +94,25 @@ export async function GET() {
     return apiError("document_unavailable", 503);
   }
 
+  const portalRows = await Promise.all([
+    db.select().from(portalCases).where(eq(portalCases.userId, user.id)),
+    db.select().from(portalApplications).where(eq(portalApplications.userId, user.id)),
+    db.select().from(portalEvents).where(eq(portalEvents.userId, user.id)),
+    db.select().from(portalMessages).where(eq(portalMessages.userId, user.id)),
+    db.select().from(portalDocuments).where(eq(portalDocuments.userId, user.id)),
+    db.select().from(portalAppointments).where(eq(portalAppointments.userId, user.id)),
+  ]);
+  const [cases, applications, history, messages, documents, appointments] = portalRows;
+  let portalDocumentExports: unknown[];
+  try {
+    portalDocumentExports = documents.map(({ data, ...document }) => ({ ...document, contentBase64: decryptDocumentBytes(data).toString("base64") }));
+  } catch {
+    return apiError("document_unavailable", 503);
+  }
+
   return NextResponse.json(
     {
+      portal: { cases, applications, history, messages, documents: portalDocumentExports, appointments },
       exportedAt: new Date().toISOString(),
       generator: "PostAI — AVG/DSGVO export",
       note:
