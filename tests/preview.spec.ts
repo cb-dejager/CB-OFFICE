@@ -228,7 +228,7 @@ test("regular login uses the cookie and all main mobile views fit", async ({ pag
     await expect(page.locator("#auth-password")).toBeVisible();
     await page.locator("#auth-password").fill(password);
     await page.locator("form button[type=submit]").click();
-    await expect(page.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Welkom terug, Jan" })).toBeVisible({ timeout: 30_000 });
     expect(await page.evaluate(() => sessionStorage.getItem("postai.iframe_session"))).toBeNull();
     for (const route of ["dashboard", "agenda", "brieven", "sjablonen", "checkout", "generator", "bestellingen", "profiel"]) {
       // Authenticated pages keep background API requests active; wait for the actual route
