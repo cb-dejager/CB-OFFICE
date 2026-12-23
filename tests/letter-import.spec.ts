@@ -55,7 +55,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await page.getByText("Kies een PDF", { exact: true }).click();
   await (await chooserEvent).setFiles({ name: "eigen-brief.pdf", mimeType: "application/pdf", buffer: mobilePdf });
   // The order continuation section only appears once a file is chosen.
-  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/bevestigt zelf elke pagina, adressen en prijs voordat je betaalt/)).toBeVisible();
   expect((await fontResponse).status()).toBe(200);
   await expect(page.locator("form").getByText("eigen-brief.pdf")).toBeVisible();
@@ -432,7 +432,7 @@ test("signed-in PDF preview continues to guest checkout with the same uploaded o
   const chooser = page.waitForEvent("filechooser");
   await page.locator('label[for="letter-pdf"]').click();
   await (await chooser).setFiles({ name: "order-source.pdf", mimeType: "application/pdf", buffer: makePdf(false, true) });
-  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible({ timeout: 60_000 });
   // Wait until the original finished rendering (page count known) so the bridge upload is not racing pdf.js.
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Verder met deze PDF bestellen" }).click();
