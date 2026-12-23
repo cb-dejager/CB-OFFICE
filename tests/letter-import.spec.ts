@@ -45,7 +45,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   const login = await page.request.post("/api/auth/register", { data: { name: "Mobile Draft", email: `mobile-${randomUUID()}@example.invalid`, password: randomUUID() } });
   expect(login.status()).toBe(201);
   await page.goto("/brief-upload");
-  await expect(page.getByText(/de aparte bestelflow opent en daar expliciet betaalt/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/bevestigt zelf elke pagina, adressen en prijs voordat je betaalt/).filter({ visible: true })).toBeVisible();
   const journey = page.getByRole("list", { name: "Stappen" });
   await expect(journey.getByRole("listitem").nth(0)).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#letter-pdf")).toBeEnabled();
@@ -167,8 +167,8 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText("Adresversie 1", { exact: true })).toBeVisible();
   await page.getByText("Opgeslagen adressen tonen").click();
   await expect(page.getByText("Beispiel GmbH", { exact: false }).last()).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
   await draft.getByRole("button", { name: "Verwijderen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Verwijderen" }).click();
   await expect(draft).toHaveCount(0);
 });
 

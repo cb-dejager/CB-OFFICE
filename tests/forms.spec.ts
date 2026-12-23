@@ -238,6 +238,22 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
   }
 });
 
+/**
+ * Open a compact RecipientAddress editor. The pencil click can land before
+ * React has hydrated (dev server), which silently loses the first click, so
+ * retry until the textarea is actually visible instead of assuming one tap.
+ */
+async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
+  const edit = page.locator(`#${idPrefix}-edit`);
+  const input = page.locator(`#${idPrefix}-input`);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (await input.isVisible().catch(() => false)) return;
+    await edit.click({ timeout: 3000 }).catch(() => undefined);
+    await input.waitFor({ state: "visible", timeout: 1000 }).catch(() => undefined);
+  }
+  await expect(input).toBeVisible();
+}
+
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {
   await page.goto("/login?next=/generator%3Fmode%3Dform");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
@@ -253,7 +269,7 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   await page.getByRole("button", { name: "Per e-mail versturen" }).click();
   await page.locator("#mail-to").fill("vermieter@beispiel.de");
-  await page.getByRole("button", { name: "E-mail versturen" }).click();
+  await page.getByRole("button", { name: "E-mail versturen", exact: true }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible();
@@ -353,7 +369,7 @@ test("public free email: rejects bad input and stays in demo mode", async ({ req
 test("public /gratis page works fully without signing in", async ({ page }) => {
   await page.goto("/gratis");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Formulierfoto");
-  await page.locator("#guest-sender-edit").click();
+  await openAddressEditor(page, "guest-sender");
   await page.locator("#guest-sender-input").fill("Jan de Vries\nLindenstraße 14\n52064 Aachen");
   await page.locator("#guest-sender-save").click();
   await page.getByRole("button", { name: "Mieterselbstauskunft (DE)" }).click();
@@ -367,7 +383,7 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
 
   await page.getByRole("button", { name: "Per e-mail versturen" }).click();
   await page.locator("#mail-to").fill("vermieter@beispiel.de");
-  await page.getByRole("button", { name: "E-mail versturen" }).click();
+  await page.getByRole("button", { name: "E-mail versturen", exact: true }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
 
   // Still a guest: the account CTA is offered instead of a postal checkout.
@@ -376,7 +392,7 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
 
 test("guest can pick a built-in form without uploading a photo", async ({ page }) => {
   await page.goto("/gratis");
-  await page.locator("#guest-sender-edit").click();
+  await openAddressEditor(page, "guest-sender");
   await page.locator("#guest-sender-input").fill("Jan de Vries\nLindenstraße 14\n52064 Aachen");
   await page.locator("#guest-sender-save").click();
   await page.getByRole("button", { name: "Autoschade melden" }).click();
@@ -401,7 +417,7 @@ test("free email also works for a regular letter in the dashboard", async ({ pag
   await page.locator("#mail-subject").waitFor();
   await expect(page.locator("#mail-subject")).not.toHaveValue("");
   await page.locator("#mail-to").fill("empfaenger@beispiel.de");
-  await page.getByRole("button", { name: "E-mail versturen" }).click();
+  await page.getByRole("button", { name: "E-mail versturen", exact: true }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
 });
 
@@ -423,14 +439,14 @@ test("dashboard form filler can start from a built-in form and send it by post",
   // to the paid postal checkout.
   const editRecipient = page.locator("#form-recipient-edit");
   if (await editRecipient.count()) {
-    await editRecipient.click();
+    await openAddressEditor(page, "form-recipient");
     await page
       .locator("#form-recipient-input")
       .fill("HUK-Coburg Versicherung\nBahnhofstraße 1\n52064 Aachen");
     await page.locator("#form-recipient-save").click();
     await expect(page.locator("#form-recipient-display")).toContainText("52064 Aachen");
   }
-  await page.getByRole("button", { name: "Per post versturen" }).click();
+  await page.getByRole("button", { name: "Laten versturen" }).click();
   await expect(page).toHaveURL(/\/checkout/);
   await expect(page.getByText("Aangetekend", { exact: false }).first()).toBeVisible();
 });
@@ -438,7 +454,7 @@ test("dashboard form filler can start from a built-in form and send it by post",
 test("profile offers AVG export and a guarded delete for real accounts", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/dashboard", { timeout: 20000 });
+  await page.waitForURL("**/mijn-post", { timeout: 20000 });
   await page.goto("/profiel");
   await expect(page.getByRole("heading", { name: "Mijn gegevens downloaden (AVG/DSGVO)" })).toBeVisible();
   const download = page.waitForEvent("download");
