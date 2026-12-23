@@ -89,8 +89,11 @@ test("guest can open the public form tool without an account", async ({ page }) 
 
 test("signed-in start opens the PDF preview with an explicit continuation to guest checkout", async ({ page }) => {
   await signInDemo(page);
-  // Compile /bestellen in dev mode before the click transition (see letter-import).
-  expect((await page.request.get("/bestellen")).status()).toBe(200);
+  test.setTimeout(120_000);
+  // Compile /bestellen (including the wizard's client chunks) in the browser before
+  // the click transition; a plain request does not build client JS in dev mode.
+  await page.goto("/bestellen");
+  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 60_000 });
   await page.goto("/start");
   await acceptCookies(page);
   const alternatives = page.locator(".guided-choice");

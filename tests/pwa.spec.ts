@@ -93,17 +93,18 @@ test("the service worker caches only static assets — never HTML or API data", 
 });
 
 test("offline shows the badge, serves the offline page and recovers online", async ({ page, context }) => {
+  test.setTimeout(120_000);
   await registerServiceWorker(page);
 
   await context.setOffline(true);
   // The amber status banner appears as soon as the browser reports offline.
-  await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 10_000 });
+  await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
 
   // A navigation while offline must fall back to the data-free offline page,
   // never to cached personalized HTML (which does not exist in the cache).
   let navigated = true;
   try {
-    await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 15_000 });
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 30_000 });
   } catch {
     navigated = false;
   }
@@ -149,7 +150,7 @@ test("the offline shell works at phone width without horizontal overflow", async
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
 
     await context.setOffline(true);
-    await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 10_000 });
+    await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
   } finally {
     await context.close();
   }

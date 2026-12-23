@@ -246,6 +246,12 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
 async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
   const edit = page.locator(`#${idPrefix}-edit`);
   const input = page.locator(`#${idPrefix}-input`);
+  // In CI dev mode the SSR button paints long before React hydrates; clicking
+  // before hydration is a no-op, so wait until React owns the button.
+  await expect.poll(
+    () => edit.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps"))).catch(() => false),
+    { timeout: 60_000 },
+  ).toBe(true);
   const strategies: Array<() => Promise<void>> = [
     () => edit.click({ timeout: 3000 }),
     async () => { await edit.focus({ timeout: 3000 }); await page.keyboard.press("Enter"); },
@@ -261,6 +267,7 @@ async function openAddressEditor(page: import("@playwright/test").Page, idPrefix
 }
 
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("/login?next=/generator%3Fmode%3Dform");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
   await page.waitForURL("**/generator**", { timeout: 15000 });
@@ -279,7 +286,7 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
@@ -375,6 +382,7 @@ test("public free email: rejects bad input and stays in demo mode", async ({ req
 });
 
 test("public /gratis page works fully without signing in", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/gratis");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Formulierfoto");
   await openAddressEditor(page, "guest-sender");
@@ -399,6 +407,7 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
 });
 
 test("guest can pick a built-in form without uploading a photo", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/gratis");
   await openAddressEditor(page, "guest-sender");
   await page.locator("#guest-sender-input").fill("Jan de Vries\nLindenstraße 14\n52064 Aachen");
@@ -430,6 +439,7 @@ test("free email also works for a regular letter in the dashboard", async ({ pag
 });
 
 test("dashboard form filler can start from a built-in form and send it by post", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/login?next=/generator%3Fmode%3Dform");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
   await page.waitForURL("**/generator**", { timeout: 20000 });

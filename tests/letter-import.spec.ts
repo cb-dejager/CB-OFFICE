@@ -38,6 +38,7 @@ test("import endpoint requires authentication and rejects invalid PDF files", as
 });
 
 test("mobile visitor can inspect an own PDF without creating an order", async ({ page }) => {
+  test.setTimeout(240_000);
   const missingFonts: string[] = [];
   page.on("console", (message) => { if (/Cannot load system font|Unable to load font|failed to fetch.*font/i.test(message.text())) missingFonts.push(message.text()); });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -119,7 +120,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText("Controleversie opgeslagen.")).toBeVisible();
   const storedPreview = page.getByRole("region", { name: "Opgeslagen proefvoorbeeld" });
   await storedPreview.getByRole("button", { name: "Proefvoorbeeld bewaren" }).click();
-  await expect(storedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
+  await expect(storedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible({ timeout: 60_000 });
   await expect(storedPreview.getByText("Pagina 1 / 3")).toBeVisible();
   const previewCheckbox = storedPreview.getByRole("checkbox", { name: /Ik heb alle pagina’s van dit voorlopige voorbeeld/ });
   await expect(previewCheckbox).toBeDisabled();
@@ -158,7 +159,7 @@ test("mobile visitor can inspect an own PDF without creating an order", async ({
   await expect(page.getByText("Adresversie 1 · huidig opgeslagen")).toBeVisible();
   const reopenedPreview = page.getByRole("region", { name: "Opgeslagen proefvoorbeeld" });
   await reopenedPreview.getByRole("button", { name: "Bewaard voorbeeld openen" }).click();
-  await expect(reopenedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible();
+  await expect(reopenedPreview.locator('canvas[aria-label="Samengesteld voorbeeld, pagina 1"]')).toBeVisible({ timeout: 60_000 });
   await expect(reopenedPreview.getByText("Je controle van dit voorlopige voorbeeld is opgeslagen. Geen drukakkoord en geen bestelling.")).toBeVisible();
   await page.locator("#recipient-hint").fill("Geprüft\nMusterweg 3\n50667 Köln");
   await expect(page.getByRole("button", { name: "Controleversie opslaan" })).toBeDisabled();
@@ -410,6 +411,7 @@ test("a concurrent address edit never leaves a stale saved preview", async ({ re
 
 
 test("signed-in PDF preview continues to guest checkout with the same uploaded original", async ({ page }) => {
+  test.setTimeout(180_000);
   const account = await page.request.post("/api/auth/register", {
     data: { name: "Guest Checkout Bridge", email: `guest-bridge-${randomUUID()}@example.invalid`, password: randomUUID() },
   });
@@ -431,9 +433,11 @@ test("signed-in PDF preview continues to guest checkout with the same uploaded o
   await page.locator('label[for="letter-pdf"]').click();
   await (await chooser).setFiles({ name: "order-source.pdf", mimeType: "application/pdf", buffer: makePdf(false, true) });
   await expect(page.getByRole("heading", { name: "Wil je deze PDF per post laten versturen?" })).toBeVisible();
+  // Wait until the original finished rendering (page count known) so the bridge upload is not racing pdf.js.
+  await expect(page.getByText("Pagina 1 / 2")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Verder met deze PDF bestellen" }).click();
-  await expect(page).toHaveURL(`${baseURL}/bestellen`);
-  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible();
+  await expect(page).toHaveURL(`${baseURL}/bestellen`, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Upload. Controleer. Verstuur." })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Controleer het originele document" })).toBeVisible();
   await expect(page.getByText("Pagina 1 / 2")).toBeVisible();
   await expect(page.getByRole("list", { name: "Stappen voor je bestelling" }).getByRole("listitem")).toHaveCount(5);
