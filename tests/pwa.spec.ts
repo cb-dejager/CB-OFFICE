@@ -68,6 +68,9 @@ test("the web manifest and install metadata are complete", async ({ page, reques
 test("the service worker caches only static assets — never HTML or API data", async ({ page }) => {
   await registerServiceWorker(page);
 
+  // Below-fold landing images lazy-load on scroll; visit them so the worker
+  // can cache them, then poll until both asset classes have been stored.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   // Runtime caching lands asynchronously after the controlled reload's load
   // event; poll until both asset classes have been stored.
   await expect
@@ -155,6 +158,19 @@ test("the offline shell works at phone width without horizontal overflow", async
   try {
     const page = await context.newPage();
     await registerServiceWorker(page);
+    // The controlled reload can lag the load event, and a document whose
+    // navigation raced SW activation may stay uncontrolled until the next
+    // reload. Reload inside the poll until this document is controlled.
+    await expect
+      .poll(
+        async () => {
+          if (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) return true;
+          await page.reload({ waitUntil: "load" }).catch(() => undefined);
+          return page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true);
     const layout = await page.evaluate(() => ({
       width: window.innerWidth,
       scrollWidth: document.documentElement.scrollWidth,
