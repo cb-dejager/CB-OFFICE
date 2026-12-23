@@ -68,6 +68,20 @@ test("the web manifest and install metadata are complete", async ({ page, reques
 test("the service worker caches only static assets — never HTML or API data", async ({ page }) => {
   await registerServiceWorker(page);
 
+  // Runtime caching lands asynchronously after the controlled reload's load
+  // event; poll until both asset classes have been stored.
+  await expect
+    .poll(
+      async () => {
+        const paths = await cachePaths(page);
+        return (
+          paths.some((path) => path.startsWith("/_next/static/")) &&
+          paths.some((path) => path.startsWith("/images/"))
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   const paths = await cachePaths(page);
   expect(paths.length).toBeGreaterThan(0);
   expect(paths).toContain("/offline.html");
