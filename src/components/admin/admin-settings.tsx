@@ -28,6 +28,7 @@ import type { SystemSettingsDto } from "@/lib/types";
 import { DeutschePostCatalogue } from "@/components/admin/deutsche-post-catalogue";
 import { DeutschePostDryRun } from "@/components/admin/deutsche-post-dry-run";
 import { InternetmarkeFormats } from "@/components/admin/internetmarke-formats";
+import { ReadinessNotice } from "@/components/admin/readiness-notice";
 import { PostageDiagnostics } from "@/components/admin/postage-diagnostics";
 import { InternetmarkePreview } from "@/components/admin/internetmarke-preview";
 
@@ -331,6 +332,7 @@ export function AdminSettings() {
         title="Systeeminstellingen"
         description="Beheer OpenAI/Ollama, Stripe, SMTP en de voorbereidende Deutsche Post-instellingen. Ollama gebruikt uitsluitend de serverinterne OLLAMA_BASE_URL; providerwissels vallen niet automatisch terug op een andere dienst."
       />
+      <ReadinessNotice />
 
       {settings?.settingsEncryptionBroken ? (
         <p role="alert" className="rounded-xl border border-[#be123c]/30 bg-[#fff1f2] p-4 text-xs font-medium text-[#be123c]">

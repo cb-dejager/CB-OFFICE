@@ -1,25 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, Check, FileText, Upload } from "lucide-react";
+import { ArrowRight, Check, FileText, Info, Upload } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useAppUser } from "@/components/auth/app-session";
 import { ApiError, api, getFallbackSessionToken, USER_SESSION_HEADER } from "@/lib/api-client";
+import { Button } from "@/components/ui";
+import { Modal } from "@/components/ui/modal";
 import { useCollection } from "@/hooks/use-collection";
 import { OriginalPreview } from "@/components/postal/original-preview";
 import { SourceSnapshots } from "@/components/postal/source-snapshots";
 import { AddressSheetPreview } from "@/components/postal/address-sheet-preview";
 import { CandidatePreview } from "@/components/postal/candidate-preview";
-import { labelledAddressHints } from "@/lib/postal/address-hints";
+import { labelledAddressHints, parseAddressHint } from "@/lib/postal/address-hints";
 
 const MAX_FILE = 10 * 1024 * 1024;
 type Result = { text: string; pages: number; inspection: { nonA4PortraitPages: number[]; pagesWithAnnotations: number[]; hasDocumentActions: boolean } };
 type SavedDraft = { id: string; filename: string; pdfSize: number; pageCount: number; createdAt: string; senderAddress: string; recipientAddress: string; revision: number; sourceReviewedAt: string | null; sourceReviewedRevision: number | null };
 
 /** An inspection prototype, not an order or a print-ready conversion. */
-export function UploadPreview() {
+export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
   const { locale, t } = useI18n();
   const router = useRouter();
   const user = useAppUser();
@@ -43,6 +45,8 @@ export function UploadPreview() {
   const [draftError, setDraftError] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
   const [opening, setOpening] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<SavedDraft | null>(null);
+  const requestedDraft = useRef(initialDraftId);
   const drafts = useCollection<SavedDraft>("/api/letter-drafts");
 
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
@@ -88,7 +92,18 @@ export function UploadPreview() {
       const body = new FormData();
       const pdf = file.type === "application/pdf" ? file : new File([file], file.name, { type: "application/pdf" });
       body.append("file", pdf);
-      await api("/api/guest-checkout/draft", { method: "POST", body });
+      const created = await api<{ revision: number }>("/api/guest-checkout/draft", { method: "POST", body });
+      // Take along the addresses that were just checked here. When they are not
+      // complete yet, the order page simply asks for them.
+      const from = parseAddressHint(sender);
+      const to = parseAddressHint(recipient);
+      if (from || to) {
+        await api("/api/guest-checkout/draft", { method: "PATCH", json: {
+          revision: created.revision,
+          sender: { name: "", street: "", postalCode: "", city: "", country: from?.country ?? "NL", phone: "", ...from, email: user?.email ?? "" },
+          recipient: { name: to?.name ?? "", line1: to?.street ?? "", line2: to ? `${to.postalCode} ${to.city}` : "", country: to?.country ?? "DE" },
+        } }).catch(() => undefined);
+      }
       router.push("/bestellen");
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "generic";
@@ -127,8 +142,8 @@ export function UploadPreview() {
   }
 
   async function deleteDraft(id: string) {
+    setPendingDelete(null);
     if (reviewing || saving || opening || busy || snapshotBusy) return;
-    if (!window.confirm(de ? "Diesen Entwurf und alle Kontrollversionen dauerhaft löschen?" : "Dit concept en alle controleversies definitief verwijderen?")) return;
     setDraftError(""); setDraftMessage("");
     try {
       await api(`/api/letter-drafts/${id}`, { method: "DELETE" });
@@ -161,6 +176,17 @@ export function UploadPreview() {
     } catch { setDraftError(de ? "Öffnen fehlgeschlagen." : "Openen mislukt."); }
     finally { setOpening(null); }
   }
+
+  // Mijn Post links to one specific PDF; open that one instead of only the list.
+  useEffect(() => {
+    if (drafts.status !== "ready" || !requestedDraft.current) return;
+    const draft = drafts.items.find((item) => item.id === requestedDraft.current);
+    requestedDraft.current = undefined;
+    if (!draft) return;
+    const timer = window.setTimeout(() => void openDraft(draft), 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the list first arrives
+  }, [drafts.status]);
 
   const addressesSaved = Boolean(activeDraft && activeDraft.sender === sender && activeDraft.recipient === recipient && sender.trim() && recipient.trim());
   const allPagesViewed = viewed.total > 0 && viewed.pages.length === viewed.total;
@@ -199,13 +225,13 @@ export function UploadPreview() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-10">
       <div>
-        <p className="eyebrow">{de ? "Vorschau · noch nicht bestellbar" : "Voorbeeld · nog niet bestelbaar"}</p>
+        <p className="eyebrow">{de ? "Meine Post" : "Mijn Post"}</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{de ? "Eigenen Brief hochladen" : "Eigen brief uploaden"}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{de ? "Laden Sie Ihren selbst verfassten Brief hoch. Es wird kein Brief für Sie geschrieben." : "Upload je zelf geschreven brief. Er wordt geen brief voor je geschreven."}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{de ? "Speichern Sie einen fertigen Brief als PDF in Ihrem Konto oder lassen Sie ihn direkt per Post versenden." : "Bewaar een brief die al af is als PDF in je account, of laat hem meteen per post versturen."}</p>
       </div>
-      <div role="status" className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
-        <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <p>{de ? "Dies ist eine Vorschau. Nur wenn Sie ausdrücklich speichern, werden Original-PDF und Adressen in Ihrem Konto gespeichert. Es wird nichts gedruckt, bezahlt oder versendet, bis Sie die separate Bestellseite öffnen und dort ausdrücklich bezahlen." : "Dit is een voorbeeld. Alleen als je expliciet opslaat worden de originele PDF en adressen in je account bewaard. Er wordt niets geprint, betaald of verstuurd totdat je de aparte bestelflow opent en daar expliciet betaalt."}</p>
+      <div className="flex gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-sm leading-relaxed text-ink-2">
+        <Info className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+        <p>{de ? "Ihre PDF wird erst gespeichert, wenn Sie auf „Als Entwurf speichern“ tippen. Gedruckt und versendet wird erst, wenn Sie bestellen und bezahlen." : "Je PDF wordt pas bewaard als je op ‘Als concept opslaan’ tikt. Printen en versturen gebeurt pas als je bestelt en betaalt."}</p>
       </div>
       <ol aria-label={de ? "Ablauf" : "Stappen"} className="grid grid-cols-3 gap-2">
         {[
@@ -296,12 +322,23 @@ export function UploadPreview() {
         <h2 className="text-lg font-semibold">{de ? "Gespeicherte Entwürfe" : "Opgeslagen concepten"}</h2>
         {drafts.isLoading ? <p className="text-sm text-mute">{de ? "Wird geladen…" : "Laden…"}</p> : drafts.status === "error" ? <p role="alert" className="text-sm text-rose-700">{de ? "Entwürfe konnten nicht geladen werden." : "Concepten konden niet worden geladen."}</p> : drafts.items.length === 0 ? <p className="text-sm text-mute">{de ? "Keine gespeicherten Entwürfe." : "Geen opgeslagen concepten."}</p> : <ul className="space-y-3">{drafts.items.map((draft) => <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
           <span className="min-w-0 break-all text-sm">{draft.filename} · {draft.pageCount} {de ? "Seite(n)" : "pagina('s)"}</span>
-          <span className="flex flex-wrap gap-3 text-sm font-semibold"><button type="button" disabled={Boolean(opening) || busy || saving || reviewing || snapshotBusy} onClick={() => openDraft(draft)} className="text-accent underline disabled:opacity-50">{opening === draft.id ? (de ? "Öffnen…" : "Openen…") : (de ? "Öffnen" : "Openen")}</button><button type="button" onClick={() => downloadDraft(draft.id)} className="text-accent underline">{de ? "Herunterladen" : "Downloaden"}</button><button type="button" disabled={reviewing || saving || Boolean(opening) || busy || snapshotBusy} onClick={() => deleteDraft(draft.id)} className="text-rose-700 underline disabled:opacity-50">{de ? "Löschen" : "Verwijderen"}</button></span>
+          <span className="flex flex-wrap gap-3 text-sm font-semibold"><button type="button" disabled={Boolean(opening) || busy || saving || reviewing || snapshotBusy} onClick={() => openDraft(draft)} className="text-accent underline disabled:opacity-50">{opening === draft.id ? (de ? "Öffnen…" : "Openen…") : (de ? "Öffnen" : "Openen")}</button><button type="button" onClick={() => downloadDraft(draft.id)} className="text-accent underline">{de ? "Herunterladen" : "Downloaden"}</button><button type="button" disabled={reviewing || saving || Boolean(opening) || busy || snapshotBusy} onClick={() => setPendingDelete(draft)} className="text-rose-700 underline disabled:opacity-50">{de ? "Löschen" : "Verwijderen"}</button></span>
         </li>)}</ul>}
         {draftError && <p role="alert" className="text-sm text-rose-700">{draftError}</p>}
         {draftMessage && <p role="status" className="text-sm text-mint-deep">{draftMessage}</p>}
       </section>
-      <Link href="/dashboard" className="inline-block text-sm font-semibold text-accent underline">{de ? "Zurück zum Dashboard" : "Terug naar dashboard"}</Link>
+      <Link href="/mijn-post" className="inline-block text-sm font-semibold text-accent underline">{de ? "Zurück zu Meine Post" : "Terug naar Mijn Post"}</Link>
+      <Modal
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        title={de ? "PDF löschen?" : "PDF verwijderen?"}
+        description={de ? `„${pendingDelete?.filename ?? ""}“ wird dauerhaft gelöscht, einschließlich der Prüfversionen.` : `‘${pendingDelete?.filename ?? ""}’ wordt definitief verwijderd, inclusief de controleversies.`}
+        size="sm"
+        footer={<>
+          <Button variant="outline" onClick={() => setPendingDelete(null)}>{t("common.cancel")}</Button>
+          <Button variant="danger" onClick={() => { if (pendingDelete) void deleteDraft(pendingDelete.id); }}>{t("common.delete")}</Button>
+        </>}
+      />
     </div>
   );
 }

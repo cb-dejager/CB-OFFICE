@@ -34,11 +34,11 @@ const steps = [
 export function DemoAction({ extended = false }: { extended?: boolean }) {
   const { t } = useI18n();
   const signedIn = usePublicSession();
-  const { signIn, pending, error } = useSignIn("/dashboard");
+  const { signIn, pending, error } = useSignIn("/mijn-post");
   const className = extended ? styles.primary : styles.secondary;
   if (signedIn)
     return (
-      <Link className={className} href="/dashboard">
+      <Link className={className} href="/mijn-post">
         <LayoutDashboard size={17} aria-hidden />
         {t("nav.toDashboard")}
       </Link>
@@ -80,7 +80,9 @@ export function PostHero({ startUrl }: { startUrl: string }) {
   const { t, locale } = useI18n();
   const [preview, showPreview] = useState(false);
   const heading = t("landing.heroTitle");
-  const last = heading.lastIndexOf(" ");
+  const heroWords = heading.trim().split(" ");
+  const heroAccent = heroWords.slice(-2).join(" ");
+  const heroLead = heroWords.slice(0, -2).join(" ");
   const nl = locale === "nl";
   const previewLetter = preview
     ? {
@@ -108,8 +110,8 @@ export function PostHero({ startUrl }: { startUrl: string }) {
               {t("landing.intro")}
             </div>
             <h1 id="post-title" lang={locale} className={styles.title}>
-              {heading.slice(0, last)}{" "}
-              <span className="heading-accent">{heading.slice(last + 1)}</span>
+              {heroLead}{" "}
+              <span className="heading-accent">{heroAccent}</span>
             </h1>
             <p className={styles.subheading}>
               {t("landing.heroSubtitle")}{" "}

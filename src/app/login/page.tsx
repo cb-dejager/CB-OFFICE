@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Only allow same-origin relative redirects after login. */
 function safeNext(value: string | undefined): string {
-  const fallback = "/dashboard";
+  const fallback = "/mijn-post";
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return fallback;
   try {
     const url = new URL(value, "https://postai.invalid");

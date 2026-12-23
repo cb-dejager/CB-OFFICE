@@ -44,8 +44,7 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
   const [category, setCategory] = useState<"all" | TemplateCategory>("all");
   const [previewTemplate, setPreviewTemplate] = useState<LetterTemplate | null>(null);
   const [creatingId, setCreatingId] = useState<string | null>(null);
-
-  const today = formatLetterDate();
+  const [introStep, setIntroStep] = useState<0 | 1>(0);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -62,6 +61,71 @@ export function TemplatesLibrary({ initialProfileId }: { initialProfileId?: stri
       ].some((value) => value.toLowerCase().includes(needle));
     });
   }, [query, country, category]);
+
+  const showIntro = country === "all" && category === "all";
+  if (showIntro) {
+    const countries: Country[] = ["NL", "DE"];
+    const categories = Object.keys(CATEGORY_LABEL) as TemplateCategory[];
+    const countryName = (code: Country) => (code === "NL" ? "Nederland" : "Deutschland");
+    return (
+      <section className="mx-auto max-w-2xl space-y-7 rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-10">
+        {introStep === 0 ? (
+          <>
+            <div className="space-y-2 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent">{t("tpl.intro.step", { step: 1 })}</p>
+              <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t("tpl.intro.countryTitle")}</h2>
+              <p className="text-sm leading-relaxed text-mute">{t("tpl.intro.countryHelp")}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {countries.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => { setCountry(code); setIntroStep(1); }}
+                  className="flex min-h-20 items-center gap-4 rounded-2xl border border-line bg-paper p-5 text-left transition hover:border-accent hover:bg-brand-50"
+                >
+                  <CountryFlag country={code} size="md" />
+                  <span className="text-lg font-semibold text-ink">{countryName(code)}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="space-y-2 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent">{t("tpl.intro.step", { step: 2 })}</p>
+              <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t("tpl.intro.categoryTitle")}</h2>
+              <p className="text-sm leading-relaxed text-mute">{t("tpl.intro.categoryHelp", { country: countryName(country as Country) })}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {categories.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCategory(key)}
+                  className="rounded-2xl border border-line bg-paper p-4 text-left text-base font-semibold text-ink transition hover:border-accent hover:bg-brand-50"
+                >
+                  {t(CATEGORY_LABEL[key])}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setCategory("all")}
+                className="rounded-2xl border border-dashed border-line-strong bg-white p-4 text-left text-base font-semibold text-mute transition hover:border-ink"
+              >
+                {t("common.all")}
+              </button>
+            </div>
+            <button type="button" onClick={() => setIntroStep(0)} className="mx-auto block text-sm font-semibold text-accent underline">
+              {t("guestOrder.action.previous")}
+            </button>
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const today = formatLetterDate();
 
   async function applyTemplate(template: LetterTemplate) {
     setCreatingId(template.id);

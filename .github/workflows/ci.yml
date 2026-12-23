@@ -97,14 +97,36 @@ jobs:
           fi
           docker compose --profile ollama config -q
 
-      - name: Typecheck, lint, unit tests, schema, assets, and production dependency audit
-        run: |
-          npm run typecheck
-          npm run lint
-          npm run test:unit
-          npm run db:check
-          npm run test:assets
-          npm audit --omit=dev --audit-level=high
+      # Every quality gate is its own step, so a red run names the exact gate.
+      # `if: !cancelled()` still reports the remaining gates after a failure; the
+      # job itself stays red as soon as one of them fails.
+      - name: "Quality: apply database migrations (needed by the database tests)"
+        id: migrate
+        run: npm run db:migrate
+
+      - name: "Quality: typecheck"
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+
+      - name: "Quality: lint"
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+      - name: "Quality: unit tests"
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: npm run test:unit
+
+      - name: "Quality: database schema check"
+        if: ${{ !cancelled() }}
+        run: npm run db:check
+
+      - name: "Quality: static assets"
+        if: ${{ !cancelled() }}
+        run: npm run test:assets
+
+      - name: "Quality: npm audit (production dependencies, high and above)"
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run all core Playwright API, integration, and browser tests
         run: npm run test:e2e

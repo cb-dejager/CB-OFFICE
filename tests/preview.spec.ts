@@ -158,7 +158,7 @@ test("demo signs in from home without cookies or browser storage and loads prote
   page.on("pageerror", (error) => errors.push(error));
   const frame = await restrictedFrame(page, "/");
   await frame.getByRole("button", { name: "Probeer de demo", exact: true }).click();
-  await expect(frame.getByRole("heading", { name: "Hallo, Jan" })).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Welkom terug, Jan" })).toBeVisible();
   const workspaceNav = frame.getByRole("navigation", { name: "Werkruimte" });
   await workspaceNav.getByRole("link", { name: "Mijn Post", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Mijn Post", exact: true })).toBeVisible();

@@ -6,13 +6,13 @@ import { getCurrentUser } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function GuestOrderPage() {
-  const user = await getCurrentUser();
+export default async function GuestOrderPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
+  const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
   return (
     <MarketingShell isLoggedIn={Boolean(user)}>
-      <main className="wrap py-8 sm:py-12">
-        <GuestOrderWizard isLoggedIn={Boolean(user)} />
-      </main>
+      <div className="wrap py-8 sm:py-12">
+        <GuestOrderWizard isLoggedIn={Boolean(user)} paymentStopped={params.payment === "cancelled"} />
+      </div>
     </MarketingShell>
   );
 }
