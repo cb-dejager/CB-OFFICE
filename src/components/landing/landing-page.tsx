@@ -11,6 +11,7 @@ import {
   CreditCard,
   Globe2,
   ShieldCheck,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
@@ -18,7 +19,8 @@ import type { MessageKey } from "@/i18n/messages";
 import { FlagPair } from "@/components/ui/flags";
 import { BrandMark, usePublicSession } from "@/components/layout/marketing-shell";
 import { AgendaExample } from "./agenda-example";
-import { DemoAction, PostHero } from "./post-hero";
+import { DemoAction } from "./post-hero";
+import { GuestOrderWizard } from "@/components/guest-checkout/guest-order-wizard";
 import { LeadSubscribeForm } from "@/components/marketing/lead-subscribe-form";
 import { PRO_PRICE_CENTS, SHIPPING_PRICES_CENTS, formatMoney } from "@/lib/pricing";
 
@@ -80,7 +82,14 @@ export function LandingPage() {
 
   return (
     <>
-      <PostHero startUrl="/start" />
+      <GuestOrderWizard isLoggedIn={signedIn} />
+      <section className="wrap pb-8 sm:pb-12" aria-label={t("landing.heroSubtitle")}>
+        <div className="guest-flow-alternate-links">
+          <Link href={signedIn ? "/start" : "/gratis"} className="guest-flow-alternate-link"><Sparkles className="size-4" aria-hidden />{t("landing.flowAlternativeFree")}</Link>
+          <Link href="/start" className="guest-flow-alternate-link"><Briefcase className="size-4" aria-hidden />{t("landing.flowAlternativeAccount")}</Link>
+          <Link href="/juridisch#voorwaarden" className="guest-flow-alternate-link"><ShieldCheck className="size-4" aria-hidden />{t("footer.terms")}</Link>
+        </div>
+      </section>
       <AgendaExample />
 
       {/* ── Forms: photo in, filled form out ───────────────── */}

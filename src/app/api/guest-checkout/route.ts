@@ -172,6 +172,7 @@ async function prepareOrder(token: string, guestSessionId: string, shippingMetho
     catch { return { error: "guest_draft_unavailable", status: 503 }; }
     const ready = requiredGuestCheckoutData(data);
     if (!ready) return { error: "guest_addresses_required", status: 422 };
+    if (shippingMethod === "registered" && !ready.sender.phone) return { error: "guest_sender_phone_required", status: 422 };
     if (!data.review || data.review.revision !== draft.revision || data.review.sha256 !== draft.sha256) return { error: "guest_review_required", status: 409 };
 
     let plaintext: Buffer;

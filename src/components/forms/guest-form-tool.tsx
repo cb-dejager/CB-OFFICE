@@ -342,6 +342,7 @@ export function GuestFormTool() {
                 <RecipientAddress
                   idPrefix="guest-sender-review"
                   label={t("guest.senderAddress")}
+                  country={sender.country}
                   value={senderAddress}
                   onChange={setSenderAddress}
                 />
@@ -360,6 +361,7 @@ export function GuestFormTool() {
                   idPrefix="guest-recipient"
                   className="sm:col-span-2"
                   label={t("field.recipientAddress")}
+                  country={sender.country}
                   value={{ name: recipient.name, line1: recipient.line1, line2: recipient.line2 }}
                   onChange={(next) => setRecipient({ ...recipient, name: next.name, line1: next.line1, line2: next.line2 })}
                 />
@@ -573,6 +575,7 @@ export function GuestFormTool() {
                 <RecipientAddress
                   idPrefix="guest-sender"
                   label={t("guest.senderAddress")}
+                  country={sender.country}
                   value={senderAddress}
                   onChange={setSenderAddress}
                 />

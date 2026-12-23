@@ -642,6 +642,7 @@ export function FormFiller({
                   <RecipientAddress
                     idPrefix="form-recipient"
                     label={t("field.recipientAddress")}
+                    country={senders.activeProfile.country}
                     value={{ name: recipient.name, line1: recipient.line1, line2: recipient.line2 }}
                     onChange={(next) => setRecipient({ ...recipient, name: next.name, line1: next.line1, line2: next.line2 })}
                   />
