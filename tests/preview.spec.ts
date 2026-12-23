@@ -273,7 +273,7 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
   await page.getByRole("button", { name: "Volgende pagina" }).click();
   await expect(page.getByText("Testregel 95", { exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
+  await page.getByRole("button", { name: "PDF downloaden" }).click();
   const saved = await readFile(await (await download).path());
   const printed = await page.pdf({ preferCSSPageSize: true });
   for (const pdf of [saved, printed]) {

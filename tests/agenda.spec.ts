@@ -162,7 +162,7 @@ test("confirm a scanned deadline and reopen its saved draft with the correct cli
     await page.reload();
     await expect(page.getByRole("main").getByRole("alert")).toContainText(/afzenderprofiel is niet beschikbaar/i);
     await expect(page.locator("#print-area")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Verzenden", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Laten versturen", exact: true })).toBeDisabled();
     await page.locator("#detail-sender").selectOption("local");
     const save = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/api/letters/"));
     await page.getByRole("button", { name: "Opslaan", exact: true }).click();

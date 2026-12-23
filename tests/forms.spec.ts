@@ -248,10 +248,10 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.locator("#print-area")).toContainText("Mieterselbstauskunft");
   await expect(page.locator('input[value="Jan"]')).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
+  await page.getByRole("button", { name: "PDF downloaden" }).click();
   const pdf = await readFile(await (await download).path());
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
-  await page.getByRole("button", { name: "Gratis per e-mail" }).click();
+  await page.getByRole("button", { name: "Per e-mail versturen" }).click();
   await page.locator("#mail-to").fill("vermieter@beispiel.de");
   await page.getByRole("button", { name: "E-mail versturen" }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
@@ -361,11 +361,11 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
   await expect(page.locator("#print-area")).toContainText("Mieterselbstauskunft");
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "PDF downloaden om af te drukken" }).click();
+  await page.getByRole("button", { name: "PDF downloaden" }).click();
   const pdf = await readFile(await (await download).path());
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
 
-  await page.getByRole("button", { name: "Gratis per e-mail" }).click();
+  await page.getByRole("button", { name: "Per e-mail versturen" }).click();
   await page.locator("#mail-to").fill("vermieter@beispiel.de");
   await page.getByRole("button", { name: "E-mail versturen" }).click();
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
@@ -397,7 +397,7 @@ test("free email also works for a regular letter in the dashboard", async ({ pag
   await page.waitForURL("**/brieven", { timeout: 15000 });
   await page.locator("tbody tr").first().getByRole("link").first().click();
   await page.locator("#print-area").waitFor({ timeout: 20000 });
-  await page.getByRole("button", { name: "Gratis per e-mail" }).click();
+  await page.getByRole("button", { name: "Per e-mail versturen" }).click();
   await page.locator("#mail-subject").waitFor();
   await expect(page.locator("#mail-subject")).not.toHaveValue("");
   await page.locator("#mail-to").fill("empfaenger@beispiel.de");
