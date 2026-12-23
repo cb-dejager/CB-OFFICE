@@ -3,6 +3,9 @@ import { Pool } from "pg";
 import type { FullConfig } from "@playwright/test";
 
 const DB_TABLES = [
+  "mail_scan_events",
+  "mail_items",
+  "mail_barcode_counters",
   "admin_sessions",
   "communication_email_outbox",
   "email_leads",

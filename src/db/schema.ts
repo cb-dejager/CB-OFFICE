@@ -1,4 +1,5 @@
 import {
+  char,
   boolean,
   check,
   date,
@@ -15,6 +16,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { DeadlineHint, ReminderDays } from "@/lib/agenda/types";
+import type { PortalApplicationStatus, PortalApplicationType } from "@/lib/portal/model";
+import type { RecipientType } from "@/lib/mail/letter";
+import type { MailStatus } from "@/lib/mail/status";
 import type {
   FormFieldDto,
   OrderSnapshot,
@@ -718,3 +722,133 @@ export const emailLog = pgTable(
 
 export type ActivityLogRow = typeof activityLog.$inferSelect;
 export type EmailLogRow = typeof emailLog.$inferSelect;
+
+/* ── Mijn CollaBrains portal (additive; see docs/portal) ───────────────────
+ * Every table is owned by a user and cascades with the account, so the existing
+ * erasure route covers it. Every query must filter on user_id.
+ */
+
+export const portalCases = pgTable("portal_cases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reference: varchar("reference", { length: 20 }).notNull().unique(),
+  title: varchar("title", { length: 160 }).notNull(),
+  description: text("description").notNull().default(""),
+  status: varchar("status", { length: 10 }).$type<"open" | "closed">().notNull().default("open"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("portal_cases_user_idx").on(table.userId)]);
+
+export const portalApplications = pgTable("portal_applications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  caseId: uuid("case_id").notNull().references(() => portalCases.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 20 }).$type<PortalApplicationType>().notNull(),
+  status: varchar("status", { length: 12 }).$type<PortalApplicationStatus>().notNull().default("draft"),
+  data: jsonb("data").$type<Record<string, string>>().notNull().default({}),
+  revision: integer("revision").notNull().default(1),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("portal_applications_user_idx").on(table.userId),
+  index("portal_applications_status_idx").on(table.status),
+  check("portal_applications_status_check", sql`${table.status} IN ('draft','submitted','in_review','needs_info','completed','withdrawn')`),
+]);
+
+/** Append-only application history. A database trigger rejects UPDATE (see migration). */
+export const portalEvents = pgTable("portal_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  applicationId: uuid("application_id").notNull().references(() => portalApplications.id, { onDelete: "cascade" }),
+  actor: varchar("actor", { length: 8 }).$type<"user" | "staff">().notNull(),
+  fromStatus: varchar("from_status", { length: 12 }).$type<PortalApplicationStatus>(),
+  toStatus: varchar("to_status", { length: 12 }).$type<PortalApplicationStatus>().notNull(),
+  note: text("note").notNull().default(""),
+  /** What was actually sent: answers and document hashes at the moment of submission. */
+  snapshot: jsonb("snapshot").$type<{ data: Record<string, string>; documents: { filename: string; sha256: string }[] }>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("portal_events_application_idx").on(table.applicationId, table.createdAt)]);
+
+export const portalMessages = pgTable("portal_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  caseId: uuid("case_id").references(() => portalCases.id, { onDelete: "cascade" }),
+  sender: varchar("sender", { length: 8 }).$type<"user" | "staff">().notNull(),
+  subject: varchar("subject", { length: 160 }).notNull(),
+  body: text("body").notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("portal_messages_user_idx").on(table.userId, table.createdAt)]);
+
+/** Content is an AES-256-GCM envelope; never a public URL. */
+export const portalDocuments = pgTable("portal_documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  caseId: uuid("case_id").notNull().references(() => portalCases.id, { onDelete: "cascade" }),
+  applicationId: uuid("application_id").references(() => portalApplications.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 180 }).notNull(),
+  mimeType: varchar("mime_type", { length: 40 }).notNull(),
+  size: integer("size").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  data: bytea("data").notNull(),
+  /** Set once the document was part of a submission; it can no longer be removed individually. */
+  lockedAt: timestamp("locked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("portal_documents_user_idx").on(table.userId)]);
+
+/** A request only. It becomes an appointment when a staff member confirms it. */
+export const portalAppointments = pgTable("portal_appointments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  topic: varchar("topic", { length: 160 }).notNull(),
+  preferredDate: date("preferred_date", { mode: "string" }).notNull(),
+  slot: varchar("slot", { length: 12 }).$type<"vormittag" | "nachmittag">().notNull(),
+  channel: varchar("channel", { length: 8 }).$type<"telefon" | "video">().notNull(),
+  status: varchar("status", { length: 10 }).$type<"requested" | "confirmed" | "cancelled">().notNull().default("requested"),
+  confirmedFor: timestamp("confirmed_for", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("portal_appointments_user_idx").on(table.userId)]);
+
+/* ----------------------------- DIN 5008 mail items ----------------------------- */
+
+/** Last issued sequence number per year; incremented atomically. */
+export const mailBarcodeCounters = pgTable("mail_barcode_counters", {
+  year: integer("year").primaryKey(),
+  lastSequence: integer("last_sequence").notNull(),
+});
+
+export const mailItems = pgTable("mail_items", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  barcode: varchar("barcode", { length: 16 }).notNull().unique(),
+  recipientType: text("recipient_type").$type<RecipientType>().notNull(),
+  recipientLines: jsonb("recipient_lines").$type<string[]>().notNull(),
+  reference: varchar("reference", { length: 60 }),
+  deadlineDate: date("deadline_date"),
+  postageMode: text("postage_mode").$type<"MUSTER_ECC200" | "LIVE_DV">().notNull().default("MUSTER_ECC200"),
+  status: text("status").$type<MailStatus>().notNull().default("CREATED"),
+  pdfSha256: char("pdf_sha256", { length: 64 }).notNull(),
+  /** The exact PDF that was rendered, encrypted at rest. */
+  pdfData: customType<{ data: Buffer }>({ dataType: () => "bytea" })("pdf_data").notNull(),
+  paperlessDocId: integer("paperless_doc_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("mail_items_status_idx").on(table.status, table.updatedAt),
+  check("mail_items_status_check", sql`${table.status} IN ('CREATED','PRINTED','READY_FOR_PICKUP','DISPATCHED','RETURNED','CANCELLED')`),
+  check("mail_items_recipient_type_check", sql`${table.recipientType} IN ('business','court','lawyer')`),
+  check("mail_items_postage_mode_check", sql`${table.postageMode} IN ('MUSTER_ECC200','LIVE_DV')`),
+]);
+
+/** Append-only; a database trigger rejects UPDATE and DELETE. */
+export const mailScanEvents = pgTable("mail_scan_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  mailItemId: uuid("mail_item_id").notNull().references(() => mailItems.id, { onDelete: "restrict" }),
+  barcode: varchar("barcode", { length: 16 }).notNull(),
+  fromStatus: text("from_status").$type<MailStatus>().notNull(),
+  toStatus: text("to_status").$type<MailStatus>().notNull(),
+  station: varchar("station", { length: 60 }).notNull(),
+  operatorId: varchar("operator_id", { length: 60 }).notNull(),
+  scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull().defaultNow(),
+  idempotencyKey: varchar("idempotency_key", { length: 100 }).notNull().unique(),
+}, (table) => [index("mail_scan_events_item_idx").on(table.mailItemId, table.scannedAt)]);
