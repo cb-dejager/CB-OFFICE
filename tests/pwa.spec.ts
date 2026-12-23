@@ -158,10 +158,18 @@ test("the offline shell works at phone width without horizontal overflow", async
   try {
     const page = await context.newPage();
     await registerServiceWorker(page);
-    // The controlled reload can lag the load event: wait until this document
-    // is actually controlled before measuring.
+    // The controlled reload can lag the load event, and a document whose
+    // navigation raced SW activation may stay uncontrolled until the next
+    // reload. Reload inside the poll until this document is controlled.
     await expect
-      .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 30_000 })
+      .poll(
+        async () => {
+          if (await page.evaluate(() => Boolean(navigator.serviceWorker.controller))) return true;
+          await page.reload({ waitUntil: "load" }).catch(() => undefined);
+          return page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+        },
+        { timeout: 60_000 },
+      )
       .toBe(true);
     const layout = await page.evaluate(() => ({
       width: window.innerWidth,
