@@ -155,6 +155,7 @@ jobs:
         run: |
           mkdir -p .next/standalone/.next/static
           cp -a .next/static/. .next/standalone/.next/static/
+          cp -a public .next/standalone/public
           DATABASE_URL="$TEST_DATABASE_URL" \
           NODE_ENV=production \
           NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000 \

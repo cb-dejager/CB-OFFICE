@@ -246,21 +246,42 @@ test("form letter postal flow stores structured fields in the paid snapshot", as
 async function openAddressEditor(page: import("@playwright/test").Page, idPrefix: string) {
   const edit = page.locator(`#${idPrefix}-edit`);
   const input = page.locator(`#${idPrefix}-input`);
-  const strategies: Array<() => Promise<void>> = [
-    () => edit.click({ timeout: 3000 }),
-    async () => { await edit.focus({ timeout: 3000 }); await page.keyboard.press("Enter"); },
-    () => edit.dispatchEvent("click"),
-    () => edit.click({ force: true, timeout: 3000 }),
-  ];
-  for (const act of strategies) {
-    if (await input.isVisible().catch(() => false)) return;
-    await act().catch(() => undefined);
-    await input.waitFor({ state: "visible", timeout: 2500 }).catch(() => undefined);
+  const nameInput = page.locator(`#${idPrefix}-name`);
+  const pasteToggle = page.getByRole("button", { name: "Of plak het volledige adres" });
+  const inputVisible = async () => input.isVisible().catch(() => false);
+  // The editor opens structured fields (name / country / address lookup); the
+  // free-text paste area these tests fill sits behind the paste toggle.
+  const openPasteArea = async () => {
+    const opened = await nameInput.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false);
+    if (!opened) return false;
+    await pasteToggle.click({ timeout: 3000 }).catch(() => undefined);
+    return input.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false);
+  };
+  // In CI dev mode the SSR button paints long before React hydrates; clicking
+  // before hydration is a no-op. Loop until the button is React-owned, try to
+  // open the editor, and verify — within a generous budget for slow runners.
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (await inputVisible()) return;
+    const hydrated = await edit
+      .evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))
+      .catch(() => false);
+    if (hydrated) {
+      await edit.click({ timeout: 3000 }).catch(() => undefined);
+      if (await openPasteArea()) return;
+      await edit.focus({ timeout: 3000 }).catch(() => undefined);
+      await page.keyboard.press("Enter").catch(() => undefined);
+      if (await openPasteArea()) return;
+      await edit.dispatchEvent("click").catch(() => undefined);
+      if (await openPasteArea()) return;
+    }
+    await page.waitForTimeout(1000);
   }
-  await expect(input).toBeVisible({ timeout: 5000 });
+  await expect(input).toBeVisible({ timeout: 30_000 });
 }
 
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("/login?next=/generator%3Fmode%3Dform");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
   await page.waitForURL("**/generator**", { timeout: 15000 });
@@ -279,8 +300,8 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Probeer de demo", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#guest-first-name")).toBeVisible();
 });
 
 test("public free tool: no account needed, nothing stored, per-visitor rate limit", async ({ request }) => {
@@ -375,6 +396,7 @@ test("public free email: rejects bad input and stays in demo mode", async ({ req
 });
 
 test("public /gratis page works fully without signing in", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/gratis");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Formulierfoto");
   await openAddressEditor(page, "guest-sender");
@@ -399,6 +421,7 @@ test("public /gratis page works fully without signing in", async ({ page }) => {
 });
 
 test("guest can pick a built-in form without uploading a photo", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/gratis");
   await openAddressEditor(page, "guest-sender");
   await page.locator("#guest-sender-input").fill("Jan de Vries\nLindenstraße 14\n52064 Aachen");
@@ -430,18 +453,20 @@ test("free email also works for a regular letter in the dashboard", async ({ pag
 });
 
 test("dashboard form filler can start from a built-in form and send it by post", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/login?next=/generator%3Fmode%3Dform");
   await page.getByRole("button", { name: "Probeer de demo" }).click();
   await page.waitForURL("**/generator**", { timeout: 20000 });
   await page.getByRole("tab", { name: "Formulier invullen" }).click();
   await page.getByRole("button", { name: "Autoschade melden" }).click();
-  await expect(page.locator("#print-area")).toContainText("Schadenmeldung");
+  // The A4 preview mounts #print-area only after its async layout pass.
+  await expect(page.locator("#print-area")).toContainText("Schadenmeldung", { timeout: 30_000 });
   await expect(page.locator("#print-area")).toContainText("Jan de Vries");
 
   // Wizard navigation: back to the upload view and forward to the review again.
   await page.getByRole("button", { name: "Terug", exact: true }).click();
   await page.getByRole("button", { name: "Volgende: resultaat controleren", exact: true }).click();
-  await expect(page.locator("#print-area")).toContainText("Schadenmeldung");
+  await expect(page.locator("#print-area")).toContainText("Schadenmeldung", { timeout: 30_000 });
 
   // Fill the recipient through the compact single-field address editor, then continue
   // to the paid postal checkout.
@@ -455,7 +480,7 @@ test("dashboard form filler can start from a built-in form and send it by post",
     await expect(page.locator("#form-recipient-display")).toContainText("52064 Aachen");
   }
   await page.getByRole("button", { name: "Laten versturen" }).click();
-  await expect(page).toHaveURL(/\/checkout/);
+  await expect(page).toHaveURL(/\/checkout/, { timeout: 30_000 });
   await expect(page.getByText("Aangetekend", { exact: false }).first()).toBeVisible();
 });
 

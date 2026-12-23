@@ -68,6 +68,20 @@ test("the web manifest and install metadata are complete", async ({ page, reques
 test("the service worker caches only static assets — never HTML or API data", async ({ page }) => {
   await registerServiceWorker(page);
 
+  // Runtime caching lands asynchronously after the controlled reload's load
+  // event; poll until both asset classes have been stored.
+  await expect
+    .poll(
+      async () => {
+        const paths = await cachePaths(page);
+        return (
+          paths.some((path) => path.startsWith("/_next/static/")) &&
+          paths.some((path) => path.startsWith("/images/"))
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
   const paths = await cachePaths(page);
   expect(paths.length).toBeGreaterThan(0);
   expect(paths).toContain("/offline.html");
@@ -93,17 +107,18 @@ test("the service worker caches only static assets — never HTML or API data", 
 });
 
 test("offline shows the badge, serves the offline page and recovers online", async ({ page, context }) => {
+  test.setTimeout(120_000);
   await registerServiceWorker(page);
 
   await context.setOffline(true);
   // The amber status banner appears as soon as the browser reports offline.
-  await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 10_000 });
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
 
   // A navigation while offline must fall back to the data-free offline page,
   // never to cached personalized HTML (which does not exist in the cache).
   let navigated = true;
   try {
-    await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 15_000 });
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 30_000 });
   } catch {
     navigated = false;
   }
@@ -121,7 +136,7 @@ test("offline shows the badge, serves the offline page and recovers online", asy
   await context.setOffline(false);
   await page.goto("/", { waitUntil: "load" });
   await expect(page.locator("body")).not.toContainText(OFFLINE_TEXT);
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toHaveCount(0);
 
   // The app is controlled and healthy again.
   const state = await page.evaluate(async () => {
@@ -149,7 +164,7 @@ test("the offline shell works at phone width without horizontal overflow", async
     expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width + 1);
 
     await context.setOffline(true);
-    await expect(page.getByRole("status")).toContainText(OFFLINE_TEXT, { timeout: 10_000 });
+    await expect(page.getByRole("status").filter({ hasText: OFFLINE_TEXT })).toContainText(OFFLINE_TEXT, { timeout: 30_000 });
   } finally {
     await context.close();
   }
