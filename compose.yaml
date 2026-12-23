@@ -187,6 +187,65 @@ services:
       - ollama-egress
     logging: *default-logging
 
+  # Optional NetBird client so that this deployment can reach an Ollama on another
+  # server. Off unless COMPOSE_PROFILES contains "netbird"; see docs/netbird-client.md.
+  netbird:
+    image: netbirdio/netbird:0.85.2
+    profiles: ["netbird"]
+    restart: unless-stopped
+    cap_add: [NET_ADMIN, NET_RAW, BPF]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      # Never use ${VAR:?} here: it would also break deployments without the profile.
+      NB_SETUP_KEY: ${NB_SETUP_KEY:-}
+      NB_MANAGEMENT_URL: ${NB_MANAGEMENT_URL:-}
+      NB_HOSTNAME: ${NB_HOSTNAME:-cb-office}
+      # Outbound only: no other peer may connect to this container.
+      NB_BLOCK_INBOUND: "true"
+      NB_DISABLE_DNS: "true"
+      NB_DISABLE_SERVER_ROUTES: "true"
+    volumes:
+      - postai_netbird:/var/lib/netbird
+    healthcheck:
+      test: ["CMD", "netbird", "status", "--check", "ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      postai-internal:
+        aliases: [ollama-remote]
+      netbird-egress: {}
+    logging: *default-logging
+
+  # Shares the NetBird network and forwards http://ollama-remote:11434 to the
+  # remote Ollama, so the web container itself needs no VPN and no extra rights.
+  ollama-remote-forward:
+    image: ${POSTAI_IMAGE:-postai:local}
+    profiles: ["netbird"]
+    restart: unless-stopped
+    init: true
+    network_mode: "service:netbird"
+    depends_on:
+      - netbird
+    environment:
+      OLLAMA_REMOTE_HOST: ${OLLAMA_REMOTE_HOST:-}
+    command:
+      - node
+      - -e
+      - |
+        const net = require("node:net");
+        const host = process.env.OLLAMA_REMOTE_HOST;
+        if (!host) { console.error("Set OLLAMA_REMOTE_HOST to the NetBird IP of the Ollama server."); process.exit(1); }
+        net.createServer((client) => {
+          const upstream = net.connect(Number(process.env.OLLAMA_REMOTE_PORT || 11434), host);
+          client.on("error", () => upstream.destroy());
+          upstream.on("error", (error) => { console.error("Ollama unreachable:", error.code); client.destroy(); });
+          client.pipe(upstream).pipe(client);
+        }).listen(Number(process.env.LISTEN_PORT || 11434));
+    logging: *default-logging
+
   migrate:
     build:
       context: .
@@ -211,6 +270,9 @@ networks:
     internal: true
   dokploy-network:
     external: true
+  # Outbound-only (unpublished) network for the optional NetBird client.
+  netbird-egress:
+    driver: bridge
   # Outbound-only (unpublished) network for Ollama registry pulls. The web app
   # reaches Ollama through postai-internal, not through Dokploy's shared network.
   ollama-egress:
@@ -219,3 +281,4 @@ networks:
 volumes:
   postai_pgdata:
   postai_ollama:
+  postai_netbird:

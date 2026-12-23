@@ -95,7 +95,8 @@ jobs:
             status=$?
             test "$status" -eq 2
           fi
-          docker compose --profile ollama config -q
+          docker compose --profile ollama --profile netbird config -q
+          docker compose config -q
 
       # Every quality gate is its own step, so a red run names the exact gate.
       # `if: !cancelled()` still reports the remaining gates after a failure; the
