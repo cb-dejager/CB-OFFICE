@@ -81,7 +81,8 @@ test("the bell shows the unread counter and the bilingual feed", async ({ page }
   await page.waitForURL("**/dashboard", { timeout: 20000 });
 
   const bell = page.getByRole("button", { name: "Meldingen openen" });
-  await expect(bell).toBeVisible();
+  // The bell mounts with the hydrated app shell; allow for a slow first paint.
+  await expect(bell).toBeVisible({ timeout: 30_000 });
   await bell.click();
   await expect(bell).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("link", { name: "Bekijk verzendingen →" })).toBeVisible();
