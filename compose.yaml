@@ -213,6 +213,7 @@ services:
     networks:
       - postai-internal
       - ollama-egress
+      - dokploy-network
     logging: *a1
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
