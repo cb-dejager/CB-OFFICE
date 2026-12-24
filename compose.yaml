@@ -27,7 +27,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -57,7 +57,7 @@ services:
       HOSTNAME: 0.0.0.0
       DATABASE_URL: ${DATABASE_URL:?Set the PostAI-only PostgreSQL URL}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set the approved public HTTPS URL}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong unique admin password}
+      ADMIN_PASSWORD: JQznlg5ppkdqwL56vfBH
       PORTAL_ENABLED: ${PORTAL_ENABLED:-0}
       MAIL_API_KEY: ${MAIL_API_KEY:-}
       PAPERLESS_URL: ${PAPERLESS_URL:-}
@@ -73,7 +73,7 @@ services:
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
+      CRON_SECRET: 080b72f1e2015ba5e8465cf2ec117441a638043c761fa0fdbc2ca902acccc26c
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -111,7 +111,7 @@ services:
       traefik.http.services.postai.loadbalancer.server.port: "3000"
       dokploy.organization.id: 2wjlhGpImLNq2jshXlLTd
       dokploy.project.id: bglIo7IewSssM8v9bKEQ0
-      dokploy.project: PostAI
+      dokploy.project: prod-collabrains-postai
       dokploy.environment.id: gvsXiO8uP-91bt5nfzQK1
       dokploy.environment: production
       dokploy.application.id: ImbcyePYVOocmtPyfSgSI
@@ -130,14 +130,14 @@ services:
       - scripts/order-confirmation-worker.mjs
     environment:
       EMAIL_WORKER_URL: http://web:3000
-      CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
+      CRON_SECRET: 080b72f1e2015ba5e8465cf2ec117441a638043c761fa0fdbc2ca902acccc26c
     networks:
       - postai-internal
     logging: *a1
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -180,7 +180,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -218,7 +218,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -264,7 +264,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -298,7 +298,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
@@ -322,7 +322,7 @@ services:
     labels:
       - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
       - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
-      - dokploy.project=PostAI
+      - dokploy.project=prod-collabrains-postai
       - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
       - dokploy.environment=production
       - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
