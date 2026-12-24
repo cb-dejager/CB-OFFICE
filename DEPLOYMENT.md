@@ -1,81 +1,106 @@
-# PostAI production deployment: cbhq002
+# PostAI local Ollama deployment — CBHQ002
 
-**Status (2026-12-15): not verified as deployed on cbhq002; no Ollama or model has been installed or downloaded by this work. Stirling-PDF integration in this branch is code/configuration only: no Stirling image has been built, and no service has been started or tested against production.** This document describes the code-backed target and the gated release procedure. It must not be treated as a report that the host, DNS, TLS, NetBird, Dockploy project, or backup has been verified.
+**Architecture pivot state: implementation only; not deployed or live-verified.** The previous one-cb remote Ollama plan is retired. This document describes a new, independent Ollama container in PostAI's canonical Compose source on CBHQ002. No production service, database, volume, NetBird peer, firewall, model, or provider has been changed by this repository work.
 
-## Code review and actual AI requirements
+## Owner's architecture and boundaries
 
-- Repository base: `main` merge commit `24dcfbb642ede9377f17fb13e578a7ba9b6c3312` (PR #6, https://github.com/cb-dejager/postai/pull/6).
-- GitHub Actions run `49625404562` completed successfully. Its steps included the full API/integration/browser tests, unit/schema/asset/dependency checks, production build, Alpine runtime-image build, and PWA browser audit.
-- The only Ollama inference consumers are `src/lib/letters/ai.ts` and `src/lib/letters/forms.ts`. They analyze uploaded scans/photos/PDFs and return schema-validated letter/form data.
-- Ollama now receives **text only**: scanned pages are rendered (PDFs: maximum four pages) and processed locally with Tesseract.js using bundled Dutch and German trained data. OCR does not use a third-party CDN; the temporary language-data directory is removed after each OCR job. Extracted text is capped at 24,000 characters, empty/near-empty OCR is rejected, and OCR/document processing is single-flight.
-- A text-only local LLM with JSON-schema output is therefore sufficient; a vision model is no longer required for these workflows. The admin connection test checks an already-installed model using `/api/tags`, then verifies a small text + JSON-schema response. It deliberately never pulls a model.
-- There is no code-backed Ollama use for general chat, code generation, code analysis, embeddings, or RAG. Do not pull text/code/embedding models for those absent features. OCR accuracy and model output still require acceptance checks against representative, synthetic Dutch and German documents; OCR text is fallible and is explicitly treated as untrusted source material.
-- The previous `qwen2.5vl:3b` admin example is not required for the current OCR-to-text route and remains unapproved/uninstalled. No text model has been selected. Select a text-only model only after fresh live capacity checks, version/structured-output compatibility verification, and acceptance testing.
-- Compose pins Ollama to `ollama/ollama:0.40.22` (GitHub release `v0.40.22`, published 2026-12-05). Do not silently change the pin. The service is CPU-only, limited by `OLLAMA_CPU_LIMIT` / `OLLAMA_MEMORY_LIMIT`, and configured for one parallel request, one loaded model and `keep_alive: 0`.
+- Reuse the existing PostAI application, healthy web/db services, production database, Dokploy project, and current CBHQ002 host NetBird identity.
+- Do not contact or depend on one-cb, its Ollama, models, address, service, or storage.
+- Do not start another NetBird peer/container, change shared VPN infrastructure, or touch another project. No external Ollama URL is part of the new path.
+- `compose.yaml` is the only deployment definition. The installer refuses a second Compose checkout or project and never writes an `/etc` Compose file.
+- No model has been selected or downloaded. `AI_PROVIDER` defaults to `openai`; nothing activates Ollama automatically.
 
-## Target topology present in `compose.yaml`
+The former deployment prose and one-cb scripts remain in `docs/archive/` and `scripts/retired/` as historical evidence. Archived scripts now exit immediately; their old code cannot run. Root-level compatibility stubs print `RETIRED` and exit nonzero. Do not follow old one-cb/remote-NetBird steps.
 
-- Compose project is named `postai` unless the deployment controller explicitly overrides it. The live project name must be discovered before any command is run; never create a competing project by guessing a Dokploy-generated name.
-- `db`: PostAI-only PostgreSQL with persistent `postai_pgdata`, healthcheck, and only the private `postai-internal` network.
-- `web`: PostAI app, DB-backed healthcheck, private DB/Ollama access on `postai-internal`, private Stirling access on `stirling-private`, and external `dokploy-network` only for the existing Dokploy/Traefik ingress.
-- `order-confirmation-worker`: private Node poller on `postai-internal` that calls the authenticated outbox endpoint; it has no SMTP connection or public port. Set a strong `CRON_SECRET` shared only with `web`.
-- `stirling-pdf`: enabled by default, pinned to Stirling-PDF `v3.6.1` with a custom build adding the Dutch Tesseract package. It uses `restart: unless-stopped`, and web waits for its healthcheck. No host port is published; only `web` and Stirling share the isolated, egress-disabled `stirling-private` network. There are no persistent document volumes; its scratch directory is a 512 MiB tmpfs. Initial ceilings are 1 CPU, 2 GiB memory and 256 PIDs; these are provisional and require host-specific capacity validation. Login is disabled only because the API is not exposed beyond that private network. The runtime settings disable analytics/metrics and cap multipart uploads at 10 MiB.
-- Document preparation is shared across letter generation and both signed-in/public form flows: PDFs are OCR-prepared, images are first converted to PDF, and the searchable PDF is passed to the selected AI provider. Local Ollama still receives extracted text only. PostAI's bundled OCR path remains the fallback when Stirling is not configured outside Compose.
-- `ollama`: opt-in Compose profile `ollama`, its own persistent `postai_ollama` volume, CPU/memory/PID limits and API healthcheck. It has `expose: 11434`, **no `ports:` mapping**, and no membership in `dokploy-network`. Its second, unpublished `ollama-egress` bridge is for model-registry downloads; PostAI calls it over `postai-internal`.
-- `migrate`: one-shot Drizzle migration, gated before `web` starts. Production migrations require a verified PostAI database backup first.
-- Required host-specific settings and all secrets remain in the existing approved Dokploy secret/environment store or a root-only server-side file outside Git. Never commit `.env`, model credentials, production dumps or admin/encryption keys.
+## Canonical topology
 
-## Single-process runtime assumptions
+- `ollama`: pinned `ollama/ollama:0.40.22`, CPU-only, capped by Compose CPU/memory/PID limits, one parallel request, one loaded model, bounded queue, and explicit `OLLAMA_KEEP_ALIVE` (default `5m`). The model data path is the dedicated persistent `postai_ollama` named volume. It is behind the `local-ai` profile so ordinary Dokploy web/app deploys cannot start it before the guarded live preflight; only the guarded installer explicitly targets that profile.
+- `postai-ai`: internal Docker network shared by exactly `web` and `ollama`. PostgreSQL and the worker do not join it. The web app addresses Ollama only as `http://ollama:11434` using Compose DNS.
+- `ollama-egress`: separate outbound bridge connected only to Ollama for registry/model downloads. It is not shared with web/database. Ollama has no Traefik labels or proxy route.
+- The only host publication is TCP/11434. With the `local-ai` profile inactive, harmless Compose rendering defaults that dormant binding to loopback so normal Dokploy deployments need no new environment value; it is never a public fallback. The guarded installer/lifecycle always overrides it with the actual local NetBird IPv4, verifies it against the connected local daemon and assigned host interface, and the active-service validator rejects loopback and any non-NetBird binding.
+- Existing `postai-internal`, database persistence, app ingress, OCR, mail worker, payments, and other PostAI flows remain in the Compose source.
 
-Two protective mechanisms are intentionally in-process and are only correct while the topology runs **one** `web` replica (the current Compose/Dokploy single container with `output: standalone`):
+The installer supports read-only `--preflight`, explicit service-only `--apply`, and a distinct, digest/size-pinned `--pull-model MODEL:TAG` mode. Apply requires explicit operator attestations for NetBird access policy and public-interface firewall review. It targets only `docker compose up -d --no-deps ollama`; no mode runs `down`, prune, `--remove-orphans`, migrations, provider-setting changes, or DB commands. Model downloads require separate explicit confirmation and the same access-policy attestations. A running PostAI web/db pair and a named persistent PostAI DB volume are mandatory preconditions.
 
-- `src/lib/rate-limit.ts` keeps sliding windows in a module-level `Map`: failed-login, public-tool, free-email (including the process-wide guest e-mail safety cap of 60/hour) and per-account AI limits reset on restart and do not aggregate across replicas. Client IPs are keyed on the **rightmost** `x-forwarded-for` hop, which assumes a single trusted proxy in front of the app.
-- `src/lib/system-settings.ts` caches resolved settings for 10 seconds and an admin PATCH only invalidates the cache in the process that handled it, so other replicas can serve (possibly stale) secrets for up to that TTL.
+## NetBird, port exposure, and restart behavior
 
-Before scaling `web` beyond a single replica, move both behind a shared store (Redis or the database) behind the same signatures. Do not treat the in-memory limits as a security boundary against a distributed attacker; they are best-effort abuse throttling on top of per-account quotas.
+The host's existing NetBird daemon must report connected and its actual IPv4 must be present on exactly one host interface. An address reported by another peer, a manually copied value, a public/global address, a missing address, or an ambiguous interface is rejected. No peer registration or VPN setup key is used.
 
-## Host preflight findings and remaining gates
+Binding the Docker publication to a non-public NetBird address is necessary but **does not prove NetBird ACL enforcement**. Before apply, an authorized operator must review the actual central NetBird policy and verify:
 
-An operator ran the read-only preflight on 2026-12-15. The supplied output verifies the short hostname as `CBHQ002`, Ubuntu 24.04.5, 4 CPU threads, 7.8 GiB RAM with 4.4 GiB available at that instant, 2 GiB swap with none used, about 165 GiB free on the Docker filesystem, and no NVIDIA GPU. The host clock reported NTP synchronized. Docker 29.10.1 and Compose 5.8.1 are present; `dokploy-network` is an attachable Swarm overlay.
+1. permitted peer groups can reach CBHQ002 TCP/11434;
+2. unauthorized peers are denied;
+3. public-interface TCP/11434 is denied, accounting for Docker's packet-filter/NAT behavior (do not assume UFW alone governs published Docker ports);
+4. no wildcard or public host binding exists.
 
-The existing PostAI Compose project is already present: its `web` and `db` services were running and healthy; `migrate` had exited; PostgreSQL uses its own named persistent volume. No PostAI Ollama container or Ollama model volume was present, and no host listener was found on TCP/11434. Therefore reuse the existing PostAI/Dokploy project; do not create a second app/DB stack. The supplied host check also returned HTTP 200 from the approved HTTPS hostname with successful TLS verification. NetBird reported the daemon connected and one local route; the central policy was not checked in the management UI.
+The helper cannot log into the NetBird management plane or prove external-peer policy. It prints that limitation and requires explicit confirmation flags. After apply, perform live authorized and unauthorized peer tests plus an external/public-interface negative test before claiming the security boundary works. Do not modify shared firewall or VPN rules automatically.
 
-**Capacity gate:** the default Ollama Compose ceiling is 4 GiB, while the host snapshot showed only 4.4 GiB available and no swap in use. Giving Ollama the whole ceiling could leave roughly 0.4 GiB available before model runtime/context needs or changes in other services. The OCR worker also consumes CPU and memory, and no sustained combined OCR + text-inference capacity test has been run. This is not an acceptable production safety margin. No Ollama service was started and no model was pulled. Do not deploy/pull a production model on the current measured headroom; a text-only model may be smaller but is not presumed safe without measured load testing.
+The publication always names the exact detected host address; there is no fallback to `0.0.0.0`. The guarded apply installs a dedicated PostAI systemd lifecycle unit from the versioned template. It orders service start after the existing `docker.service` and `netbird.service`, and is `PartOf` both: a NetBird or Docker restart stops only the Ollama container and reruns the host-guarded start hook after those services return. The hook rediscovers the address, rechecks resource/source/project/volume gates, validates Compose, and starts only Ollama without pulling an image/model. Docker may also attempt its container restart policy while the NetBird address is unavailable; an exact-address bind can only fail closed, never widen to a wildcard. If NetBird is disconnected or the address is absent, Ollama remains unavailable until the existing peer is healthy. Verify the bound host IP and healthcheck after restart; never retry with a wildcard or a hard-coded peer address. No NetBird unit/configuration or shared VPN state is modified.
 
-The earlier `SERVER_INVENTORY.md` and old deployment prose conflict about whether the app existed; the operator's supplied live preflight now resolves that point for this snapshot. However, the exact Dokploy source/config path, protected backup destination, and a verified PostAI backup/restore drill remain unknown. Do not touch the existing Compose project until its controller/source is identified and a PostAI backup is integrity-checked.
+`OLLAMA_NETBIRD_IP` must be configured in the existing Dokploy environment from the value discovered by the preflight before a regular Dokploy Compose redeploy. The guarded installer discovers and exports the value for its own invocation but does not edit Dokploy settings or any `.env` file. Re-run discovery after any NetBird identity/address change.
 
-The current Compose resource defaults (2 CPU and 4 GiB memory) are ceilings, not a capacity finding. No GPU is assumed. Do not choose/pull a model based only on advertised model-file size. The host check script is read-only; it never reads container environment values or database contents, changes services, pulls images/models, modifies NetBird, or accesses another server.
+## Guarded host installer
 
-### Operator-provided one-cb Ollama inventory (2026-12-16; read-only)
+From the **actual official PostAI GitHub/Dokploy Compose checkout** on CBHQ002, first review the script and then run read-only preflight:
 
-The operator supplied a fresh `postai-one-cb-ollama-preflight.sh` result: four CPU threads, 7.8 GiB RAM with 6.5 GiB available, 4 GiB swap with about 584 MiB used, 82 GiB root-disk space available, and no detected GPU. Native Ollama `0.32.13` is active with its API listening on loopback only; there was no Ollama container. The reported model inventory is `qwen2.5vl:3b` (3.20 GB), `qwen2.5-coder:3b` (1.93 GB), `qwen2.5-coder:7b` (4.68 GB), and `qwen3:1.7b` (1.36 GB). A subsequent `ollama ps` was empty; systemd reported 12,787,712 bytes current and 25,620,480 bytes peak memory. These are operator-provided snapshots, not sustained load tests. No model was loaded, selected, removed, or tested. `qwen3:1.7b` is only a small text-model candidate; it must pass the real PostAI structured-output and synthetic NL/DE quality checks before selection. Existing coder/vision model files are not inferred to use active RAM while unloaded; do not remove them as a memory fix. PostAI OCR remains on the PostAI Stirling path, so one-cb Tesseract languages are not required.
+```bash
+sudo bash scripts/postai-cbhq002-ollama-install.sh --preflight
+```
 
-The operator confirmed the NetBird policy allows the intended CBHQ002-to-one-cb TCP/11434 flow. The initial apply safely rolled back because `bind-localhost.conf` loaded after the helper's `90-` file. The `zz-` polling helper then passed: Ollama logged `Listening on 100.65.187.183:11434`, its local NetBird-interface `/api/version` GET succeeded, and a subsequent read-only inventory confirmed the listener and model list through that interface. No model was loaded or inference run. A repeat invocation first safely refused to overwrite the existing managed file; the idempotent revision has since returned `RESULT=ALREADY_CONFIGURED` with no restart. The operator's latest output confirms the private bind is active and repeat runs are harmless. PostAI on CBHQ002 must still pass the host-and-container connectivity check before its protected `OLLAMA_BASE_URL` can be changed; the local Compose Ollama profile must remain disabled for this remote-host plan. The first attempt stopped before any network request because Node.js is absent on the CBHQ002 host. The script is being updated to use Python 3 on the host and Node only inside the PostAI web container; that revision has not yet run on CBHQ002.
+It verifies host identity, repository origin, the Compose source path attached to the running app, exactly one healthy existing web/db pair, DB named persistence, current NetBird address/interface, RAM/swap/CPU/disk/load thresholds, no pre-existing host listener on 11434, and rendered Compose invariants. It reads no container environment values, database contents, or secrets. It does not pull images/models or change state. Thresholds are at least 3.5 GiB available RAM, 512 MiB free swap, 10 GiB free Docker storage, two CPU threads, and load below 0.75 per CPU thread. Failure stops before apply.
 
-## Gated rollout after preflight review
+Apply only after owner review and independent NetBird/firewall verification:
 
-1. **Resolve state:** identify the existing Dokploy PostAI project, its exact Compose project name, domain/router, secret store, named DB volume, and deployment source/commit. Reuse the existing project if present; do not create a duplicate. Keep all unrelated applications, networks, volumes, proxy/VPN configuration and databases untouched.
-2. **Decide capacity/model:** use the preflight plus sustained host/container metrics. Select one text-only Ollama model for the implemented document-analysis tasks only. Confirm the pinned Ollama version supports the exact model tag and its JSON-schema output. Record tag, digest/registry metadata, license, expected model disk, configured memory/CPU ceilings and acceptance result here before pull. Leave provider selection on its prior setting until all tests pass.
-3. **Back up:** create and integrity-check a PostAI-specific PostgreSQL dump and a protected release/config record. Keep secrets in Dokploy; do not export secrets to the repository or logs. Store encrypted/off-host backup according to the owner-controlled backup destination. Model weights are reproducible cache data; record exact model tag and re-pull it on recovery rather than silently backing up other projects' data.
-4. **Review deployment diff:** use the existing Dokploy PostAI app and its protected environment. For the remote one-cb plan, leave the optional local Compose `ollama` profile disabled; set no host-published Ollama port, and make no changes to shared NetBird/Caddy/Authentik configuration.
-5. **Model compatibility:** evaluate only an already installed, small text model on one-cb (initial candidate `qwen3:1.7b`) against the installed Ollama `0.32.13` and PostAI's JSON-schema output. Measure host/container memory during repeated synthetic tests. Do not pull or delete models until the exact candidate passes quality, compatibility, and capacity checks.
-6. **Configure/test:** only after private host-and-container connectivity succeeds, set `OLLAMA_BASE_URL` to the one-cb NetBird endpoint and `OLLAMA_MODEL` to the approved exact tag in Dokploy's protected environment. In `/admin`, select Ollama, save, run the text + JSON **Test Ollama** check, and only then allow the configuration's verification/readiness gate to pass. Exercise synthetic/non-customer Dutch and German scans/PDFs through the actual letter and form endpoints; inspect OCR output quality and confirm `demo: false` plus schema-valid responses. Never use a real customer's document as a smoke fixture.
-7. **Security/persistence:** verify the Ollama listener is only on the one-cb NetBird address (never wildcard/public), and that both CBHQ002 host and PostAI web container can reach the API over the approved private route. Verify no local PostAI Ollama container/profile was enabled. Do not restart unrelated services or the whole PostAI stack; confirm Postgres data and healthchecks remain unchanged after any approved setting change. Confirm NetBird remains connected and policies/routes are unchanged.
-8. **Backup/restore drill:** restore the PostAI dump into a separate isolated temporary PostAI test database (not another application's database), verify application schema/data, document the recovery result, then remove only the explicitly named temporary test resources. Do not declare production recovery tested until this has succeeded.
-9. **Release acceptance:** HTTPS `https://postai.collabrains.nl`, valid TLS, `/api/health`, admin settings test, actual generation, service health/restart, persistence, no 11434 public listener, NetBird health, and unchanged unrelated Compose/Swarm services all pass. Record command outputs with secrets and customer data redacted.
+```bash
+sudo bash scripts/postai-cbhq002-ollama-install.sh --apply \
+  --confirm-netbird-policy \
+  --confirm-public-port-firewall-review
+```
 
-## Recovery and rollback principles
+The script repeats all preflights. The output includes the dynamically discovered host NetBird IPv4; copy that value only into the existing Dokploy `OLLAMA_NETBIRD_IP` environment setting as needed. Never substitute the historic one-cb address. Apply pulls the pinned Ollama **container image** if needed but does not pull a model. It verifies image pin, service/project labels, exact TCP bind, dedicated model volume, AI-network attachment, healthcheck, and unchanged web/db container IDs. It installs only the versioned PostAI systemd unit for Docker/NetBird lifecycle ordering. The application provider is left untouched.
 
-- Stop using Ollama by reverting the provider selection in PostAI first. A model/Ollama rollback must not drop `postai_ollama` or `postai_pgdata`.
-- Re-deploy the previous approved PostAI image/configuration through the existing Dokploy project and verify HTTPS/health. Do not run `docker compose down -v`, prune commands, broad restart commands, or generic volume cleanup.
-- Database restoration is a separately authorized, destructive action: first identify the exact PostAI database container/project, verify the selected dump with `pg_restore --list` and a checksum, and restore to an isolated test DB before any production restore. Never restore another project's dump or overwrite the live DB automatically.
-- Protect the stable `POSTAI_SETTINGS_ENCRYPTION_KEY` outside Git and independently from the database backup; encrypted settings cannot be recovered without it.
+Only after an owner-reviewed model candidate and fresh resource gates, the same guarded installer can pull an explicitly named model tag. Supply the reviewed exact Ollama manifest digest and expected artifact size in bytes. It repeats all host, source, project, NetBird, CPU/RAM/swap/disk/load gates; requires explicit download confirmation and access-policy attestations; limits the artifact to 1.5 GiB while preserving 10 GiB free Docker storage; checks the local API/model is unloaded; and verifies the installed tag has the exact approved digest. An already-installed exact digest returns `MODEL_ALREADY_PRESENT` without redownloading. Example syntax (do not substitute a model until selected/approved):
 
-## Current completion status
+```bash
+sudo bash scripts/postai-cbhq002-ollama-install.sh --pull-model MODEL:TAG \
+  --expected-digest sha256:REVIEWED_DIGEST --expected-size-bytes REVIEWED_SIZE \
+  --confirm-model-pull --confirm-netbird-policy --confirm-public-port-firewall-review
+```
 
-- Code and CI: PR #6 is merged; PR #7 added the host preflight and Compose healthcheck. Its GitHub CI run `49634516023` passed.
-- Host preflight: operator-supplied snapshot received on 2026-12-15; findings and the RAM safety stop are recorded above. No private IP address is recorded here.
-- DNS/HTTPS and the local NetBird daemon were observed healthy in the earlier CBHQ002 snapshot. For the later one-cb check, the operator confirmed the central NetBird policy permits the intended private TCP/11434 flow; Ollama itself remains loopback-bound until the guarded bind helper is explicitly run.
-- Existing PostAI web/DB services were healthy in the earlier supplied snapshot and Postgres had its own persistent volume; exact Dokploy source/config and backup destination remain to be identified.
-- The one-cb Ollama installation and models pre-existed this work. No Ollama service binding, model selection/pull/removal, PostAI provider configuration, deployment, or backup/restore drill was performed.
-- Do not report the definition of done as satisfied until the RAM gate, verified backup/restore, actual AI acceptance and network/renewed health checks pass.
+Then, with the already-installed candidate, run the bounded synthetic acceptance harness:
+
+```bash
+sudo python3 scripts/ollama-model-acceptance.py MODEL:TAG --repeats 2
+```
+
+The harness performs Dutch/German sender/amount/date extraction, repeated and two-way concurrent requests, records latency, host RAM/swap, swap traffic, container memory, and CPU, and never logs generated document text. It downloads nothing and does not update provider settings. Any failure, below-1-GiB post-run available RAM, or below-256-MiB free swap blocks acceptance. This small fixture suite is not a substitute for the additional PDF OCR, image/form, full letter-flow, admin-verification, provider-failure, peer-policy, and recovery tests listed below.
+
+**Current live deployment prerequisites are unverified:** this change still needs review/merge through the approved repository and rollout through the existing Dokploy source after source ownership is confirmed. The installer intentionally refuses to run from an unrelated checkout. No script in this repository has been run against CBHQ002 as part of this implementation.
+
+## Model acceptance and PostAI integration gates
+
+The previous `qwen3:1.7b` test on one-cb is irrelevant to this new architecture. No production model may be selected/downloaded until CBHQ002's fresh capacity gate and a reviewed candidate/version/digest/license decision pass. Keep model acceptance separate from installing the Ollama service.
+
+Before setting `OLLAMA_MODEL` or selecting Ollama in `/admin`, evaluate a small text-only model against synthetic Dutch and German document text (OCR runs before inference):
+
+- schema-valid structured output; sender, amount, and date correctness;
+- repeated requests and measured end-to-end latency;
+- host RAM/swap and container memory, CPU saturation, and model unload/keep-alive behavior;
+- parallel document-flow behavior, including single-flight rejection/queue behavior;
+- PDF OCR, image/form extraction, Dutch and German letter flows, admin verification, and fail-closed provider errors.
+
+Stop at the first quality/resource/concurrency failure. Keep OpenAI as the alternative. Configure the selected model only through the existing protected settings and `/admin` verification after acceptance. No customer document is an acceptance fixture. Static checks and the simple earlier JSON probe are not model or production acceptance.
+
+## Rollback
+
+1. If Ollama is selected later, revert provider selection in `/admin` first and confirm existing OpenAI readiness; do not change database data.
+2. Stop/reconcile only the Ollama service using the reviewed official Compose source, after verifying the exact PostAI project and backups. Do not remove `postai_ollama` or the existing `postai_pgdata` volume as an automatic rollback.
+3. Restore the previous approved Compose deployment source/version through Dokploy; preserve and verify web/db health and DB identity. Do not use `down`, `--remove-orphans`, prune, or volume cleanup.
+4. Separately review the NetBird ACL and port firewall. Do not modify shared rules as part of an application rollback without explicit authorization.
+
+## Security review and known blockers
+
+- Positive static properties: pinned image; no model or secret in source; only web+Ollama on the internal AI network; db excluded; private egress separated; no proxy router; host port explicitly bound to runtime-discovered non-public local NetBird IPv4; PostAI provider defaults to OpenAI; dedicated named model storage and resource bounds.
+- Not statically provable: central NetBird allow/deny policy, Docker-vs-host firewall behavior from public networks, authorized/unauthorized peer reachability, NetBird restart timing on the actual host, source checkout matching Dokploy, and persistence/health after deployment. These require read-only host inspection and approved live tests.
+- Do not claim deployment or live functionality until all live gates, model acceptance, existing app flow checks, and recovery/backup checks pass.
+- Existing `SERVER_INVENTORY.md` has historic snapshots only; verify all host, Dokploy, backup, resource, network, and app facts at deployment time.

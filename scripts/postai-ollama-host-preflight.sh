@@ -16,7 +16,7 @@ It reports host identity/time, CPU/RAM/swap/disk/GPU, Docker/Compose, only
 PostAI-labelled containers/volumes/networks, the existing Dokploy ingress
 network, NetBird status/IP summary, the PostAI hostname's DNS/HTTPS health, and
 whether host TCP/11434 is already listening. It does not expose env values,
-credentials, database contents, NetBird keys, or inspect one-cb.
+credentials, database contents, NetBird keys, or external Ollama hosts.
 
 If the machine is not exactly cbhq002, it stops before querying Docker.
 HELP

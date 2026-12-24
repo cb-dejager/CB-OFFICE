@@ -1,3 +1,5 @@
+> **RETIRED — historical evidence only.** Do not create a second NetBird peer/container or use the external Ollama forwarder described below. Current architecture reuses CBHQ002 host identity and local Ollama; see root `DEPLOYMENT.md`.
+
 # Ollama op een andere server via NetBird
 
 ```

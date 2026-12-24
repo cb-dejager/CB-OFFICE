@@ -1,0 +1,19 @@
+# Managed by PostAI Ollama deployment
+[Unit]
+Description=PostAI Ollama on the existing CBHQ002 NetBird address
+After=network-online.target docker.service netbird.service
+Wants=network-online.target
+Requires=docker.service netbird.service
+PartOf=docker.service netbird.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=POSTAI_COMPOSE_PROJECT=@PROJECT@
+ExecStart=/usr/bin/bash @ROOT_DIR@/scripts/postai-cbhq002-ollama-lifecycle.sh --start
+ExecStop=/usr/bin/bash @ROOT_DIR@/scripts/postai-cbhq002-ollama-lifecycle.sh --stop
+TimeoutStartSec=180
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

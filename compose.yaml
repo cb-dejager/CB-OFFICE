@@ -77,6 +77,7 @@ services:
       - "3000"
     networks:
       - postai-internal
+      - postai-ai
       - dokploy-network
       - stirling-private
     healthcheck:
@@ -156,26 +157,31 @@ services:
       - stirling-private
     logging: *default-logging
 
-  # Optional CPU-only local inference. This profile is intentionally off by default;
-  # enable only after a live PostAI host capacity/preflight review.
+  # Canonical local inference service for PostAI. Ollama is reachable by the
+  # web service over postai-ai; the host listener is pinned to the existing
+  # CBHQ002 NetBird IPv4 supplied by the guarded deployment preflight. There is
+  # no wildcard/public bind and no router. The model cache is PostAI-owned.
   ollama:
     image: ollama/ollama:0.40.22
-    profiles: ["ollama"]
+    profiles: ["local-ai"]
     restart: unless-stopped
     init: true
-    cpus: ${OLLAMA_CPU_LIMIT:-2.0}
-    mem_limit: ${OLLAMA_MEMORY_LIMIT:-4g}
-    pids_limit: 512
+    cpus: ${OLLAMA_CPU_LIMIT:-1.0}
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-2g}
+    pids_limit: 256
     environment:
+      OLLAMA_HOST: 0.0.0.0:11434
       OLLAMA_NUM_PARALLEL: "1"
       OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_KEEP_ALIVE: "0"
+      OLLAMA_MAX_QUEUE: "1"
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
     volumes:
       - postai_ollama:/root/.ollama
-    expose:
-      - "11434"
-    # This checks the real Ollama API process from inside the container; there is
-    # intentionally no host-published port and no unconditional web dependency.
+    ports:
+      # Safe default lets ordinary Compose rendering succeed with this profile
+      # disabled. The guarded installer/lifecycle always override it with the
+      # detected NetBird address; validator rejects loopback for an active service.
+      - "${OLLAMA_NETBIRD_IP:-127.0.0.1}:11434:11434"
     healthcheck:
       test: ["CMD", "ollama", "ps"]
       interval: 30s
@@ -183,67 +189,8 @@ services:
       retries: 3
       start_period: 90s
     networks:
-      - postai-internal
+      - postai-ai
       - ollama-egress
-    logging: *default-logging
-
-  # Optional NetBird client so that this deployment can reach an Ollama on another
-  # server. Off unless COMPOSE_PROFILES contains "netbird"; see docs/netbird-client.md.
-  netbird:
-    image: netbirdio/netbird:0.85.2
-    profiles: ["netbird"]
-    restart: unless-stopped
-    cap_add: [NET_ADMIN, NET_RAW, BPF]
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    environment:
-      # Never use ${VAR:?} here: it would also break deployments without the profile.
-      NB_SETUP_KEY: ${NB_SETUP_KEY:-}
-      NB_MANAGEMENT_URL: ${NB_MANAGEMENT_URL:-}
-      NB_HOSTNAME: ${NB_HOSTNAME:-cb-office}
-      # Outbound only: no other peer may connect to this container.
-      NB_BLOCK_INBOUND: "true"
-      NB_DISABLE_DNS: "true"
-      NB_DISABLE_SERVER_ROUTES: "true"
-    volumes:
-      - postai_netbird:/var/lib/netbird
-    healthcheck:
-      test: ["CMD", "netbird", "status", "--check", "ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
-    networks:
-      postai-internal:
-        aliases: [ollama-remote]
-      netbird-egress: {}
-    logging: *default-logging
-
-  # Shares the NetBird network and forwards http://ollama-remote:11434 to the
-  # remote Ollama, so the web container itself needs no VPN and no extra rights.
-  ollama-remote-forward:
-    image: ${POSTAI_IMAGE:-postai:local}
-    profiles: ["netbird"]
-    restart: unless-stopped
-    init: true
-    network_mode: "service:netbird"
-    depends_on:
-      - netbird
-    environment:
-      OLLAMA_REMOTE_HOST: ${OLLAMA_REMOTE_HOST:-}
-    command:
-      - node
-      - -e
-      - |
-        const net = require("node:net");
-        const host = process.env.OLLAMA_REMOTE_HOST;
-        if (!host) { console.error("Set OLLAMA_REMOTE_HOST to the NetBird IP of the Ollama server."); process.exit(1); }
-        net.createServer((client) => {
-          const upstream = net.connect(Number(process.env.OLLAMA_REMOTE_PORT || 11434), host);
-          client.on("error", () => upstream.destroy());
-          upstream.on("error", (error) => { console.error("Ollama unreachable:", error.code); client.destroy(); });
-          client.pipe(upstream).pipe(client);
-        }).listen(Number(process.env.LISTEN_PORT || 11434));
     logging: *default-logging
 
   migrate:
@@ -270,15 +217,13 @@ networks:
     internal: true
   dokploy-network:
     external: true
-  # Outbound-only (unpublished) network for the optional NetBird client.
-  netbird-egress:
-    driver: bridge
-  # Outbound-only (unpublished) network for Ollama registry pulls. The web app
-  # reaches Ollama through postai-internal, not through Dokploy's shared network.
+  # Dedicated internal inference network; only web and Ollama join it.
+  postai-ai:
+    internal: true
+  # Ollama-only outbound network for explicit model registry downloads.
   ollama-egress:
     driver: bridge
 
 volumes:
   postai_pgdata:
   postai_ollama:
-  postai_netbird:

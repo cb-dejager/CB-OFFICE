@@ -1,5 +1,13 @@
 # Changelog
 
+## Architecture pivot — retire one-cb, implement local CBHQ002 Ollama source (local changes only)
+
+- Owner directed stopping the one-cb route. Historical deployment docs and implementation scripts are preserved under `docs/archive/` and `scripts/retired/`, with execution guards; original command paths now return `RETIRED` without checks or changes.
+- Canonical Compose now defines one pinned local Ollama service behind an explicit `local-ai` profile (so normal app deployments cannot start it before guarded preflight), with a dedicated model volume, explicit CPU/RAM/PID and concurrency limits, controlled keep-alive, private `postai-ai` shared only by web/Ollama, a separate Ollama egress network, and host TCP/11434 bound to runtime-discovered `OLLAMA_NETBIRD_IP`. No Ollama proxy route or external host is configured; OpenAI remains the default provider.
+- Added a CBHQ002 guarded read-only preflight/explicit apply installer, dynamic NetBird address resolver, Compose/container ownership checks, and automated safety tests. It requires independent NetBird ACL and Docker-aware public-firewall review; apply targets only the canonical Compose Ollama service, while model pull is a separate explicit command behind the fresh resource gate. Provider selection is never automatic.
+- **No live host/Dokploy/NetBird/firewall/database action occurred.** No Ollama image/model was downloaded or started; no model accepted; no provider configuration changed.
+- Delivery blocker: current Arena branch is based on `CB-LIVE-PRODUCTION`, and checked-out origin is `cb-dejager/CB-OFFICE`; owner requested latest `main` and repository `cb-dejager/postai`. No push/PR should be made from this checkout. See `PROJECT_STATUS.md` and `NEXT_ACTION.md`.
+
 ## 2026-12-16 — Remove host Node.js requirement from connectivity check
 
 - Operator ran the CBHQ002 connectivity check; it stopped safely before any network request because Node.js is not installed on the host. No host/container connectivity was measured and no settings changed. Host diagnostics showed no failed systemd units or recent OOM event, with 4.1 GiB available RAM but 1.6/2 GiB swap in use.

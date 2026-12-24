@@ -54,7 +54,7 @@ jobs:
           node -e 'const v=require("@playwright/test/package.json").version; if(v!=="1.66.0") { console.error(`Expected Playwright 1.66.0, found ${v}`); process.exit(1); } console.log(`Playwright ${v}`)'
           npx playwright install --with-deps chromium
 
-      - name: Validate deployment Compose and host-preflight script
+      - name: Validate canonical Ollama Compose and guarded host scripts
         env:
           POSTGRES_PASSWORD: ci-only-placeholder
           POSTAI_DOMAIN: postai.invalid
@@ -63,39 +63,40 @@ jobs:
           ADMIN_PASSWORD: ci-only-placeholder
           CRON_SECRET: ci-only-placeholder
           POSTAI_SETTINGS_ENCRYPTION_KEY: 4242424242424242424242424242424242424242424242424242424242424242
+          OLLAMA_NETBIRD_IP: 100.64.0.2
         run: |
           bash -n scripts/postai-ollama-host-preflight.sh
           bash scripts/postai-ollama-host-preflight.sh --help
-          bash -n scripts/postai-cbhq002-ollama-bootstrap.sh
-          bash scripts/postai-cbhq002-ollama-bootstrap.sh --help
-          bash -n scripts/postai-one-cb-connectivity-check.sh
-          bash scripts/postai-one-cb-connectivity-check.sh --help
-          if bash scripts/postai-one-cb-connectivity-check.sh; then
-            echo 'ERROR: CBHQ002 host-restricted connectivity check unexpectedly ran on CI.' >&2
-            exit 1
-          else
-            status=$?
-            test "$status" -eq 2
-          fi
-          bash -n scripts/postai-one-cb-ollama-netbird-bind.sh
-          bash scripts/postai-one-cb-ollama-netbird-bind.sh --help
-          if bash scripts/postai-one-cb-ollama-netbird-bind.sh; then
-            echo 'ERROR: one-cb host-restricted helper unexpectedly ran on CI.' >&2
-            exit 1
-          else
-            status=$?
-            test "$status" -eq 2
-          fi
+          bash -n scripts/postai-cbhq002-ollama-install.sh
+          bash scripts/postai-cbhq002-ollama-install.sh --help
           bash -n scripts/postai-cbhq002-self-check.sh
+          bash -n scripts/postai-cbhq002-ollama-lifecycle.sh
           bash scripts/postai-cbhq002-self-check.sh --help
-          if bash scripts/postai-cbhq002-self-check.sh; then
-            echo 'ERROR: host-restricted self-check unexpectedly ran on CI.' >&2
+          python3 -m py_compile scripts/netbird_address.py scripts/ollama_deployment_checks.py scripts/validate-ollama-compose.py scripts/ollama-model-acceptance.py
+          if bash scripts/postai-cbhq002-ollama-install.sh --preflight; then
+            echo 'ERROR: CBHQ002-only installer unexpectedly ran on CI.' >&2
             exit 1
           else
             status=$?
             test "$status" -eq 2
           fi
-          docker compose --profile ollama --profile netbird config -q
+          for legacy in \
+            scripts/postai-one-cb-connectivity-check.sh \
+            scripts/postai-one-cb-ollama-netbird-bind.sh \
+            scripts/postai-one-cb-ollama-preflight.sh \
+            scripts/postai-cbhq002-ollama-bootstrap.sh; do
+            bash -n "$legacy"
+            if bash "$legacy" --help; then
+              echo "ERROR: retired helper unexpectedly ran: $legacy" >&2
+              exit 1
+            else
+              status=$?
+              test "$status" -eq 2
+            fi
+          done
+          for legacy in scripts/retired/*.sh; do bash -n "$legacy"; done
+          python3 tests/test_ollama_deployment.py
+          docker compose --profile local-ai config --format json | python3 scripts/validate-ollama-compose.py "$OLLAMA_NETBIRD_IP"
           docker compose config -q
 
       # Every quality gate is its own step, so a red run names the exact gate.
