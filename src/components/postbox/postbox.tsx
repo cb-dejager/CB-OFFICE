@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, FileText, Info, Mail, Plus, RefreshCw, Upload, type LucideIcon } from "lucide-react";
+import { ArrowRight, Info, Mail, Plus, RefreshCw, Upload, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
+import { useAgenda } from "@/components/agenda/agenda-provider";
 import type { MessageKey } from "@/i18n/messages";
 import { useAppUser } from "@/components/auth/app-session";
 import { PasskeyPrompt } from "@/components/auth/passkey-prompt";
@@ -24,6 +25,8 @@ export function Postbox() {
   const { t, locale } = useI18n();
   const user = useAppUser();
   const demo = user?.email === "demo@postai.app";
+  const { reminders } = useAgenda();
+  const de = locale === "de";
   const letters = useCollection<LetterDto>("/api/letters");
   const uploads = useCollection<UploadDraft>("/api/letter-drafts");
   const orders = useCollection<OrderDto>("/api/orders");
@@ -37,8 +40,27 @@ export function Postbox() {
         eyebrow={firstName ? t("dash.greeting", { name: firstName }) : undefined}
         title={t("nav.myPost")}
         description={t("post.subtitle")}
-        actions={<LinkButton href="/start" icon={<Plus className="size-4" aria-hidden />}>{t("post.new")}</LinkButton>}
       />
+
+      <div className="panel-dark p-5 sm:p-6">
+        <p className="flex items-center gap-2 text-xs font-semibold text-brand-300">
+          <span className="size-2 rounded-full bg-accent-bright" aria-hidden />{de ? "Heute im Blick" : "Vandaag in beeld"}
+        </p>
+        <p className="mt-2 flex items-baseline gap-2">
+          <span className="text-5xl font-extrabold tracking-tight text-white tabular-nums">{reminders.length}</span>
+          <span className="text-sm font-semibold text-white/70">{de ? "Fristen brauchen Aufmerksamkeit" : "termijnen vragen aandacht"}</span>
+        </p>
+        <div className="mt-5 grid gap-2 sm:flex">
+          <LinkButton href="/start" variant="accent" icon={<Plus className="size-4" aria-hidden />}>{t("post.new")}</LinkButton>
+          <Link href="/agenda" className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/25 px-5 text-sm font-semibold text-white transition hover:bg-white/10">{de ? "Termine ansehen" : "Agenda bekijken"}</Link>
+        </div>
+      </div>
+
+      <dl className="grid grid-cols-3 gap-3">
+        <Stat label={de ? "Gespeichert" : "Opgeslagen"} collection={letters} />
+        <Stat label={de ? "Bestellt" : "Besteld"} collection={orders} />
+        <Stat label="PDF" collection={uploads} />
+      </dl>
 
       {profileNote && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm text-ink-2">
@@ -51,7 +73,7 @@ export function Postbox() {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <Section title={t("letters.title")} href="/brieven" collection={letters} empty="post.lettersEmpty">
           {letters.items.slice(0, 5).map((letter) => (
-            <Row key={letter.id} href={`/brieven/${letter.id}`} icon={FileText} title={letter.title || t("letters.untitled")}
+            <Row key={letter.id} href={`/brieven/${letter.id}`} initials={initials(letter.recipientName || letter.title)} title={letter.title || t("letters.untitled")}
               detail={[letter.recipientName, formatDate(letter.updatedAt, locale)].filter(Boolean).join(" · ")}>
               <LetterStatusBadge status={letter.status} />
             </Row>
@@ -105,11 +127,24 @@ function Section({ title, href, linkLabel, collection, empty, note, children }: 
   );
 }
 
-function Row({ href, icon: Icon, title, detail, children }: { href: string; icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
+function Stat({ label, collection }: { label: string; collection: Collection }) {
+  return (
+    <div className="cb-card flex flex-col-reverse p-3.5 sm:p-4">
+      <dt className="truncate text-xs font-semibold text-mute">{label}</dt>
+      <dd className="text-2xl font-extrabold tracking-tight text-ink tabular-nums">{collection.status === "ready" ? collection.items.length : "–"}</dd>
+    </div>
+  );
+}
+
+function initials(name: string | null | undefined): string {
+  return (name ?? "").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "CB";
+}
+
+function Row({ href, icon: Icon, initials, title, detail, children }: { href: string; icon?: LucideIcon; initials?: string; title: string; detail: string; children?: ReactNode }) {
   return (
     <li>
       <Link href={href} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 rounded-xl py-3.5 transition hover:bg-paper sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:px-2">
-        <span className="row-span-2 grid size-9 place-items-center rounded-xl bg-paper text-accent sm:row-span-1"><Icon className="size-4" aria-hidden /></span>
+        <span className="row-span-2 grid size-10 place-items-center rounded-full bg-accent-soft text-xs font-extrabold text-accent-deep sm:row-span-1" aria-hidden>{Icon ? <Icon className="size-4" /> : initials}</span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold text-ink">{title}</span>
           <span className="mt-0.5 block truncate text-xs text-mute">{detail}</span>

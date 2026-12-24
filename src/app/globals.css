@@ -408,6 +408,15 @@
   }
 }
 
+/* ── Signed-in workspace: calm surfaces, borderless cards, violet accent ── */
+.postai-workspace { background: var(--color-paper); }
+.postai-workspace :is(.cb-card, .app-card) { border-color: transparent; border-radius: 1.5rem; box-shadow: 0 1px 2px #16151a0a, 0 14px 32px -28px #16151a40; }
+.postai-workspace .mobile-tabbar { border-radius: 999px; padding: .4rem .5rem; background: #fff; box-shadow: 0 16px 40px -20px #16151a59, 0 0 0 1px #16151a0a; }
+.postai-workspace .mobile-tab-link { border-radius: 999px; gap: .15rem; }
+.postai-workspace .mobile-tab-link > svg { box-sizing: content-box; width: 1.25rem; height: 1.25rem; padding: .5rem; border-radius: 999px; transition: background-color .18s ease, color .18s ease; }
+.postai-workspace .mobile-tab-link[aria-current="page"] { background: transparent; color: var(--color-accent-deep); }
+.postai-workspace .mobile-tab-link[aria-current="page"] > svg { background: var(--color-accent); color: #fff; }
+
 /* ── Keyframes ────────────────────────────────────────────── */
 @keyframes fade-in {
   from {
