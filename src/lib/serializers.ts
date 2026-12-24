@@ -1,3 +1,4 @@
+import { normalizeShipmentStatus } from "@/lib/shipment-status";
 import type { ClientProfileRow, ContactRow, LetterRow, OrderRow, ProblemReportRow } from "@/db/schema";
 import type {
   ClientProfileDto,
@@ -75,6 +76,8 @@ export function toOrderDto(row: OrderRow): OrderDto {
     status: row.status as OrderStatus,
     paymentMethod: row.paymentMethod ?? null,
     trackingCode: row.trackingCode ?? null,
+    trackingStatus: row.trackingStatus ? normalizeShipmentStatus(row.trackingStatus) : null,
+    trackingStatusAt: row.trackingStatusAt?.toISOString() ?? null,
     snapshot: row.snapshot,
     createdAt: row.createdAt.toISOString(),
     paidAt: row.paidAt?.toISOString() ?? null,

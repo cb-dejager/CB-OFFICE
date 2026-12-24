@@ -9,7 +9,7 @@ import { Button, Card, EmptyState, IconButton, LinkButton, PageHeader, Skeleton 
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
 import { FormPreviewModal } from "@/components/forms/form-a4-preview";
 import { OrderOriginalPreviewModal } from "@/components/orders/order-original-preview-modal";
-import { OrderStatusBadge } from "@/components/status-badges";
+import { OrderStatusBadge, ShipmentTrackingBadge } from "@/components/status-badges";
 import { useCollection } from "@/hooks/use-collection";
 import { api, apiFile, describeError } from "@/lib/api-client";
 import { formatDate, slugify } from "@/lib/format";
@@ -146,7 +146,19 @@ export function OrdersList() {
                     </td>
                     <td className="min-w-0">
                       <OrderStatusBadge status={order.status} />
-                      {order.trackingCode ? <p className="mt-1.5 font-mono text-xs break-all text-ink-2" title={t("orders.tracking")}>{order.trackingCode}</p> : null}
+                      {order.trackingCode ? (
+                        <div className="mt-1.5 space-y-1">
+                          <p className="font-mono text-xs break-all text-ink-2" title={t("orders.tracking")}>{order.trackingCode}</p>
+                          {order.trackingStatus ? (
+                            <p className="flex flex-wrap items-center gap-1.5">
+                              <ShipmentTrackingBadge status={order.trackingStatus} />
+                              {order.trackingStatusAt ? (
+                                <span className="text-[11px] text-mute">{t("orders.trackingUpdated", { date: formatDate(order.trackingStatusAt, locale) })}</span>
+                              ) : null}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="ml-auto">
                       <div className="flex flex-wrap items-center justify-end gap-1">

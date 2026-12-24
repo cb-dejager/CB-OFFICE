@@ -163,6 +163,8 @@ export interface OrderDto {
   status: OrderStatus;
   paymentMethod: string | null;
   trackingCode: string | null;
+  trackingStatus: ShipmentStatus | null;
+  trackingStatusAt: string | null;
   snapshot: OrderSnapshot;
   createdAt: string;
   paidAt: string | null;

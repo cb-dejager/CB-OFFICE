@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, Package, Send } from "lucide-react";
+import { shipmentStatusLabelKey } from "@/components/status-badges";
 import { useI18n } from "@/i18n/provider";
 import { api } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
@@ -98,7 +99,9 @@ export function NotificationBell({ className = "" }: { className?: string }) {
   function copy(item: NotificationDto): { title: string; text: string } {
     if (item.kind === "shipment_status") {
       const code = item.payload.trackingCode;
-      const status = item.payload.statusLabel ?? "";
+      const status = item.payload.status
+        ? t(shipmentStatusLabelKey[item.payload.status])
+        : item.payload.statusLabel ?? "";
       return {
         title: t("notif.shipmentStatus", { title: item.payload.title ?? "" }),
         text: status && code

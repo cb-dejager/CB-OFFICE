@@ -1858,6 +1858,17 @@ export const messages = {
     nl: "{status} · {code}",
     de: "{status} · {code}",
   },
+  "tracking.status.unknown": { nl: "Status onbekend", de: "Status unbekannt" },
+  "tracking.status.accepted": {
+    nl: "Aangenomen door vervoerder",
+    de: "Vom Versanddienstleister angenommen",
+  },
+  "tracking.status.in_transit": { nl: "Onderweg", de: "Unterwegs" },
+  "tracking.status.out_for_delivery": { nl: "Wordt bezorgd", de: "Wird zugestellt" },
+  "tracking.status.delivered": { nl: "Bezorgd", de: "Zugestellt" },
+  "tracking.status.returned": { nl: "Retour", de: "Rücksendung" },
+  "tracking.status.exception": { nl: "Vertraging of probleem", de: "Verzögerung oder Problem" },
+  "orders.trackingUpdated": { nl: "Bijgewerkt {date}", de: "Aktualisiert {date}" },
   "err.demo_account_protected": {
     nl: "Het demo-account kan niet worden verwijderd.",
     de: "Das Demo-Konto kann nicht gelöscht werden.",
