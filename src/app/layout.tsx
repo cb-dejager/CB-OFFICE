@@ -18,11 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const isDe = locale === "de";
   return {
     title: isDe
-      ? "CollaBrains PostAI — Briefe mit KI oder PDF drucken & versenden"
-      : "CollaBrains PostAI — Brieven met AI of PDF printen & versturen",
+      ? "PostAI — Brief versenden ohne Drucker | CollaBrains"
+      : "PostAI — Brief versturen zonder printer | CollaBrains",
     description: isDe
-      ? "Brief mit KI erstellen oder eigenes PDF hochladen. Wir drucken und übergeben ihn in Deutschland an Deutsche Post – ab 4,95 € inkl. MwSt., ohne Drucker."
-      : "Maak een brief met AI of upload je eigen PDF. Wij printen en dragen hem in Duitsland over aan Deutsche Post, vanaf €4,95 incl. btw.",
+      ? "Kein Drucker? Keine Postfiliale? Lade dein Dokument hoch, wir drucken und versenden deinen Brief mit Deutsche Post und PostNL. Du prüfst erst den Probedruck. Ab 4,95 € inkl. MwSt."
+      : "Geen printer? Geen postkantoor? Upload je document, wij printen en versturen je brief via Deutsche Post en PostNL. Jij controleert eerst de drukproef. Vanaf €4,95 incl. btw.",
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
