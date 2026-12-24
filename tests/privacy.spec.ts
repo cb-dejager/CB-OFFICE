@@ -5,8 +5,7 @@ import { config } from "dotenv";
 
 config({ path: [".env.local", ".env"], quiet: true });
 const baseURL = "http://localhost:3000";
-// CI saw "read ECONNRESET" on a POST: do not reuse a socket the dev server may be closing.
-test.use({ baseURL, extraHTTPHeaders: { connection: "close" } });
+test.use({ baseURL });
 
 test("privacy export returns everything stored for the account", async ({ request }) => {
   const login = await request.post("/api/auth/login", {

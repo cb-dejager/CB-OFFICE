@@ -6,8 +6,7 @@ import { decryptStoredSecret } from "../src/lib/secure-settings";
 import { invalidateSettingsCache } from "../src/lib/system-settings";
 
 const baseURL = "http://localhost:3000";
-// CI saw "read ECONNRESET" on a POST: do not reuse a socket the dev server may be closing.
-test.use({ baseURL, extraHTTPHeaders: { connection: "close" } });
+test.use({ baseURL });
 
 const localDatabase = ["localhost", "127.0.0.1"].includes(
   new URL(process.env.DATABASE_URL ?? "postgresql://absent").hostname,
