@@ -1,5 +1,4 @@
 name: postai
-
 services:
   db:
     image: postgres:17.12-alpine
@@ -13,17 +12,27 @@ services:
     networks:
       - postai-internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postai -d postai"]
+      test:
+        - CMD-SHELL
+        - pg_isready -U postai -d postai
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
-    logging: &default-logging
+    logging: &a1
       driver: json-file
       options:
-        max-size: "10m"
+        max-size: 10m
         max-file: "5"
-
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=db
   web:
     image: ${POSTAI_IMAGE:-postai:local}
     build:
@@ -49,9 +58,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set the PostAI-only PostgreSQL URL}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set the approved public HTTPS URL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a strong unique admin password}
-      # Mein CollaBrains portal; keep 0 until the launch checklist is signed off.
       PORTAL_ENABLED: ${PORTAL_ENABLED:-0}
-      # DIN 5008 mail API. Without a key only a signed-in administrator can use /v1.
       MAIL_API_KEY: ${MAIL_API_KEY:-}
       PAPERLESS_URL: ${PAPERLESS_URL:-}
       PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
@@ -92,20 +99,25 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.postai-http.rule: "Host(`${POSTAI_DOMAIN:?Set POSTAI_DOMAIN}`)"
+      traefik.http.routers.postai-http.rule: Host(`${POSTAI_DOMAIN:?Set POSTAI_DOMAIN}`)
       traefik.http.routers.postai-http.entrypoints: web
       traefik.http.routers.postai-http.middlewares: postai-force-https
       traefik.http.middlewares.postai-force-https.redirectscheme.scheme: https
       traefik.http.middlewares.postai-force-https.redirectscheme.permanent: "true"
-      traefik.http.routers.postai.rule: "Host(`${POSTAI_DOMAIN:?Set POSTAI_DOMAIN}`)"
+      traefik.http.routers.postai.rule: Host(`${POSTAI_DOMAIN:?Set POSTAI_DOMAIN}`)
       traefik.http.routers.postai.entrypoints: websecure
       traefik.http.routers.postai.tls: "true"
       traefik.http.routers.postai.tls.certresolver: letsencrypt
       traefik.http.services.postai.loadbalancer.server.port: "3000"
-    logging: *default-logging
-
-  # Polls durable order/account/shipment/marketing email outboxes over the
-  # private app network. The web process alone opens SMTP connections.
+      dokploy.organization.id: 2wjlhGpImLNq2jshXlLTd
+      dokploy.project.id: bglIo7IewSssM8v9bKEQ0
+      dokploy.project: PostAI
+      dokploy.environment.id: gvsXiO8uP-91bt5nfzQK1
+      dokploy.environment: production
+      dokploy.application.id: ImbcyePYVOocmtPyfSgSI
+      dokploy.application: PostAI
+      dokploy.service: web
+    logging: *a1
   order-confirmation-worker:
     image: ${POSTAI_IMAGE:-postai:local}
     restart: unless-stopped
@@ -113,16 +125,24 @@ services:
     depends_on:
       web:
         condition: service_healthy
-    command: ["node", "scripts/order-confirmation-worker.mjs"]
+    command:
+      - node
+      - scripts/order-confirmation-worker.mjs
     environment:
       EMAIL_WORKER_URL: http://web:3000
       CRON_SECRET: ${CRON_SECRET:?Set a strong secret shared only by the web app and its email worker}
     networks:
       - postai-internal
-    logging: *default-logging
-
-  # Private document OCR/preparation. No host port or persistent data volumes; only web
-  # shares this isolated network. The custom image adds Dutch traineddata to v3.6.1.
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=order-confirmation-worker
   stirling-pdf:
     build:
       context: .
@@ -147,20 +167,27 @@ services:
     expose:
       - "8080"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/info/status | grep -q 'UP'"]
+      test:
+        - CMD-SHELL
+        - curl -fsS http://127.0.0.1:8080/api/v1/info/status | grep -q 'UP'
       interval: 30s
       timeout: 15s
       retries: 5
       start_period: 120s
     networks:
       - stirling-private
-    logging: *default-logging
-
-  # Optional CPU-only local inference. This profile is intentionally off by default;
-  # enable only after a live PostAI host capacity/preflight review.
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=stirling-pdf
   ollama:
     image: ollama/ollama:0.40.22
-    profiles: ["ollama"]
     restart: unless-stopped
     init: true
     cpus: ${OLLAMA_CPU_LIMIT:-2.0}
@@ -174,10 +201,11 @@ services:
       - postai_ollama:/root/.ollama
     expose:
       - "11434"
-    # This checks the real Ollama API process from inside the container; there is
-    # intentionally no host-published port and no unconditional web dependency.
     healthcheck:
-      test: ["CMD", "ollama", "ps"]
+      test:
+        - CMD
+        - ollama
+        - ps
       interval: 30s
       timeout: 10s
       retries: 3
@@ -185,48 +213,69 @@ services:
     networks:
       - postai-internal
       - ollama-egress
-    logging: *default-logging
-
-  # Optional NetBird client so that this deployment can reach an Ollama on another
-  # server. Off unless COMPOSE_PROFILES contains "netbird"; see docs/netbird-client.md.
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=ollama
   netbird:
     image: netbirdio/netbird:0.85.2
-    profiles: ["netbird"]
+    profiles:
+      - netbird
     restart: unless-stopped
-    cap_add: [NET_ADMIN, NET_RAW, BPF]
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - BPF
     devices:
       - /dev/net/tun:/dev/net/tun
     environment:
-      # Never use ${VAR:?} here: it would also break deployments without the profile.
       NB_SETUP_KEY: ${NB_SETUP_KEY:-}
       NB_MANAGEMENT_URL: ${NB_MANAGEMENT_URL:-}
       NB_HOSTNAME: ${NB_HOSTNAME:-cb-office}
-      # Outbound only: no other peer may connect to this container.
       NB_BLOCK_INBOUND: "true"
       NB_DISABLE_DNS: "true"
       NB_DISABLE_SERVER_ROUTES: "true"
     volumes:
       - postai_netbird:/var/lib/netbird
     healthcheck:
-      test: ["CMD", "netbird", "status", "--check", "ready"]
+      test:
+        - CMD
+        - netbird
+        - status
+        - --check
+        - ready
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 60s
     networks:
       postai-internal:
-        aliases: [ollama-remote]
+        aliases:
+          - ollama-remote
       netbird-egress: {}
-    logging: *default-logging
-
-  # Shares the NetBird network and forwards http://ollama-remote:11434 to the
-  # remote Ollama, so the web container itself needs no VPN and no extra rights.
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=netbird
   ollama-remote-forward:
     image: ${POSTAI_IMAGE:-postai:local}
-    profiles: ["netbird"]
+    profiles:
+      - netbird
     restart: unless-stopped
     init: true
-    network_mode: "service:netbird"
+    network_mode: service:netbird
     depends_on:
       - netbird
     environment:
@@ -244,14 +293,22 @@ services:
           upstream.on("error", (error) => { console.error("Ollama unreachable:", error.code); client.destroy(); });
           client.pipe(upstream).pipe(client);
         }).listen(Number(process.env.LISTEN_PORT || 11434));
-    logging: *default-logging
-
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=ollama-remote-forward
   migrate:
     build:
       context: .
       dockerfile: Dockerfile
       target: migrate
-    restart: "no"
+    restart: no
     depends_on:
       db:
         condition: service_healthy
@@ -260,25 +317,28 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set the PostAI-only PostgreSQL URL}
     networks:
       - postai-internal
-    logging: *default-logging
-
+    logging: *a1
+    labels:
+      - dokploy.organization.id=2wjlhGpImLNq2jshXlLTd
+      - dokploy.project.id=bglIo7IewSssM8v9bKEQ0
+      - dokploy.project=PostAI
+      - dokploy.environment.id=gvsXiO8uP-91bt5nfzQK1
+      - dokploy.environment=production
+      - dokploy.application.id=ImbcyePYVOocmtPyfSgSI
+      - dokploy.application=PostAI
+      - dokploy.service=migrate
 networks:
   postai-internal:
     internal: true
-  # Only the PostAI web process and Stirling share this private, egress-disabled network.
   stirling-private:
     internal: true
   dokploy-network:
     external: true
-  # Outbound-only (unpublished) network for the optional NetBird client.
   netbird-egress:
     driver: bridge
-  # Outbound-only (unpublished) network for Ollama registry pulls. The web app
-  # reaches Ollama through postai-internal, not through Dokploy's shared network.
   ollama-egress:
     driver: bridge
-
 volumes:
-  postai_pgdata:
-  postai_ollama:
-  postai_netbird:
+  postai_pgdata: null
+  postai_ollama: null
+  postai_netbird: null
