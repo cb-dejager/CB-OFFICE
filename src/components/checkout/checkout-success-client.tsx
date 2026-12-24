@@ -28,7 +28,7 @@ export function CheckoutSuccessCard({ outcome, demo }: { outcome: CheckoutOutcom
       const paid = outcome.status === "paid";
       return {
         icon: paid ? Mail : Clock,
-        tone: paid ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600",
+        tone: paid ? "bg-emerald-50 text-emerald-600" : "bg-brand-50 text-brand-600",
         title: t(paid ? "checkout.success.creditsTitle" : "checkout.success.pendingTitle"),
         text: paid ? t("checkout.success.creditsText", { count: outcome.credits }) : t("checkout.success.creditsPending"),
       };
@@ -45,7 +45,7 @@ export function CheckoutSuccessCard({ outcome, demo }: { outcome: CheckoutOutcom
       if (outcome.status === "pending_payment") {
         return {
           icon: Clock,
-          tone: "bg-amber-50 text-amber-600",
+          tone: "bg-brand-50 text-brand-600",
           title: t("checkout.success.pendingTitle"),
           text: t("checkout.success.pendingText"),
         };

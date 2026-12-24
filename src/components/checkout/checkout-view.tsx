@@ -126,12 +126,12 @@ export function CheckoutView({
       <PageHeader title={t("checkout.title")} description={t(simulated ? "checkout.demoSubtitle" : "checkout.subtitle")} />
 
       {unpaidOrder ? (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">
           <p className="min-w-0 flex-[1_1_260px]"><strong className="block">{t("checkout.unpaidTitle")}</strong>{t("checkout.unpaidText")}</p>
           <LinkButton href="/bestellingen" variant="outline">{t("checkout.unpaidCta")}</LinkButton>
         </div>
       ) : cancelled ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">{t("checkout.cancelled")}</div>
+        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm font-medium text-brand-800">{t("checkout.cancelled")}</div>
       ) : null}
 
       {simulated ? (
@@ -140,7 +140,7 @@ export function CheckoutView({
           {t("checkout.demoNotice")}
         </div>
       ) : !paymentsReady ? (
-        <div role="alert" className="flex items-start gap-3 rounded-[1.2rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-950">
+        <div role="alert" className="flex items-start gap-3 rounded-[1.2rem] border border-brand-200 bg-brand-50 px-5 py-4 text-sm leading-relaxed text-brand-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p><strong className="block">{t("checkout.unavailableTitle")}</strong>{t("checkout.unavailableText")}</p>
         </div>

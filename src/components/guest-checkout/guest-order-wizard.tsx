@@ -343,7 +343,7 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
           {order.pageCount && <SummaryRow label={t("guestOrder.summary.pages")} value={String(order.pageCount)} />}
           {order.trackingCode && <SummaryRow label={t("guestOrder.summary.tracking")} value={order.trackingCode} />}
         </div>
-        {paymentStopped && !errorText && order.status === "pending_payment" && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{t("guestOrder.paymentStopped")}</p>}
+        {paymentStopped && !errorText && order.status === "pending_payment" && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">{t("guestOrder.paymentStopped")}</p>}
         {errorText && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{errorText}</p>}
         <div className="flex flex-wrap gap-3">
           {order.canDownload && <button type="button" onClick={() => void downloadOriginal()} className="guest-button guest-button-secondary"><FileText size={16} aria-hidden />{t("guestOrder.order.downloadOriginal")}</button>}
@@ -400,9 +400,9 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
 
             {step === 2 && draft && file && <>
               <StepHeading number="03" title={t("guestOrder.review.heading")} text={t("guestOrder.review.help")} />
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950"><strong className="block">{t("guestOrder.review.warningTitle")}</strong><p className="mt-1">{t("guestOrder.review.warning")}</p></div>
+              <div className="rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm leading-relaxed text-brand-900"><strong className="block">{t("guestOrder.review.warningTitle")}</strong><p className="mt-1">{t("guestOrder.review.warning")}</p></div>
               {statusMessage && <p role="status" className="text-sm font-medium text-emerald-800">{statusMessage}</p>}
-              {noticeText && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{noticeText}</p>}
+              {noticeText && <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm leading-relaxed text-brand-900">{noticeText}</p>}
               <OriginalPreview key={draft.id + draft.revision} file={file} onPageRendered={rememberPage} />
               <p className="text-sm text-mute">{t("guestOrder.review.pagesViewed", { viewed: viewedPages.length, total: totalPages || "–" })}</p>
               {allPagesViewed ? <label className="flex items-start gap-3 rounded-xl border border-line bg-paper p-4 text-sm leading-relaxed"><input type="checkbox" className="mt-1 size-4 accent-accent" checked={allPagesConfirmed} onChange={(event) => setAllPagesConfirmed(event.target.checked)} /><span>{t("guestOrder.review.confirmAllPages")}</span></label> : <p role="status" className="text-sm text-mute">{t("guestOrder.review.viewEveryPage")}</p>}
@@ -618,7 +618,7 @@ export function GuestOrderSuccess({ sessionId, isLoggedIn = false }: { sessionId
   return <section className="guest-card mx-auto max-w-3xl space-y-6 p-5 sm:p-8">
     <div className="flex items-start gap-3"><OrderStatusIcon status={status} /><div><p className="guest-eyebrow">{t("guestOrder.order.successEyebrow")}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">{orderStatusTitle(status, t)}</h1><p className="mt-2 max-w-2xl text-sm leading-relaxed text-mute">{order ? orderStatusDescription(status, t) : t("guestOrder.order.waiting")}</p></div></div>
     {loading && <p role="status" className="text-sm text-mute">{t("common.loading")}</p>}
-    {errorText && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{errorText}</p>}
+    {errorText && <p role="alert" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{errorText}</p>}
     {order && <div className="grid gap-3 rounded-2xl bg-canvas p-4 sm:grid-cols-2"><SummaryRow label={t("guestOrder.order.referenceLabel")} value={`#${order.id.slice(0, 8).toUpperCase()}`} /><SummaryRow label={t("guestOrder.summary.status")} value={orderStatusTitle(order.status, t)} /><SummaryRow label={t("guestOrder.summary.document")} value={order.filename ?? order.title} /><SummaryRow label={t("guestOrder.summary.total")} value={formatMoney(order.amountCents, locale)} />{order.trackingCode && <SummaryRow label={t("guestOrder.summary.tracking")} value={order.trackingCode} />}</div>}
     {downloadError && <p role="alert" className="text-sm text-rose-800">{downloadError}</p>}
     <div className="flex flex-wrap gap-3">
@@ -655,7 +655,7 @@ function OrderStatusIcon({ status }: { status: GuestOrder["status"] }) {
   const [Icon, tone] = status === "paid" || status === "sent"
     ? [CheckCircle2, "bg-emerald-50 text-emerald-700"] as const
     : status === "pending_payment"
-      ? [Clock, "bg-amber-50 text-amber-700"] as const
+      ? [Clock, "bg-brand-50 text-brand-700"] as const
       : [AlertTriangle, "bg-rose-50 text-rose-700"] as const;
   return <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${tone}`}><Icon size={23} aria-hidden /></span>;
 }

@@ -67,9 +67,9 @@ export function ReadinessNotice() {
   const isGerman = locale === "de";
 
   return (
-    <section role="status" aria-live="polite" className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-4 text-amber-950 sm:px-5">
+    <section role="status" aria-live="polite" className="mb-6 rounded-2xl border border-brand-300 bg-brand-50 px-4 py-4 text-brand-900 sm:px-5">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" aria-hidden />
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="font-bold">{isGerman ? "Einige Funktionen sind noch nicht bereit" : "Nog niet alle integraties werken"}</h2>
           <p className="mt-1 text-sm">

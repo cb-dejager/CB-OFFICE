@@ -22,7 +22,7 @@ export function AiAvailabilityNotice() {
 
   if (!unavailable) return null;
   return (
-    <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+    <div role="status" className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">
       <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
       <p>
         <strong className="block">{t("service.aiTitle")}</strong>

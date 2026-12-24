@@ -326,8 +326,8 @@ export function GuestFormTool() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
           <div className="min-w-0 space-y-6 lg:col-span-2">
             {demo ? (
-              <p className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">
-                <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+              <p className="flex items-start gap-2.5 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm leading-relaxed text-brand-800">
+                <Sparkles className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
                 {t("guest.demoBanner")}
               </p>
             ) : null}

@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Space Grotesk Variable", "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Core warm-paper & graphite surface tokens (CollaBrains design language) */
@@ -236,6 +237,7 @@
   input[type="checkbox"] { accent-color: var(--color-accent); }
   @media (max-width: 639px) {
     h1, h2, h3, p, a { overflow-wrap: anywhere; }
+    h1, h2 { font-family: var(--font-display); letter-spacing: -0.02em; }
   }
 }
 

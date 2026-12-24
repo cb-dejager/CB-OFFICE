@@ -38,7 +38,7 @@ export function NetworkStatus() {
 
   if (online !== false) return null;
   return (
-    <div role="status" aria-live="polite" className="relative z-50 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+    <div role="status" aria-live="polite" className="relative z-50 border-b border-brand-300 bg-brand-50 px-4 py-2 text-center text-sm font-semibold text-brand-900">
       {t("app.offline")}
     </div>
   );

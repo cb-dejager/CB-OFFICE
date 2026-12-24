@@ -22,13 +22,13 @@ export function InternetmarkePreview({ de, disabled }: { de: boolean; disabled: 
     } catch { setError(true); }
     finally { setBusy(false); }
   }
-  return <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-labelledby="internetmarke-preview-title">
+  return <section className="space-y-3 rounded-xl border border-brand-200 bg-brand-50 p-4" aria-labelledby="internetmarke-preview-title">
     <h3 id="internetmarke-preview-title" className="font-semibold">{de ? "DHL-Musterfrankierung" : "DHL-proefvoorbeeld frankering"}</h3>
-    <p className="text-sm text-amber-950">{de ? "Nur ein DHL-Vorschaubild ohne Adressen. Nicht freigemacht, nicht für den Versand und keine Druckfreigabe. Es wird kein Porto gekauft; Darstellung und Fenstergröße sind noch nicht geprüft." : "Alleen een DHL-proefafbeelding zonder adressen. Geen geldige frankering, niet voor verzending en geen drukgoedkeuring. Er wordt geen porto gekocht; weergave en venstermaat zijn nog niet gecontroleerd."}</p>
+    <p className="text-sm text-brand-900">{de ? "Nur ein DHL-Vorschaubild ohne Adressen. Nicht freigemacht, nicht für den Versand und keine Druckfreigabe. Es wird kein Porto gekauft; Darstellung und Fenstergröße sind noch nicht geprüft." : "Alleen een DHL-proefafbeelding zonder adressen. Geen geldige frankering, niet voor verzending en geen drukgoedkeuring. Er wordt geen porto gekocht; weergave en venstermaat zijn nog niet gecontroleerd."}</p>
     <Field label={de ? "Produktcode" : "Productcode"} htmlFor="dp-preview-product"><Input id="dp-preview-product" inputMode="numeric" type="text" maxLength={10} disabled={disabled || busy} value={productCode} onChange={(event) => { setProductCode(event.target.value); setPreview(null); setError(false); }} /></Field>
     <Button type="button" variant="secondary" disabled={disabled || busy} onClick={load}>{busy ? (de ? "Wird abgerufen…" : "Ophalen…") : (de ? "DHL-Muster abrufen" : "DHL-proefvoorbeeld ophalen")}</Button>
     {error && <p role="alert" className="text-sm text-rose-700">{de ? "Das Muster konnte nicht sicher abgerufen werden. Produktcode, Anmeldung und unterstütztes DHL-Ausgabeformat prüfen." : "Het proefvoorbeeld kon niet veilig worden opgehaald. Controleer de productcode, aanmelding en het ondersteunde DHL-uitvoerformaat."}</p>}
-    {preview && <div className="space-y-2"><p role="status" className="font-semibold text-amber-950">{de ? "MUSTER — KEINE GÜLTIGE FRANKIERUNG" : "VOORBEELD — GEEN GELDIGE FRANKERING"}</p>
+    {preview && <div className="space-y-2"><p role="status" className="font-semibold text-brand-900">{de ? "MUSTER — KEINE GÜLTIGE FRANKIERUNG" : "VOORBEELD — GEEN GELDIGE FRANKERING"}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="max-w-full border border-line bg-white" alt={de ? "DHL-Muster ohne gültige Frankierung" : "DHL-proefvoorbeeld zonder geldige frankering"} src={`data:image/png;base64,${preview}`} /></div>}
   </section>;

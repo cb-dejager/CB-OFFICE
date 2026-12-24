@@ -74,7 +74,7 @@ export function OrderOriginalPreviewModal({
       </>}
     >
       {loading && <p role="status" className="py-6 text-center text-sm text-mute">{t("common.loading")}</p>}
-      {error && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">{error}</p>}
       {file && <OriginalPreview file={file} onPageRendered={onPageRendered} />}
     </Modal>
   );

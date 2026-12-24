@@ -321,7 +321,7 @@ export function LetterDetail({ id, initialProfileId }: { id: string; initialProf
     <div className="space-y-6">
       <BackLink label={t("letters.backToList")} />
       {unresolvedPlaceholders.length > 0 ? (
-        <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-950">
+        <p role="alert" className="rounded-xl border border-brand-300 bg-brand-50 px-4 py-3 text-sm font-medium text-brand-900">
           {t("err.unfinished_template")}
         </p>
       ) : null}
@@ -331,7 +331,7 @@ export function LetterDetail({ id, initialProfileId }: { id: string; initialProf
           <div className="flex flex-wrap items-center gap-2">
             <LetterStatusBadge status={letter.status} />
             {dirty ? (
-              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
                 {t("letters.unsaved")}
               </span>
             ) : null}

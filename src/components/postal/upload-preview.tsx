@@ -271,7 +271,7 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
       {file && <section className="space-y-3 rounded-2xl border border-brand-200 bg-brand-50/60 p-5 sm:p-6">
         <h2 className="text-base font-semibold text-ink">{t("uploadPreview.orderHeading")}</h2>
         <p className="max-w-2xl text-sm leading-relaxed text-mute">{t("uploadPreview.orderText")}</p>
-        {isDemo ? <p className="text-sm text-amber-900">{t("uploadPreview.orderDemoDisabled")}</p> : <button type="button" onClick={() => void continueToGuestOrder()} disabled={guestCheckoutBusy || busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        {isDemo ? <p className="text-sm text-brand-800">{t("uploadPreview.orderDemoDisabled")}</p> : <button type="button" onClick={() => void continueToGuestOrder()} disabled={guestCheckoutBusy || busy || saving || reviewing || snapshotBusy || Boolean(opening)} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-graphite px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
           {guestCheckoutBusy ? t("uploadPreview.ordering") : t("uploadPreview.orderContinue")}<ArrowRight size={16} aria-hidden />
         </button>}
         {guestCheckoutError && <p role="alert" className="text-sm text-rose-800">{guestCheckoutError}</p>}
@@ -284,7 +284,7 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
       </section>}
       {result && <section className="space-y-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{de ? "Schritt 2: Erkannte Angaben prüfen" : "Stap 2: Controleer de gevonden gegevens"} · {result.pages} {result.pages === 1 ? (de ? "Seite" : "pagina") : (de ? "Seiten" : "pagina’s")}</h2>
-        <div className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950" role="status">
+        <div className="rounded-xl bg-brand-50 p-4 text-sm leading-relaxed text-brand-900" role="status">
           <p className="font-semibold">{de ? "Technische Vorprüfung (keine Druckfreigabe)" : "Technische voorcontrole (geen drukakkoord)"}</p>
           <p>{result.inspection.nonA4PortraitPages.length
             ? (de ? `Nicht A4-Hochformat: Seite(n) ${result.inspection.nonA4PortraitPages.join(", ")}.` : `Geen A4-staand: pagina('s) ${result.inspection.nonA4PortraitPages.join(", ")}.`)
@@ -304,7 +304,7 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
         <div className="space-y-3 rounded-xl border border-line p-4">
           <h3 className="font-semibold text-ink">{de ? "Schritt 3: Als Entwurf speichern (optional)" : "Stap 3: Opslaan als concept (optioneel)"}</h3>
           <p className="text-sm leading-relaxed text-mute">{de ? "Speichern Sie nur, wenn Sie Original-PDF und Absender- sowie Empfängeradresse in Ihrem Konto behalten möchten (höchstens fünf Dateien). Sie bleiben bis zum Löschen gespeichert; Sicherungskopien können länger bestehen." : "Sla alleen op als je de originele PDF en afzender- en ontvangeradres in je account wilt bewaren (maximaal vijf bestanden). Ze blijven staan tot je ze verwijdert; back-ups kunnen langer bestaan."}</p>
-          {isDemo && <p className="text-sm text-amber-800">{de ? "Das Demo-Konto ist gemeinsam genutzt. Speichern ist dort deaktiviert; bitte keine echten persönlichen Daten verwenden." : "Het demo-account is gedeeld. Opslaan is daar uitgeschakeld; gebruik geen echte persoonsgegevens."}</p>}
+          {isDemo && <p className="text-sm text-brand-700">{de ? "Das Demo-Konto ist gemeinsam genutzt. Speichern ist dort deaktiviert; bitte keine echten persönlichen Daten verwenden." : "Het demo-account is gedeeld. Opslaan is daar uitgeschakeld; gebruik geen echte persoonsgegevens."}</p>}
           <button type="button" onClick={saveDraft} disabled={saving || reviewing || snapshotBusy || isDemo} className="min-h-11 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? (de ? "Speichern…" : "Opslaan…") : activeDraft ? (de ? "Änderungen speichern" : "Wijzigingen opslaan") : (de ? "Als Entwurf speichern" : "Als concept opslaan")}</button>
         </div>
         {activeDraft && <div className="space-y-3 rounded-xl border border-line p-4">
@@ -316,7 +316,7 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
           {activeDraft.reviewed && addressesSaved && <p role="status" className="text-sm text-mint-deep">{de ? "Original und Adressen geprüft; keine Druckfreigabe." : "Origineel en adressen gecontroleerd; geen drukakkoord."}</p>}
         </div>}
         {activeDraft && file && <SourceSnapshots key={activeDraft.id} draftId={activeDraft.id} revision={activeDraft.revision} file={file} reviewed={activeDraft.reviewed} addressesSaved={addressesSaved} busy={busy || saving || reviewing || Boolean(opening)} de={de} onPendingChange={setSnapshotBusy} />}
-        <p className="rounded-xl bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">{de ? "Der erkannte Text ist keine fertige Druckvorlage. Layout, Bilder und Unterschriften können fehlen. Prüfen Sie immer die Originaldatei." : "De herkende tekst is geen definitieve drukproef. Opmaak, afbeeldingen en handtekeningen kunnen ontbreken. Controleer altijd het originele bestand."}</p>
+        <p className="rounded-xl bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">{de ? "Der erkannte Text ist keine fertige Druckvorlage. Layout, Bilder und Unterschriften können fehlen. Prüfen Sie immer die Originaldatei." : "De herkende tekst is geen definitieve drukproef. Opmaak, afbeeldingen en handtekeningen kunnen ontbreken. Controleer altijd het originele bestand."}</p>
       </section>}
       <section className="space-y-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{de ? "Gespeicherte Entwürfe" : "Opgeslagen concepten"}</h2>

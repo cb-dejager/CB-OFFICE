@@ -128,7 +128,7 @@ function DeadlineEditor({ request }: { request: EditorRequest }) {
                 className="rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-ink-2 transition hover:border-brand-300 aria-pressed:border-brand-200 aria-pressed:bg-brand-50 aria-pressed:text-accent-deep">{t(label)}</button>;
             })}
           </div>
-          {validDay(date) && date < today ? <p role="status" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">{t("agenda.past")}</p> : reminder && !item?.completedAt ? (
+          {validDay(date) && date < today ? <p role="status" className="rounded-xl bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-brand-800">{t("agenda.past")}</p> : reminder && !item?.completedAt ? (
             <p className="flex items-center gap-2 text-xs font-medium text-mute"><Info className="size-3.5 shrink-0" aria-hidden />
               {reminder <= today ? t("agenda.now") : t("agenda.from", { date: displayDay(reminder, locale, "long") })}
             </p>

@@ -109,7 +109,7 @@ export function MailScanner() {
           <h1 className="text-2xl font-bold">Poststation</h1>
           <Link href="/admin" className="underline">Beheer</Link>
         </div>
-        {locked && <p role="alert" className="rounded-xl bg-amber-100 p-4">Ontgrendel eerst het <Link href="/admin" className="underline">beheer</Link> en open deze pagina opnieuw.</p>}
+        {locked && <p role="alert" className="rounded-xl bg-brand-100 p-4">Ontgrendel eerst het <Link href="/admin" className="underline">beheer</Link> en open deze pagina opnieuw.</p>}
 
         <fieldset className="grid grid-cols-2 gap-2">
           <legend className="mb-1 font-semibold">Wat scan je?</legend>

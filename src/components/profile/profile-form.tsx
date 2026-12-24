@@ -31,7 +31,7 @@ export function ProfileForm() {
       <PageHeader eyebrow={t("nav.sectionMain")} title={t("prof.title")} description={t("prof.subtitle")} />
 
       {storageError ? (
-        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">
+        <div role="alert" className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm leading-relaxed text-brand-900">
           {t("prof.storageError")}
         </div>
       ) : null}
@@ -194,7 +194,7 @@ function ProfileEditor({
   return (
     <form onSubmit={submit} className="space-y-6 pb-28">
       {isSample ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">{t("prof.sampleBanner")}</div>
+        <div className="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm font-medium text-brand-800">{t("prof.sampleBanner")}</div>
       ) : null}
 
       <Card className="p-5 sm:p-6">

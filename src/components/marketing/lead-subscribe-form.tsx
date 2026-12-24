@@ -167,8 +167,8 @@ export function LeadSubscribeForm({ source = "landing" }: { source?: "landing" |
             />
           </div>
 
-          {error === "service" && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{t("marketing.signupUnavailable")}</p>}
-          {error === "generic" && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{t("marketing.signupError")}</p>}
+          {error === "service" && <p role="alert" className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-900">{t("marketing.signupUnavailable")}</p>}
+          {error === "generic" && <p role="alert" className="rounded-xl bg-brand-50 p-3 text-xs leading-relaxed text-brand-900">{t("marketing.signupError")}</p>}
 
           <Button type="submit" loading={submitting} className="w-full" size="md">
             {submitting ? t("marketing.signupWorking") : t("marketing.signupSubmit")}

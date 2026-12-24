@@ -17,8 +17,8 @@ export function CheckoutAgenda({ letterId, receipt = false }: { letterId?: strin
   if (!next) return null;
   const near = !receipt && daysUntil(today, next.dueOn) <= 3;
   return (
-    <section className={`rounded-2xl border p-4 text-left text-[13px] ${receipt ? "mt-6" : ""} ${near ? "border-amber-200 bg-amber-50/80" : "border-brand-100 bg-brand-50/60"}`} aria-label={t("nav.agenda")}>
-      <h2 className="flex items-start gap-2 font-bold text-ink"><CalendarClock className={`size-4 shrink-0 ${near ? "text-amber-700" : "text-accent"}`} aria-hidden />
+    <section className={`rounded-2xl border p-4 text-left text-[13px] ${receipt ? "mt-6" : ""} ${near ? "border-brand-200 bg-brand-50/80" : "border-brand-100 bg-brand-50/60"}`} aria-label={t("nav.agenda")}>
+      <h2 className="flex items-start gap-2 font-bold text-ink"><CalendarClock className={`size-4 shrink-0 ${near ? "text-brand-700" : "text-accent"}`} aria-hidden />
         {receipt ? t("agenda.upcoming") : t("agenda.checkoutDate", { date: displayDay(next.dueOn, locale, "long") })}
       </h2>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{t(receipt ? "agenda.afterOrder" : "agenda.delivery")}</p>

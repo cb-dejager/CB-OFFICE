@@ -226,7 +226,7 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
             <Button size="sm" variant="accent" loading={!!printing} disabled={marking || hasBundledOriginal} icon={<Printer className="size-4" aria-hidden />} onClick={() => print(checked)}>
               {checked.length > 1 ? t("admin.bundle") : t("admin.downloadPdf")}
             </Button>
-            {hasBundledOriginal ? <p className="basis-full text-xs text-amber-900">{t("admin.originalBatchBlocked")}</p> : checked.length > 1 && <p className="basis-full text-xs text-ink-2">{t("admin.bundleHelp")}</p>}
+            {hasBundledOriginal ? <p className="basis-full text-xs text-brand-800">{t("admin.originalBatchBlocked")}</p> : checked.length > 1 && <p className="basis-full text-xs text-ink-2">{t("admin.bundleHelp")}</p>}
           </div>
         )}
 

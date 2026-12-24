@@ -122,7 +122,7 @@ export function CommunicationPreferences({ disabled = false }: { disabled?: bool
       </div>
 
       {state === "error" ? (
-        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+        <p role="alert" className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900">
           {t("emailPrefs.loadError")}
         </p>
       ) : (

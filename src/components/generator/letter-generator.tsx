@@ -625,7 +625,7 @@ export function LetterGenerator({
                 </label>
               )}
               {senders.isLocalSample ? (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t("prof.sampleBanner")}</p>
+                <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-700">{t("prof.sampleBanner")}</p>
               ) : null}
             </Card>
 
@@ -654,8 +654,8 @@ export function LetterGenerator({
       ) : (
         <div className="space-y-6">
           {demo ? (
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
               {t("gen.demoBanner")}
             </div>
           ) : null}
