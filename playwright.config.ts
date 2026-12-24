@@ -1,4 +1,3 @@
-import { totalmem } from "node:os";
 import { defineConfig } from "@playwright/test";
 import { testDatabaseUrl } from "./tests/global-setup";
 
@@ -25,12 +24,6 @@ process.env.SMTP_HOST = "";
 process.env.SMTP_USER = "";
 process.env.SMTP_PASS = "";
 
-// The dev server compiles every route during a run and restarts itself when its heap
-// fills up, which fails requests in flight (ECONNRESET / ERR_CONNECTION_REFUSED).
-// Give it more room where the machine can afford it; keep the restart as a safety net.
-const totalMemoryMb = Math.floor(totalmem() / 1024 / 1024);
-const devServerHeap = totalMemoryMb >= 12_000 ? `--max-old-space-size=${Math.floor(totalMemoryMb * 0.7)}` : "";
-
 export default defineConfig({
   testDir: "./tests",
   testMatch: "**/*.spec.ts",
@@ -40,7 +33,7 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
-  // Only for the server restart described above; a retried test is reported as flaky.
+  // The dev server can restart mid-run; a retried test is reported as flaky.
   retries: process.env.CI ? 2 : 0,
   // In CI also emit GitHub annotations so a failed run names the failing test
   // in the check-run annotations, not only in the (large) raw log.
@@ -70,7 +63,6 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NODE_ENV: "development",
-      ...(devServerHeap ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} ${devServerHeap}`.trim() } : {}),
       DATABASE_URL: testDbUrl,
       STRIPE_SECRET_KEY: runLocalStripeWebhookE2E ? localStripeTestKey : "",
       STRIPE_WEBHOOK_SECRET: runLocalStripeWebhookE2E ? localStripeWebhookSecret : "",
