@@ -221,7 +221,7 @@ export function Card({
 }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
   return (
     <div
-      className={`rounded-[1.4rem] border border-line bg-white shadow-[0_18px_46px_-36px_#16151a38] ${className}`}
+      className={`app-card rounded-[1.4rem] border border-line bg-white shadow-[0_18px_46px_-36px_#16151a38] ${className}`}
       {...props}
     >
       {children}

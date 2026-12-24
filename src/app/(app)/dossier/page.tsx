@@ -17,10 +17,10 @@ export default async function DossierPage() {
   return (
     <section className="space-y-6">
       <PageHeader title="Account" description={de ? "Ihre Daten, Adressen und Einstellungen." : "Je gegevens, adressen en instellingen."} actions={<AccountLogout />} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="cb-card divide-y divide-line px-4 sm:px-5">
         {entries.map(({ href, title, desc, icon: Icon }) => (
-          <Link key={href} href={href} className="group flex items-center gap-4 rounded-[1.4rem] border border-line bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-accent"><Icon size={21} aria-hidden /></span>
+          <Link key={href} href={href} className="group flex items-center gap-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-deep"><Icon size={21} aria-hidden /></span>
             <span className="min-w-0 flex-1"><span className="block font-bold text-ink">{title}</span><span className="mt-1 block text-sm leading-5 text-mute">{desc}</span></span>
             <ArrowRight className="size-4 text-faint group-hover:text-accent" aria-hidden />
           </Link>

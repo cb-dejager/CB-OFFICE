@@ -33,6 +33,8 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
+  // The dev server can restart mid-run; a retried test is reported as flaky.
+  retries: process.env.CI ? 2 : 0,
   // In CI also emit GitHub annotations so a failed run names the failing test
   // in the check-run annotations, not only in the (large) raw log.
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
