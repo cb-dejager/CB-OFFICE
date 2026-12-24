@@ -183,6 +183,13 @@
       "when": 1798061104821,
       "tag": "0025_mail_scan_events_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798126672217,
+      "tag": "0026_pale_felicia_hardy",
+      "breakpoints": true
     }
   ]
 }

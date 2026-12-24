@@ -1,6 +1,6 @@
 import { brandEmailHtml } from "@/lib/email-brand";
 
-export type CommunicationEmailKind = "welcome" | "shipment_sent" | "marketing_confirmation" | "tips" | "campaign";
+export type CommunicationEmailKind = "welcome" | "shipment_sent" | "shipment_status" | "marketing_confirmation" | "tips" | "campaign";
 export type EmailLocale = "nl" | "de";
 export type MarketingTopic = "tips" | "campaign";
 
@@ -66,6 +66,54 @@ export function buildWelcomeEmail(input: {
   const note = locale === "de"
     ? "Einmalige Service-E-Mail zu Ihrem neuen Konto. Dies ist kein Newsletter."
     : "Eenmalig servicebericht over je nieuwe account. Dit is geen nieuwsbrief.";
+  const text = [title, ...paragraphs, actionUrl ? `${action}: ${actionUrl}` : "", note].filter(Boolean).join("\n\n");
+
+  return {
+    subject: `PostAI — ${title}`,
+    text,
+    html: brandEmailHtml({
+      title,
+      paragraphs,
+      note,
+      locale,
+      action: actionUrl ? { label: action, href: actionUrl } : undefined,
+    }),
+  };
+}
+
+export function buildShipmentStatusUpdateEmail(input: {
+  locale: EmailLocale;
+  orderId: string;
+  trackingCode?: string | null;
+  statusLabel?: string | null;
+  orderTitle?: string | null;
+}): CommunicationEmailMessage {
+  const locale = input.locale === "de" ? "de" : "nl";
+  const reference = cleanText(input.orderId).slice(0, 8).toUpperCase();
+  const trackingCode = cleanText(input.trackingCode);
+  const status = cleanText(input.statusLabel) || (locale === "de" ? "Status aktualisiert" : "Status bijgewerkt");
+  const orderTitle = cleanText(input.orderTitle);
+  const title = locale === "de"
+    ? "Neuer Sendungsstatus für Ihre Briefbestellung"
+    : "Nieuwe verzendstatus voor je briefbestelling";
+  const paragraphs = (locale === "de"
+    ? [
+        `Der Versandstatus Ihrer Bestellung mit der Referenz #${reference} hat sich geändert: ${status}.`,
+        orderTitle ? `Brief: ${orderTitle}.` : "",
+        trackingCode ? `Sendungsnummer: ${trackingCode}.` : "",
+        "Sie können Ihre E-Mail-Einstellung für Versandupdates jederzeit in Ihrem Konto ändern.",
+      ]
+    : [
+        `De verzendstatus van je bestelling met referentie #${reference} is bijgewerkt: ${status}.`,
+        orderTitle ? `Brief: ${orderTitle}.` : "",
+        trackingCode ? `Track & trace-code: ${trackingCode}.` : "",
+        "Je kunt e-mailupdates over verzending op elk moment aanpassen in je account.",
+      ]).filter(Boolean);
+  const action = locale === "de" ? "E-Mail-Einstellungen öffnen" : "E-mailvoorkeuren beheren";
+  const actionUrl = buildPublicAppLink("/profiel");
+  const note = locale === "de"
+    ? "Service-E-Mail zu einer von Ihnen aufgegebenen Bestellung."
+    : "Servicebericht over een door jou geplaatste bestelling.";
   const text = [title, ...paragraphs, actionUrl ? `${action}: ${actionUrl}` : "", note].filter(Boolean).join("\n\n");
 
   return {

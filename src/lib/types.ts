@@ -226,12 +226,24 @@ export interface SystemSettingsDto {
 }
 
 /** In-app notification feed entry. Only the kind plus payload are stored. */
-export type NotificationKind = "order_paid" | "order_sent";
+export type NotificationKind = "order_paid" | "order_sent" | "shipment_status";
+
+/** Normalized carrier status for a sent shipment (Deutsche Post). */
+export type ShipmentStatus =
+  | "unknown"
+  | "accepted"
+  | "in_transit"
+  | "out_for_delivery"
+  | "delivered"
+  | "returned"
+  | "exception";
 
 export interface NotificationPayload {
   title?: string;
   orderId?: string;
   trackingCode?: string | null;
+  status?: ShipmentStatus | null;
+  statusLabel?: string | null;
   amountCents?: number;
 }
 

@@ -2,6 +2,7 @@ const baseUrl = (process.env.EMAIL_WORKER_URL || process.env.ORDER_CONFIRMATION_
 const endpoints = [
   { path: "/api/cron/order-confirmations", label: "order confirmation" },
   { path: "/api/cron/communications", label: "account/shipment/marketing communication" },
+  { path: "/api/cron/shipment-tracking", label: "Deutsche Post shipment tracking" },
 ];
 const secret = process.env.CRON_SECRET?.trim();
 const pollIntervalMs = 30_000;

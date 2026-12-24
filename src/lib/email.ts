@@ -11,6 +11,7 @@ import {
   buildCampaignEmail,
   buildMarketingConfirmationEmail,
   buildShipmentStatusEmail,
+  buildShipmentStatusUpdateEmail,
   buildTipsEmail,
   buildWelcomeEmail,
   type CommunicationEmailKind,
@@ -132,6 +133,8 @@ export async function sendCommunicationEmail(input: {
   name?: string | null;
   orderId?: string;
   trackingCode?: string | null;
+  statusLabel?: string | null;
+  orderTitle?: string | null;
   confirmationUrl?: string;
   topics?: MarketingTopic[];
   unsubscribeUrl?: string;
@@ -155,6 +158,16 @@ export async function sendCommunicationEmail(input: {
     case "shipment_sent":
       if (!input.orderId) throw new Error("communication_email_payload_invalid");
       message = buildShipmentStatusEmail({ locale: input.locale, orderId: input.orderId, trackingCode: input.trackingCode });
+      break;
+    case "shipment_status":
+      if (!input.orderId) throw new Error("communication_email_payload_invalid");
+      message = buildShipmentStatusUpdateEmail({
+        locale: input.locale,
+        orderId: input.orderId,
+        trackingCode: input.trackingCode,
+        statusLabel: input.statusLabel,
+        orderTitle: input.orderTitle,
+      });
       break;
     case "marketing_confirmation":
       if (!input.confirmationUrl || !input.topics?.length) throw new Error("communication_email_payload_invalid");

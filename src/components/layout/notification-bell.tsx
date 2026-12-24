@@ -96,6 +96,16 @@ export function NotificationBell({ className = "" }: { className?: string }) {
   }
 
   function copy(item: NotificationDto): { title: string; text: string } {
+    if (item.kind === "shipment_status") {
+      const code = item.payload.trackingCode;
+      const status = item.payload.statusLabel ?? "";
+      return {
+        title: t("notif.shipmentStatus", { title: item.payload.title ?? "" }),
+        text: status && code
+          ? t("notif.shipmentStatusText", { status, code })
+          : status || (code ? t("notif.orderSentText", { code }) : t("notif.orderSentNoCode")),
+      };
+    }
     const title = t(item.kind === "order_paid" ? "notif.orderPaid" : "notif.orderSent", {
       title: item.payload.title ?? "",
     });
@@ -167,7 +177,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
               </li>
             ) : (
               items.map((item) => {
-                const Icon = item.kind === "order_sent" ? Send : Package;
+                const Icon = item.kind === "order_sent" || item.kind === "shipment_status" ? Send : Package;
                 const { title, text } = copy(item);
                 return (
                   <li key={item.id} className={`px-4 py-3 ${item.readAt ? "" : "bg-[#f5f3ff]/60"}`}>

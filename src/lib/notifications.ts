@@ -41,7 +41,7 @@ export async function listNotifications(
   return {
     items: rows.map((row) => ({
       id: row.id,
-      kind: row.kind === "order_sent" ? "order_sent" : "order_paid",
+      kind: row.kind === "order_sent" || row.kind === "shipment_status" ? row.kind : "order_paid",
       payload: (row.payload ?? {}) as NotificationPayload,
       readAt: row.readAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),

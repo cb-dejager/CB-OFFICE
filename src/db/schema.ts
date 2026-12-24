@@ -297,6 +297,10 @@ export const orders = pgTable(
     /** Immutable copy of sender, recipient and letter text at the moment of purchase. */
     snapshot: jsonb("snapshot").$type<OrderSnapshot>().notNull(),
     trackingCode: varchar("tracking_code", { length: 60 }),
+    /** Last known normalized carrier status (Deutsche Post), updated by the tracking poll. */
+    trackingStatus: varchar("tracking_status", { length: 40 }),
+    trackingStatusAt: timestamp("tracking_status_at", { withTimezone: true }),
+    lastTrackedAt: timestamp("last_tracked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -391,6 +395,9 @@ export const marketingCampaigns = pgTable(
 
 export type CommunicationEmailPayload = {
   trackingCode?: string | null;
+  status?: string | null;
+  statusLabel?: string | null;
+  orderTitle?: string | null;
   confirmationRevision?: number;
 };
 
@@ -400,7 +407,7 @@ export const communicationEmailOutbox = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     eventKey: varchar("event_key", { length: 200 }).notNull().unique(),
-    kind: varchar("kind", { length: 32 }).$type<"welcome" | "shipment_sent" | "marketing_confirmation" | "tips" | "campaign">().notNull(),
+    kind: varchar("kind", { length: 32 }).$type<"welcome" | "shipment_sent" | "shipment_status" | "marketing_confirmation" | "tips" | "campaign">().notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     orderId: uuid("order_id").references(() => orders.id, { onDelete: "cascade" }),
     leadId: uuid("lead_id").references(() => emailLeads.id, { onDelete: "cascade" }),
@@ -423,7 +430,7 @@ export const communicationEmailOutbox = pgTable(
     index("communication_email_outbox_lead_idx").on(table.leadId),
     index("communication_email_outbox_campaign_idx").on(table.campaignId),
     check("communication_email_outbox_locale_check", sql`${table.locale} IN ('nl', 'de')`),
-    check("communication_email_outbox_kind_check", sql`${table.kind} IN ('welcome', 'shipment_sent', 'marketing_confirmation', 'tips', 'campaign')`),
+    check("communication_email_outbox_kind_check", sql`${table.kind} IN ('welcome', 'shipment_sent', 'shipment_status', 'marketing_confirmation', 'tips', 'campaign')`),
     check("communication_email_outbox_status_check", sql`${table.status} IN ('pending', 'sending', 'sent', 'skipped')`),
     check("communication_email_outbox_attempts_check", sql`${table.attempts} >= 0`),
     check("communication_email_outbox_lease_check", sql`(
@@ -852,3 +859,20 @@ export const mailScanEvents = pgTable("mail_scan_events", {
   scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull().defaultNow(),
   idempotencyKey: varchar("idempotency_key", { length: 100 }).notNull().unique(),
 }, (table) => [index("mail_scan_events_item_idx").on(table.mailItemId, table.scannedAt)]);
+
+/** Append-only log of carrier tracking updates for sent orders. */
+export const shipmentTrackingEvents = pgTable("shipment_tracking_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+  trackingCode: varchar("tracking_code", { length: 60 }).notNull(),
+  status: varchar("status", { length: 40 }).notNull(),
+  rawStatus: varchar("raw_status", { length: 120 }).notNull(),
+  detail: varchar("detail", { length: 400 }),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Carrier status + moment make inserts idempotent across polls. */
+  eventKey: varchar("event_key", { length: 200 }).notNull().unique(),
+}, (table) => [
+  index("shipment_tracking_events_order_idx").on(table.orderId, table.occurredAt),
+  check("shipment_tracking_events_status_check", sql`${table.status} IN ('unknown','accepted','in_transit','out_for_delivery','delivered','returned','exception')`),
+]);

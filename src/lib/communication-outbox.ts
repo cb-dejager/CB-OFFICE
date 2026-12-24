@@ -21,6 +21,8 @@ type DeliveryPlan =
       name?: string | null;
       orderId?: string;
       trackingCode?: string | null;
+      statusLabel?: string | null;
+      orderTitle?: string | null;
       confirmationUrl?: string;
       topics?: MarketingTopic[];
       unsubscribeUrl?: string;
@@ -94,6 +96,34 @@ async function prepareDelivery(input: {
       .from(users).where(eq(users.id, input.userId)).limit(1);
     if (!account || !isDeliverableEmail(account.email)) return { ready: false, reason: "recipient_unavailable" };
     return { ready: true, to: account.email.trim(), locale: input.locale, name: account.name };
+  }
+
+  if (input.kind === "shipment_status") {
+    if (!input.orderId) return { ready: false, reason: "order_unavailable" };
+    const [row] = await db.select({
+      id: orders.id,
+      status: orders.status,
+      userId: orders.userId,
+      trackingCode: orders.trackingCode,
+      snapshot: orders.snapshot,
+      accountEmail: users.email,
+      shipmentStatusEmailsEnabled: users.shipmentStatusEmailsEnabled,
+    }).from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(eq(orders.id, input.orderId)).limit(1);
+    if (!row || row.status !== "sent") return { ready: false, reason: "order_not_sent" };
+    if (row.userId && row.shipmentStatusEmailsEnabled !== true) return { ready: false, reason: "preference_disabled" };
+    const recipient = row.userId ? row.accountEmail : row.snapshot.sender.email;
+    if (!isDeliverableEmail(recipient)) return { ready: false, reason: "recipient_unavailable" };
+    return {
+      ready: true,
+      to: recipient.trim(),
+      locale: input.locale,
+      orderId: row.id,
+      trackingCode: row.trackingCode,
+      statusLabel: input.payload.statusLabel ?? null,
+      orderTitle: input.payload.orderTitle ?? null,
+    };
   }
 
   if (input.kind === "shipment_sent") {
@@ -320,6 +350,8 @@ export async function processPendingCommunicationEmails(options: { limit?: numbe
         name: plan.name,
         orderId: plan.orderId,
         trackingCode: plan.trackingCode,
+        statusLabel: plan.statusLabel,
+        orderTitle: plan.orderTitle,
         confirmationUrl: plan.confirmationUrl,
         topics: plan.topics,
         unsubscribeUrl: plan.unsubscribeUrl,

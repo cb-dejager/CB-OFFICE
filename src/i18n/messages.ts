@@ -1850,6 +1850,14 @@ export const messages = {
     de: "Ihr Brief wurde an PostNL oder Deutsche Post übergeben.",
   },
   "notif.viewOrders": { nl: "Bekijk verzendingen", de: "Sendungen ansehen" },
+  "notif.shipmentStatus": {
+    nl: "Verzendstatus bijgewerkt · {title}",
+    de: "Sendungsstatus aktualisiert · {title}",
+  },
+  "notif.shipmentStatusText": {
+    nl: "{status} · {code}",
+    de: "{status} · {code}",
+  },
   "err.demo_account_protected": {
     nl: "Het demo-account kan niet worden verwijderd.",
     de: "Das Demo-Konto kann nicht gelöscht werden.",
