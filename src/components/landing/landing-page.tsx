@@ -11,7 +11,6 @@ import {
   CreditCard,
   Globe2,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import type { MessageKey } from "@/i18n/messages";
@@ -19,7 +18,6 @@ import { FlagPair } from "@/components/ui/flags";
 import { BrandMark, usePublicSession } from "@/components/layout/marketing-shell";
 import { AgendaExample } from "./agenda-example";
 import { DemoAction } from "./post-hero";
-import { GuestOrderWizard } from "@/components/guest-checkout/guest-order-wizard";
 import { LeadSubscribeForm } from "@/components/marketing/lead-subscribe-form";
 import { PRO_PRICE_CENTS, SHIPPING_PRICES_CENTS, formatMoney } from "@/lib/pricing";
 
@@ -81,12 +79,24 @@ export function LandingPage() {
 
   return (
     <>
-      <GuestOrderWizard isLoggedIn={signedIn} />
-      <section className="wrap pb-8 sm:pb-12" aria-label={t("landing.heroSubtitle")}>
-        <div className="guest-flow-alternate-links">
-          <Link href={signedIn ? "/start" : "/gratis"} className="guest-flow-alternate-link"><Sparkles className="size-4" aria-hidden />{t("landing.flowAlternativeFree")}</Link>
-          <Link href="/start" className="guest-flow-alternate-link"><Briefcase className="size-4" aria-hidden />{t("landing.flowAlternativeAccount")}</Link>
-          <Link href="/juridisch#voorwaarden" className="guest-flow-alternate-link"><ShieldCheck className="size-4" aria-hidden />{t("footer.terms")}</Link>
+      <section id="hoe-het-werkt" className="wrap pb-10 pt-6 sm:pb-16" aria-labelledby="post-title">
+        <div className="panel-dark flex flex-col gap-8 p-6 sm:p-12 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl">
+            <h1 id="post-title" className="text-balance text-[clamp(2rem,5vw,3.25rem)] font-bold leading-[1.08] tracking-[-0.04em]">
+              {t("landing.heroTitle")}
+            </h1>
+            <p className="mt-4 text-pretty text-base leading-relaxed text-white/75">{t("landing.heroSubtitle")}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href="/start" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-deep">
+                {t("landing.ctaPrimary")}
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+              <Link href="/bestellen" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/25 px-6 text-sm font-semibold text-white transition hover:bg-white/10">
+                {t("nav.readyPdf")}
+              </Link>
+            </div>
+          </div>
+          <Image src="/logo/collabrains-partner-api-icon-512.png" alt="" width={220} height={220} priority className="hidden shrink-0 rounded-3xl lg:block" />
         </div>
       </section>
       <AgendaExample />
