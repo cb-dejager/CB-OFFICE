@@ -51,6 +51,8 @@ services:
         condition: service_completed_successfully
       stirling-pdf:
         condition: service_healthy
+    volumes:
+      - /opt/postai-secrets/paperless-upload-token:/run/postai-secrets/paperless-upload-token:ro
     environment:
       NODE_ENV: production
       PORT: "3000"
@@ -63,6 +65,8 @@ services:
       PAPERLESS_URL: ${PAPERLESS_URL:-}
       PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
       PAPERLESS_POST_ID_FIELD: ${PAPERLESS_POST_ID_FIELD:-}
+      PAPERLESS_UPLOAD_URL: https://paperless.collabrains.nl
+      PAPERLESS_UPLOAD_TOKEN_FILE: /run/postai-secrets/paperless-upload-token
       POSTAI_SETTINGS_ENCRYPTION_KEY: ${POSTAI_SETTINGS_ENCRYPTION_KEY:?Set a stable 32-byte hex encryption key}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}

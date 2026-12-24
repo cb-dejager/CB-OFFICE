@@ -7,6 +7,7 @@ import { formatLetterDate } from "@/lib/format";
 import { ProviderNotConfiguredError } from "@/lib/provider-errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { OllamaBusyError, OllamaDocumentError } from "@/lib/ollama";
+import { archiveUploadSafely } from "@/lib/paperless/upload";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -94,10 +95,11 @@ export async function POST(req: Request) {
     .safeParse(parseJsonField(form.get("contact")));
   const contact = contactResult.success ? (contactResult.data ?? null) : null;
 
+  const buffer = Buffer.from(await file.arrayBuffer());
   try {
     const { letter, demo, deadlineHint } = await generateLetterFromDocument({
       document: {
-        buffer: Buffer.from(await file.arrayBuffer()),
+        buffer,
         mimeType,
         fileName: file.name || "document",
       },
@@ -108,6 +110,12 @@ export async function POST(req: Request) {
       demoAccount: user.email === "demo@postai.app",
       locale: form.get("locale") === "de" ? "de" : "nl",
     });
+
+    // Store the original in Paperless (OCR runs there). Never blocks the response.
+    void archiveUploadSafely(
+      { buffer, fileName: file.name || "document", mimeType },
+      `PostAI upload ${file.name || "document"} ${new Date().toISOString().slice(0, 10)}`,
+    );
 
     // Preserve the original response shape for clients which have not opted in.
     return NextResponse.json(
