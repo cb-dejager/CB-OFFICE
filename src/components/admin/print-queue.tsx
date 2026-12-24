@@ -18,6 +18,7 @@ import { orderSnapshotToPrintableLetter } from "@/lib/letters/layout";
 import { createPrintRun } from "@/lib/pdf/din5008-pdf";
 import { createFormPrintRun, orderSnapshotToPrintableForm } from "@/lib/pdf/form-pdf";
 import { carrierLabelKey, formatMoney } from "@/lib/pricing";
+import { ShipmentTrackingBadge } from "@/components/status-badges";
 import type { AdminOrderDto, Country } from "@/lib/types";
 
 type Filter = "paid" | "sent" | "all";
@@ -290,6 +291,12 @@ export function PrintQueue({ initialOrders, onExpire }: { initialOrders: AdminOr
                       <Badge tone={paid ? "brand" : "success"}><Check className="size-3" aria-hidden />{t(paid ? "admin.paid" : "admin.filterSent")}</Badge>
                       <p className="mt-1.5 text-xs text-mute">{formatDateTime(paid ? order.paidAt : order.sentAt, locale)}</p>
                       {order.trackingCode ? <p className="mt-1 break-all font-mono text-[11px]">{order.trackingCode}</p> : null}
+                      {order.trackingStatus ? (
+                        <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <ShipmentTrackingBadge status={order.trackingStatus} />
+                          {order.trackingStatusAt ? <span className="text-[10.5px] text-mute">{formatDateTime(order.trackingStatusAt, locale)}</span> : null}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="col-span-full lg:py-4 lg:pr-5">
                       <div className="flex flex-wrap items-center gap-1.5 max-lg:border-t max-lg:border-line max-lg:pt-3 lg:justify-end">

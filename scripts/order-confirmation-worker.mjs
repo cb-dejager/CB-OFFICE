@@ -50,7 +50,11 @@ async function poll(endpoint) {
       return;
     }
     const result = await response.json().catch(() => null);
-    if (result && typeof result.sent === "number" && result.sent > 0) {
+    if (endpoint.path === "/api/cron/shipment-tracking") {
+      if (result && typeof result.checked === "number" && result.checked > 0) {
+        console.info(`[email-worker] shipment tracking: checked ${result.checked}, updated ${result.updated ?? 0}, notified ${result.notified ?? 0}, skipped ${result.skipped ?? 0}`);
+      }
+    } else if (result && typeof result.sent === "number" && result.sent > 0) {
       console.info(`[email-worker] marked ${result.sent} ${endpoint.label} email(s) sent`);
     }
   } catch (error) {
