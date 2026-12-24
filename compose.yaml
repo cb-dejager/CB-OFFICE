@@ -90,6 +90,7 @@ services:
       - postai-internal
       - dokploy-network
       - stirling-private
+      - default
     healthcheck:
       test:
         - CMD
@@ -111,6 +112,8 @@ services:
       traefik.http.routers.postai.rule: Host(`${POSTAI_DOMAIN:?Set POSTAI_DOMAIN}`)
       traefik.http.routers.postai.entrypoints: websecure
       traefik.http.routers.postai.tls: "true"
+      traefik.http.routers.postai.service: postai
+      traefik.http.routers.postai-http.service: postai
       traefik.http.routers.postai.tls.certresolver: letsencrypt
       traefik.http.services.postai.loadbalancer.server.port: "3000"
       dokploy.organization.id: 2wjlhGpImLNq2jshXlLTd
@@ -121,6 +124,16 @@ services:
       dokploy.application.id: ImbcyePYVOocmtPyfSgSI
       dokploy.application: PostAI
       dokploy.service: web
+      traefik.http.routers.postai-mxjgsq-28-web.rule: Host(`office.collabrains.nl`)
+      traefik.http.routers.postai-mxjgsq-28-web.entrypoints: web
+      traefik.http.services.postai-mxjgsq-28-web.loadbalancer.server.port: "3000"
+      traefik.http.routers.postai-mxjgsq-28-web.service: postai-mxjgsq-28-web
+      traefik.http.routers.postai-mxjgsq-28-web.middlewares: redirect-to-https@file
+      traefik.http.routers.postai-mxjgsq-28-websecure.rule: Host(`office.collabrains.nl`)
+      traefik.http.routers.postai-mxjgsq-28-websecure.entrypoints: websecure
+      traefik.http.services.postai-mxjgsq-28-websecure.loadbalancer.server.port: "3000"
+      traefik.http.routers.postai-mxjgsq-28-websecure.service: postai-mxjgsq-28-websecure
+      traefik.http.routers.postai-mxjgsq-28-websecure.tls.certresolver: letsencrypt
     logging: *a1
   order-confirmation-worker:
     image: ${POSTAI_IMAGE:-postai:local}
