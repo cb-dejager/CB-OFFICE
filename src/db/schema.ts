@@ -440,6 +440,7 @@ export const communicationEmailOutbox = pgTable(
     check("communication_email_outbox_scope_check", sql`(
       (${table.kind} = 'welcome' AND ${table.userId} IS NOT NULL AND ${table.orderId} IS NULL AND ${table.leadId} IS NULL AND ${table.campaignId} IS NULL)
       OR (${table.kind} = 'shipment_sent' AND ${table.orderId} IS NOT NULL AND ${table.leadId} IS NULL AND ${table.campaignId} IS NULL)
+      OR (${table.kind} = 'shipment_status' AND ${table.orderId} IS NOT NULL AND ${table.leadId} IS NULL AND ${table.campaignId} IS NULL)
       OR (${table.kind} = 'marketing_confirmation' AND ${table.userId} IS NULL AND ${table.orderId} IS NULL AND ${table.leadId} IS NOT NULL AND ${table.campaignId} IS NULL)
       OR (${table.kind} = 'tips' AND ${table.orderId} IS NULL AND ${table.campaignId} IS NULL AND ((${table.userId} IS NOT NULL AND ${table.leadId} IS NULL) OR (${table.userId} IS NULL AND ${table.leadId} IS NOT NULL)))
       OR (${table.kind} = 'campaign' AND ${table.orderId} IS NULL AND ${table.campaignId} IS NOT NULL AND ((${table.userId} IS NOT NULL AND ${table.leadId} IS NULL) OR (${table.userId} IS NULL AND ${table.leadId} IS NOT NULL)))
