@@ -40,12 +40,10 @@ export function BrandMark({
 }
 
 const nav = [
-  { href: "/bestellen", label: "nav.readyPdf" },
-  { href: "/#hoe-het-werkt", label: "nav.howItWorks" },
-  { href: "/#termijnen", label: "nav.deadlines" },
-  { href: "/#voor-wie", label: "nav.forWhom" },
-  { href: "/gratis", label: "nav.freeTool" },
-  { href: "/#prijzen", label: "nav.pricing" },
+  { href: "/#hoe-het-werkt", label: "home.navHow" },
+  { href: "/#prijzen", label: "home.navPrices" },
+  { href: "/#ervaringen", label: "home.navExperiences" },
+  { href: "/#faq", label: "home.navFaq" },
 ] as const;
 
 export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; isLoggedIn: boolean }) {
@@ -145,7 +143,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             <div className="flex flex-col items-start justify-between gap-6 border-b border-line pb-7 md:flex-row md:items-center">
               <div className="space-y-3">
                 <Link className="inline-flex" href="/"><BrandMark /></Link>
-                <p className="max-w-md text-sm leading-relaxed text-mute">{t("landing.heroSubtitle")}</p>
+                <p className="max-w-md text-sm leading-relaxed text-mute">{t("home.heroText")}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="chip"><FlagPair size="xs" /> · DIN 5008</span>
