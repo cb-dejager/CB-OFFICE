@@ -20,11 +20,24 @@ export function checkAdminPassword(input: string): boolean {
   return timingSafeEqual(digest(input), digest(expected));
 }
 
-/** A new, revocable random token per login. Password rotation invalidates all prior ids. */
+/**
+ * Keying material for revocable admin session hashes. Uses `ADMIN_PASSWORD` when
+ * configured, or derives a key from `POSTAI_SETTINGS_ENCRYPTION_KEY` when Authentik
+ * admin-group login replaces the shared password.
+ */
+function adminSessionSecret(): string | null {
+  if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+  if (process.env.AUTHENTIK_URL && process.env.AUTHENTIK_ADMIN_GROUP && process.env.POSTAI_SETTINGS_ENCRYPTION_KEY) {
+    return `authentik:${process.env.POSTAI_SETTINGS_ENCRYPTION_KEY}`;
+  }
+  return null;
+}
+
+/** A new, revocable random token per login. Secret rotation invalidates all prior ids. */
 function sessionId(token: string | undefined): string | null {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password || !token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  return createHmac("sha256", password).update(`admin:v2:${token}`).digest("hex");
+  const secret = adminSessionSecret();
+  if (!secret || !token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  return createHmac("sha256", secret).update(`admin:v2:${token}`).digest("hex");
 }
 
 export async function createAdminSession(req: Request) {

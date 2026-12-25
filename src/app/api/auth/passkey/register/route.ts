@@ -1,5 +1,5 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { db } from "@/db";
@@ -13,8 +13,9 @@ import {
   verifyRegistration,
 } from "@/lib/auth/passkey";
 import { createSession, getCurrentUser } from "@/lib/auth/session";
+import { recordActivity } from "@/lib/audit";
+import { clientIp, rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 import { ensureDemoData } from "@/lib/seed";
-import { randomBytes } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,12 @@ const registerSchema = z.object({
 /**
  * POST /api/auth/passkey/register — verifies the attestation, then either
  * attaches the credential to the signed-in account or creates a brand-new
- * account (the sign-up overlay flow) and issues a session.
+ * account (passkey-only sign-up) and issues a session.
  */
 export async function POST(req: Request) {
+  const limited = rateLimit(`passkey-reg:${clientIp(req)}`, 20, 60_000);
+  if (!limited.allowed) return rateLimitedResponse(limited, "rate_limited");
+
   const parsed = await parseBody(req, registerSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -50,19 +54,25 @@ export async function POST(req: Request) {
 
   const sessionUser = await getCurrentUser();
   if (sessionUser) {
-    await db.insert(webauthnCredentials).values({
-      id: verified.credentialId,
-      userId: sessionUser.id,
-      publicKey: verified.publicKey,
-      counter: verified.counter,
-      transports: verified.transports,
-    }).onConflictDoNothing();
-    const res = NextResponse.json({ ok: true, mode: "add" as const });
-    clearPasskeyChallenge(res);
+    await db
+      .insert(webauthnCredentials)
+      .values({
+        id: verified.credentialId,
+        userId: sessionUser.id,
+        publicKey: verified.publicKey,
+        counter: verified.counter,
+        transports: verified.transports,
+      })
+      .onConflictDoNothing();
+    const res = NextResponse.json(
+      { ok: true, mode: "add" as const },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    await clearPasskeyChallenge(res, req);
     return res;
   }
 
-  // Sign-up flow: the challenge cookie is the source of truth for the e-mail.
+  // Sign-up flow: the signed challenge cookie is the source of truth for email & name.
   const email = challenge.email;
   if (parsed.data.email && parsed.data.email !== email) {
     return apiError("passkey_challenge_mismatch", 400);
@@ -71,14 +81,14 @@ export async function POST(req: Request) {
   if (existing) return apiError("email_taken", 409);
 
   await ensureDemoData();
-  const placeholderName = email.split("@")[0] || "PostAI";
+  const displayName = challenge.name?.trim() || email.split("@")[0] || "PostAI";
 
   try {
     const [created] = await db
       .insert(users)
       .values({
         email,
-        name: placeholderName,
+        name: displayName,
         passwordHash: await hashPassword(randomBytes(32).toString("hex")),
       })
       .returning({ id: users.id, name: users.name, email: users.email });
@@ -93,17 +103,18 @@ export async function POST(req: Request) {
     });
 
     const token = await createSession(created.id, req, { queueWelcomeEmail: true });
+    void recordActivity({ userId: created.id, action: "auth.passkey_register", ip: clientIp(req) });
     const res = NextResponse.json(
       {
         ok: true,
         mode: "signup" as const,
-        needsName: true,
+        needsName: !challenge.name,
         token,
         user: { id: created.id, name: created.name, email: created.email, plan: "free" },
       },
-      { status: 201 },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     );
-    clearPasskeyChallenge(res);
+    await clearPasskeyChallenge(res, req);
     return res;
   } catch {
     // Concurrent sign-up won the unique e-mail race.

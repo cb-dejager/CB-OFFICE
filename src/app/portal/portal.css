@@ -140,6 +140,14 @@
 .cbp-braini-question { align-self: flex-end; max-width: 85%; padding: .6rem .85rem; border-radius: var(--cbp-radius-m); background: var(--cbp-violet); color: #fff; overflow-wrap: anywhere; }
 .cbp-braini-answer { display: grid; gap: .55rem; padding: .85rem; border: 1px solid var(--cbp-line); border-radius: var(--cbp-radius-m); background: var(--cbp-bg); overflow-wrap: anywhere; font-size: .925rem; }
 .cbp-braini-form { border-top: 1px solid var(--cbp-line); padding: .75rem; display: grid; gap: .5rem; }
+.cbp-braini-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .15rem; }
+.cbp-braini-feedback { display: inline-flex; align-items: center; gap: .2rem; flex: none; margin-left: auto; }
+.cbp-braini-thanks { font-size: .7rem; color: var(--cbp-muted); margin-right: .15rem; }
+.cbp-thumb { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid transparent; border-radius: 99px; background: transparent; color: var(--cbp-muted); cursor: pointer; padding: 0; transition: background .15s, color .15s, border-color .15s; }
+.cbp-thumb:hover:not(:disabled) { background: var(--cbp-neutral-bg); color: var(--cbp-text); border-color: var(--cbp-line); }
+.cbp-thumb:disabled { cursor: default; opacity: .55; }
+.cbp-thumb.is-up { opacity: 1; background: var(--cbp-ok-bg); color: var(--cbp-ok); border-color: #b7e1c9; }
+.cbp-thumb.is-down { opacity: 1; background: var(--cbp-danger-bg); color: var(--cbp-danger); border-color: #f3c4cc; }
 .cbp .cbp-chip { min-height: 2.25rem; padding: .3rem .8rem; border: 1px solid var(--cbp-control-line); border-radius: 99px; background: #fff; color: var(--cbp-navy); font: inherit; font-size: .85rem; cursor: pointer; }
 .cbp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 420px) { .cbp-braini-toggle { padding-right: .35rem; } .cbp-braini-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

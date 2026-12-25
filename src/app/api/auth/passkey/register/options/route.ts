@@ -8,11 +8,13 @@ import {
   listCredentials,
   registrationOptions,
 } from "@/lib/auth/passkey";
+import { clientIp, rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 const optionsSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(255).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
 });
 
 /**
@@ -21,6 +23,9 @@ const optionsSchema = z.object({
  * signed-in account.
  */
 export async function POST(req: Request) {
+  const limited = rateLimit(`passkey-reg-opts:${clientIp(req)}`, 30, 60_000);
+  if (!limited.allowed) return rateLimitedResponse(limited, "rate_limited");
+
   const parsed = await parseBody(req, optionsSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -32,9 +37,13 @@ export async function POST(req: Request) {
       req,
       sessionUser.email,
       credentials.map((c) => c.id),
+      sessionUser.name,
     );
-    const res = NextResponse.json({ options, mode: "add" as const });
-    issuePasskeyChallenge("register", challenge, sessionUser.email, req)(res);
+    const res = NextResponse.json(
+      { options, mode: "add" as const },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+    (await issuePasskeyChallenge("register", challenge, sessionUser.email, req))(res);
     return res;
   }
 
@@ -43,8 +52,12 @@ export async function POST(req: Request) {
   const existing = await findUserByEmail(email);
   if (existing) return apiError("email_taken", 409);
 
-  const { options, challenge } = await registrationOptions(req, email);
-  const res = NextResponse.json({ options, mode: "signup" as const });
-  issuePasskeyChallenge("register", challenge, email, req)(res);
+  const name = parsed.data.name?.trim() || undefined;
+  const { options, challenge } = await registrationOptions(req, email, [], name ?? "");
+  const res = NextResponse.json(
+    { options, mode: "signup" as const },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+  (await issuePasskeyChallenge("register", challenge, email, req, name))(res);
   return res;
 }

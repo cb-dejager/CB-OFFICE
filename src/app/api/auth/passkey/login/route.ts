@@ -5,12 +5,13 @@ import { apiError, parseBody } from "@/lib/api";
 import {
   clearPasskeyChallenge,
   consumePasskeyChallenge,
-  findUserByEmail,
-  listCredentials,
+  findCredentialWithUser,
   updateCredentialCounter,
   verifyAuthentication,
 } from "@/lib/auth/passkey";
 import { createSession } from "@/lib/auth/session";
+import { recordActivity } from "@/lib/audit";
+import { clientIp, rateLimit, rateLimitedResponse } from "@/lib/rate-limit";
 import { ensureDemoData } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
@@ -26,8 +27,14 @@ const loginSchema = z.object({
   ),
 });
 
-/** POST /api/auth/passkey/login — verifies the assertion and issues a session. */
+/**
+ * POST /api/auth/passkey/login — verifies a signed WebAuthn assertion
+ * (discoverable or email-scoped) and issues a session cookie.
+ */
 export async function POST(req: Request) {
+  const limited = rateLimit(`passkey-login:${clientIp(req)}`, 30, 60_000);
+  if (!limited.allowed) return rateLimitedResponse(limited, "rate_limited");
+
   const parsed = await parseBody(req, loginSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -35,34 +42,42 @@ export async function POST(req: Request) {
   if (!challenge) return apiError("passkey_challenge_expired", 400);
 
   await ensureDemoData();
-  const user = await findUserByEmail(challenge.email);
-  if (!user) return apiError("unauthorized", 401);
+  const record = await findCredentialWithUser(parsed.data.response.id);
+  if (!record) return apiError("unauthorized", 401);
 
-  const credentials = await listCredentials(user.id);
-  const credential = credentials.find((c) => c.id === parsed.data.response.id);
-  if (!credential) return apiError("unauthorized", 401);
+  // If the challenge was scoped to a specific e-mail address, enforce it.
+  if (challenge.email && challenge.email !== record.userEmail.toLowerCase()) {
+    return apiError("unauthorized", 401);
+  }
 
   let verified: Awaited<ReturnType<typeof verifyAuthentication>>;
   try {
     verified = await verifyAuthentication(req, challenge.challenge, parsed.data.response, {
-      publicKey: credential.publicKey,
-      counter: credential.counter,
-      transports: credential.transports,
+      publicKey: record.publicKey,
+      counter: record.counter,
+      transports: record.transports,
     });
   } catch {
     return apiError("passkey_verification_failed", 400);
   }
 
-  await updateCredentialCounter(credential.id, verified.newCounter);
-  const token = await createSession(user.id, req);
+  await updateCredentialCounter(record.id, verified.newCounter);
+  const token = await createSession(record.userId, req);
+  void recordActivity({ userId: record.userId, action: "auth.passkey_login", ip: clientIp(req) });
+
   const res = NextResponse.json(
     {
       ok: true,
       token,
-      user: { id: user.id, name: user.name, email: user.email, plan: "free" },
+      user: {
+        id: record.userId,
+        name: record.userName,
+        email: record.userEmail,
+        plan: record.userPlan === "pro" ? "pro" : "free",
+      },
     },
     { headers: { "Cache-Control": "no-store" } },
   );
-  clearPasskeyChallenge(res);
+  await clearPasskeyChallenge(res, req);
   return res;
 }
