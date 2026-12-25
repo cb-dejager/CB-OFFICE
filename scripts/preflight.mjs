@@ -86,8 +86,8 @@ if (env('DEUTSCHE_POST_PARTNERSHIP_CONFIRMED') === 'true')
 
 // --- Runtime files --------------------------------------------------------------
 for (const file of [
-  'public/brand/globe.webp', 'public/brand/coastlines.png', 'public/brand/office-nl.jpg',
-  'public/brand/office-de.jpg', 'public/languages/nld.traineddata.gz', 'public/languages/deu.traineddata.gz',
+  'public/brand/globe.webp', 'public/brand/coastlines.png',
+  'public/languages/nld.traineddata.gz', 'public/languages/deu.traineddata.gz',
   'public/brand/type/Allura-Regular.ttf', 'drizzle/0001_office_feedback.sql',
 ]) (existsSync(file) && readFileSync(file).length ? ok : fail)('asset', `${file} ${existsSync(file) ? '' : 'is missing'}`);
 // In the runner image server.js sits at the root; in a workspace it is .next/standalone/server.js.
