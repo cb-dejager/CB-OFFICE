@@ -1,14 +1,27 @@
 import type { MetadataRoute } from "next";
 
-const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+const BASE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://next.collabrains.nl").replace(/\/$/, "");
 
-/** Keep private workspaces and API routes out of search engines; the free tool is public by design. */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/gratis", "/login", "/juridisch"],
+        allow: [
+          "/",
+          "/bestellen",
+          "/gratis",
+          "/support",
+          "/roadmap",
+          "/impressum",
+          "/datenschutz",
+          "/agb",
+          "/widerrufsrecht",
+          "/cookie-einstellungen",
+          "/barrierefreiheit",
+          "/login",
+          "/juridisch",
+        ],
         disallow: [
           "/dashboard",
           "/generator",
@@ -20,8 +33,10 @@ export default function robots(): MetadataRoute.Robots {
           "/profiel",
           "/sjablonen",
           "/agenda",
+          "/voertuigen",
           "/admin",
-          "/portal", "/v1",
+          "/portal",
+          "/v1",
           "/api/",
         ],
       },

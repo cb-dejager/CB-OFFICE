@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, FileText, LockKeyhole, Menu, X } from "lucide-react";
+import { ArrowRight, LockKeyhole, Menu, X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { CookieNotice } from "@/components/layout/cookie-notice";
+import { AppLauncher } from "@/components/layout/app-launcher";
 import { FlagPair } from "@/components/ui/flags";
+import { COMPANY_LEGAL } from "@/config/company";
 import { api, ApiError, clearFallbackSessionToken, getFallbackSessionToken } from "@/lib/api-client";
 
 const SignedIn = createContext(false);
@@ -98,6 +100,12 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
   return (
     <SignedIn value={signedIn}>
       <div className="public-shell flex min-h-screen flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-graphite focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Zum Inhalt springen / Skip to content
+        </a>
         <header ref={header} className="site-header-shell sticky top-0 z-40">
           <div className="wrap relative">
             <div className="site-header-inner">
@@ -107,17 +115,13 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
               <nav className="desktop-nav-menu hidden lg:inline-flex" aria-label={t("nav.main")}>{links}</nav>
               <div className="public-controls flex shrink-0 items-center gap-2 sm:gap-2.5">
                 <LanguageSwitcher />
-                <Link href={pdfMailUrl} aria-label={pdfMailLabel}
-                  className="hidden h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-graphite px-2.5 text-xs font-bold text-white min-[360px]:inline-flex min-[725px]:hidden">
-                  <FileText className="size-4" aria-hidden />
-                  <span className="sr-only min-[420px]:not-sr-only">PDF</span>
-                </Link>
-                <Link href={accountUrl} className="hidden h-[42px] items-center gap-2 rounded-full border border-line-strong bg-white px-4 text-[13.5px] font-bold text-ink transition hover:border-ink min-[530px]:inline-flex">
+                <Link href={accountUrl} className="hidden h-[42px] items-center gap-2 rounded-full border border-line-strong bg-white px-4 text-[13.5px] font-bold text-ink transition hover:border-ink min-[600px]:inline-flex">
                   <LockKeyhole className="size-[15px] text-accent" aria-hidden />{accountLabel}
                 </Link>
-                <Link href={pdfMailUrl} className="hidden h-[42px] items-center gap-2 rounded-full bg-graphite px-5 text-[13.5px] font-bold text-white shadow-[0_9px_18px_-12px_#16151a88] transition hover:-translate-y-px hover:bg-[#2b2a32] min-[725px]:inline-flex">
+                <Link href={pdfMailUrl} className="hidden h-[42px] items-center gap-2 rounded-full bg-graphite px-5 text-[13.5px] font-bold text-white shadow-[0_9px_18px_-12px_#16151a88] transition hover:-translate-y-px hover:bg-[#2b2a32] min-[860px]:inline-flex">
                   {pdfMailLabel}<ArrowRight className="size-4" aria-hidden />
                 </Link>
+                <AppLauncher signedIn={signedIn} />
                 <button type="button" aria-label={t(open ? "nav.closeMenu" : "nav.openMenu")} ref={menuButton} aria-controls="mobile-nav" aria-expanded={open}
                   className="grid size-10 place-items-center rounded-full border border-line-strong bg-white text-ink transition hover:border-ink lg:hidden" onClick={() => setOpen(!open)}>
                   {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
@@ -136,29 +140,34 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             )}
           </div>
         </header>
-        <div className="wrap"><CookieNotice inline /></div>
-        <main className="flex-1">{children}</main>
+        <main id="main-content" className="flex-1">{children}</main>
+        <CookieNotice />
         <footer className="site-footer mt-auto">
           <div className="wrap py-10">
             <div className="flex flex-col items-start justify-between gap-6 border-b border-line pb-7 md:flex-row md:items-center">
               <div className="space-y-3">
                 <Link className="inline-flex" href="/"><BrandMark /></Link>
                 <p className="max-w-md text-sm leading-relaxed text-mute">{t("home.heroText")}</p>
+                <p className="text-xs text-faint">
+                  {COMPANY_LEGAL.legalName} · {COMPANY_LEGAL.registerCourt} · {COMPANY_LEGAL.registerNumber}
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="chip"><FlagPair size="xs" /> · DIN 5008</span>
-                <Link href={accountUrl} className="chip hover:border-ink hover:text-ink">{accountLabel}<ArrowRight className="size-3.5" aria-hidden /></Link>
+                <span className="chip">Stripe · iDEAL</span>
+                <Link href="/roadmap" className="chip hover:border-ink hover:text-ink">Roadmap</Link>
               </div>
             </div>
             <div className="mt-6 flex flex-col items-start justify-between gap-4 text-[13px] text-mute sm:flex-row sm:items-center">
-              <p>{t("footer.text", { year: new Date().getFullYear() })}</p>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 font-semibold">
-                <Link href="/support" className="hover:text-ink">{t("footer.support")}</Link>
-                <Link href="/faq" className="hover:text-ink">{t("footer.faq")}</Link>
-                <Link href="/admin" className="hover:text-ink">{t("nav.admin")}</Link>
-                <Link href="/juridisch#privacy" className="hover:text-ink">{t("footer.privacy")}</Link>
-                <Link href="/juridisch#voorwaarden" className="hover:text-ink">{t("footer.terms")}</Link>
-                <Link href="/juridisch#colofon" className="hover:text-ink">{t("footer.imprint")}</Link>
+              <p>© {new Date().getFullYear()} {COMPANY_LEGAL.brandName}</p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 font-semibold">
+                <Link href="/support" className="hover:text-ink">Support</Link>
+                <Link href="/impressum" className="hover:text-ink">Impressum</Link>
+                <Link href="/datenschutz" className="hover:text-ink">Datenschutz</Link>
+                <Link href="/agb" className="hover:text-ink">AGB</Link>
+                <Link href="/widerrufsrecht" className="hover:text-ink">Widerrufsrecht</Link>
+                <Link href="/cookie-einstellungen" className="hover:text-ink">Cookies</Link>
+                <Link href="/barrierefreiheit" className="hover:text-ink">Barrierefreiheit</Link>
               </div>
             </div>
           </div>
