@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -7,6 +8,7 @@ import {
   CalendarCheck2,
   Camera,
   Check,
+  Eye,
   FileUp,
   Globe2,
   MapPin,
@@ -19,7 +21,16 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { BrandMark } from "@/components/layout/marketing-shell";
+import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
+import { formatLetterDate } from "@/lib/format";
+import { formatMoney, SHIPPING_PRICES_CENTS } from "@/lib/pricing";
+import { profileToSender, SAMPLE_PROFILE } from "@/lib/profile/repository";
 import { PriceCalculator } from "./price-calculator";
+import { CinematicGlobe } from "./cinematic-globe";
+import { Reveal } from "./reveal";
+import { WhyCheaperCard } from "@/components/postal/why-cheaper-card";
+import { PickupNotice } from "@/components/postal/pickup-notice";
+import { RoadmapBadge } from "@/components/ui/roadmap-badge";
 
 const benefits = ["home.benefit1", "home.benefit2", "home.benefit3"] as const;
 
@@ -53,7 +64,25 @@ const faqs = [
 ] as const;
 
 export function LandingPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isDe = locale === "de";
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const sampleLetter = previewOpen
+    ? {
+        sender: profileToSender(SAMPLE_PROFILE),
+        content: {
+          recipientName: t("landing.previewTo"),
+          recipientLine1: isDe ? "Lothringerstraße 44" : "Postbus 2523",
+          recipientLine2: isDe ? "52070 Aachen" : "6401 GB Heerlen",
+          reference: "2026-0421",
+          subject: t("landing.previewSubject"),
+          body: t("landing.previewBody"),
+          summary: "",
+        },
+        date: formatLetterDate(),
+      }
+    : null;
 
   return (
     <>
@@ -63,8 +92,20 @@ export function LandingPage() {
           <div className="lg:col-span-6">
             <span className="eyebrow">
               <span className="mr-2 inline-block h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
-              {t("home.eyebrow")}
+              {t("home.eyebrow")} · {isDe ? "Ab" : "Vanaf"}{" "}
+              {formatMoney(SHIPPING_PRICES_CENTS.standard, locale)}
             </span>
+            <Link
+              href="/#prijzen"
+              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full border border-brand-200/80 bg-brand-50/75 px-3 py-1 text-[11.5px] font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
+            >
+              <span>
+                {isDe ? "Neujahr 2027 · 10 % auf deinen ersten Brief mit" : "Nieuwjaar 2027 · 10% korting met"}
+              </span>
+              <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-ink ring-1 ring-brand-200/70">
+                NIEUWJAAR2027
+              </code>
+            </Link>
             <h1 id="hero-title" className="mt-5 text-balance text-[clamp(2.1rem,5vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.04em] text-ink">
               {t("home.heroTitle1")}
               <br />
@@ -83,16 +124,36 @@ export function LandingPage() {
                 {t("home.ctaStart")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link
-                href="#hoe-het-werkt"
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-6 text-sm font-semibold text-ink transition hover:border-ink"
               >
-                {t("home.navHow")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+                <Eye className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                {isDe ? "Echten Probedruck ansehen" : "Bekijk echte drukproef"}
+              </button>
             </div>
 
-            <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-ink-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-faint">
+                {isDe ? "Beliebt:" : "Populair:"}
+              </span>
+              {[
+                isDe ? "Kündigung" : "Opzegging",
+                "Finanzamt",
+                isDe ? "Bewerbung" : "Sollicitatie",
+              ].map((chip) => (
+                <Link
+                  key={chip}
+                  href="/sjablonen"
+                  className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-ink-2 transition hover:border-brand-400 hover:text-brand-700"
+                >
+                  {chip}
+                </Link>
+              ))}
+            </div>
+
+            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-ink-2">
               {benefits.map((key) => (
                 <li key={key} className="flex items-center gap-2">
                   <BadgeCheck className="h-[18px] w-[18px] text-brand-600" aria-hidden="true" />
@@ -101,7 +162,7 @@ export function LandingPage() {
               ))}
             </ul>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-line pt-6">
+            <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-line pt-5">
               <span className="text-xs font-semibold uppercase tracking-wide text-faint">{t("home.carrierVia")}</span>
               {/* eslint-disable @next/next/no-img-element */}
               <img src="/logos/deutsche-post.svg" alt="Deutsche Post" className="h-6 w-auto opacity-80" />
@@ -111,33 +172,47 @@ export function LandingPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="showcase-frame !rounded-[1.6rem] !p-2.5">
-              <div className="relative overflow-hidden rounded-[1.15rem]">
-                {/* eslint-disable @next/next/no-img-element */}
-                <img
-                  src="/images/bezorger.jpg"
-                  alt={t("home.heroPhotoAlt")}
-                  className="aspect-[4/3] w-full object-cover"
-                />
-                {/* eslint-enable @next/next/no-img-element */}
-                <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-white/92 p-4 backdrop-blur-sm sm:inset-x-4 sm:bottom-4 sm:p-5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
+            <div className="globe-stage globe-stage--hero">
+              <div className="globe-stage__glow" aria-hidden="true" />
+              <CinematicGlobe variant="landing" />
+              <div className="globe-stage__caption flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-bold text-[#e5dcff]">
                     <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("home.heroPhotoTag")}
+                    {t("globe.liveBadge")}
                   </span>
-                  <p className="mt-2.5 text-lg font-bold tracking-[-0.02em] text-ink">{t("home.heroPhotoTitle")}</p>
-                  <p className="mt-0.5 text-[13px] text-mute">{t("home.heroPhotoText")}</p>
+                  <p className="mt-1.5 truncate text-base font-bold tracking-[-0.02em] text-white sm:text-lg">
+                    {t("home.heroPhotoTitle")}
+                  </p>
+                  <p className="truncate text-[12px] text-white/75 sm:text-[13px]">
+                    {t("home.heroPhotoText")}
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-bold text-ink shadow-sm transition hover:bg-white"
+                >
+                  <Eye className="size-3.5 text-brand-600" aria-hidden />
+                  {isDe ? "Muster" : "Voorbeeld"}
+                </button>
               </div>
             </div>
-            <p className="mt-2.5 text-right text-[11px] text-faint">{t("home.photoCredit1")}</p>
           </div>
         </div>
       </section>
 
+      <DinA4PreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title={isDe ? "Beispiel-Probedruck · DIN 5008" : "Voorbeeld-drukproef · DIN 5008"}
+        letter={sampleLetter}
+        fileName="postai-beispiel-din5008.pdf"
+      />
+
       {/* ── Trust strip ──────────────────────────────────────── */}
-      <section className="wrap pb-14 sm:pb-20" aria-label={t("home.howEyebrow")}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Reveal className="wrap pb-10 sm:pb-12">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("home.howEyebrow")}>
           {trustItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -153,37 +228,59 @@ export function LandingPage() {
             );
           })}
         </div>
-      </section>
+      </Reveal>
+
+      {/* ── Warum günstiger als PostNL? (Kernverhaal) ────────── */}
+      <Reveal className="wrap pb-14 sm:pb-20">
+        <div className="mx-auto max-w-4xl space-y-3">
+          <WhyCheaperCard />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-mute">
+            <PickupNotice />
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/voertuigen" className="inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+                {locale === "de" ? "RDW-Fahrzeugmodul & APK" : "RDW-voertuigmodule & APK"}
+                <RoadmapBadge feature="rdw_vehicle" locale={locale} />
+              </Link>
+              <Link href="/roadmap" className="inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+                {locale === "de" ? "KI-Briefassistent" : "AI-brief opstellen"}
+                <RoadmapBadge feature="ai_letter" locale={locale} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Reveal>
 
       {/* ── Hoe het werkt ────────────────────────────────────── */}
       <section id="hoe-het-werkt" className="wrap pb-16 sm:pb-24" aria-labelledby="how-title">
-        <div className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <span className="eyebrow">{t("home.howEyebrow")}</span>
           <h2 id="how-title" className="mt-4 text-balance text-[clamp(1.85rem,3.5vw,2.75rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
             {t("home.howTitle")}
           </h2>
           <p className="mt-4 text-base leading-relaxed text-mute">{t("home.howText")}</p>
-        </div>
+        </Reveal>
 
         <ol className="mt-12 grid gap-6 lg:grid-cols-3">
           {steps.map((step, index) => {
             const Icon = step.icon;
             return (
-              <li key={step.title} className="cb-card cb-card-hover relative !rounded-[1.5rem] p-7">
-                <span className="text-[2.6rem] font-bold leading-none tracking-[-0.04em] text-brand-200" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <span className="absolute right-6 top-7 grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 text-lg font-semibold tracking-[-0.015em] text-ink">{t(step.title)}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-mute">{t(step.text)}</p>
-              </li>
+              <Reveal key={step.title} delay={index * 90}>
+                <li className="cb-card cb-card-hover relative h-full !rounded-[1.5rem] p-7">
+                  <span className="text-[2.6rem] font-bold leading-none tracking-[-0.04em] text-brand-200" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="absolute right-6 top-7 grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold tracking-[-0.015em] text-ink">{t(step.title)}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-mute">{t(step.text)}</p>
+                </li>
+              </Reveal>
             );
           })}
         </ol>
 
-        <div className="mt-10 grid items-center gap-8 lg:grid-cols-12">
+        <Reveal delay={100} className="mt-10 grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <div className="showcase-frame !rounded-[1.6rem] !p-2.5">
               <div className="overflow-hidden rounded-[1.15rem]">
@@ -222,22 +319,22 @@ export function LandingPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* ── Prijzen + calculator ────────────────────────────── */}
       <section id="prijzen" className="wrap pb-16 sm:pb-24" aria-labelledby="price-title">
-        <div className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <span className="eyebrow">{t("home.priceEyebrow")}</span>
           <h2 id="price-title" className="mt-4 text-balance text-[clamp(1.85rem,3.5vw,2.75rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
             {t("home.priceTitle")}
           </h2>
           <p className="mt-4 text-base leading-relaxed text-mute">{t("home.priceText")}</p>
-        </div>
+        </Reveal>
 
-        <div className="mt-10">
+        <Reveal delay={90} className="mt-10">
           <PriceCalculator />
-        </div>
+        </Reveal>
 
         <div className="mx-auto mt-8 flex max-w-xl flex-col items-center justify-between gap-4 rounded-[1.4rem] border border-brand-200 bg-brand-50 px-6 py-5 sm:flex-row">
           <div>
@@ -256,34 +353,37 @@ export function LandingPage() {
 
       {/* ── Ervaringen ───────────────────────────────────────── */}
       <section id="ervaringen" className="wrap pb-16 sm:pb-24" aria-labelledby="exp-title">
-        <div className="mx-auto max-w-2xl text-center">
+        <Reveal className="mx-auto max-w-2xl text-center">
           <span className="eyebrow">{t("home.expEyebrow")}</span>
           <h2 id="exp-title" className="mt-4 text-balance text-[clamp(1.85rem,3.5vw,2.75rem)] font-semibold leading-[1.15] tracking-[-0.03em] text-ink">
             {t("home.expTitle")}
           </h2>
           <p className="mt-4 text-base leading-relaxed text-mute">{t("home.expText")}</p>
-        </div>
+        </Reveal>
 
         <div className="mt-11 grid gap-6 lg:grid-cols-3">
-          {experiences.map((item) => {
+          {experiences.map((item, index) => {
             const Icon = item.icon;
             return (
-              <article key={item.title} className="cb-card cb-card-hover flex !rounded-[1.5rem] flex-col p-7">
-                <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 text-lg font-semibold tracking-[-0.015em] text-ink">{t(item.title)}</h3>
-                <p className="mt-1 text-[13px] font-semibold text-brand-700">{t(item.tag)}</p>
-                <p className="mt-3 text-sm leading-relaxed text-mute">{t(item.text)}</p>
-                <p className="mt-auto pt-5 text-[11px] font-medium uppercase tracking-wide text-faint">{t("home.expNote")}</p>
-              </article>
+              <Reveal key={item.title} delay={index * 80}>
+                <article className="cb-card cb-card-hover flex h-full !rounded-[1.5rem] flex-col p-7">
+                  <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold tracking-[-0.015em] text-ink">{t(item.title)}</h3>
+                  <p className="mt-1 text-[13px] font-semibold text-brand-700">{t(item.tag)}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-mute">{t(item.text)}</p>
+                  <p className="mt-auto pt-5 text-[11px] font-medium uppercase tracking-wide text-faint">{t("home.expNote")}</p>
+                </article>
+              </Reveal>
             );
           })}
         </div>
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────── */}
-      <section id="faq" className="wrap pb-16 sm:pb-24" aria-labelledby="faq-title">
+      <Reveal>
+        <section id="faq" className="wrap pb-16 sm:pb-24" aria-labelledby="faq-title">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <span className="eyebrow">{t("home.faqEyebrow")}</span>
@@ -324,9 +424,11 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* ── Slot-CTA ─────────────────────────────────────────── */}
-      <section className="wrap pb-20 sm:pb-28">
+      <Reveal delay={60}>
+        <section className="wrap pb-20 sm:pb-28">
         <div className="panel-dark relative overflow-hidden rounded-[2rem] px-8 py-16 text-center shadow-[0_36px_80px_-44px_#16151a99] sm:px-16">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#6f42ec]/35 blur-3xl" aria-hidden="true" />
           <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#db2777]/20 blur-3xl" aria-hidden="true" />
@@ -346,6 +448,7 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
+      </Reveal>
     </>
   );
 }

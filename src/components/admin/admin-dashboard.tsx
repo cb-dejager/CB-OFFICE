@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { Activity, ArrowLeft, ArrowRight, Flag, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, Flag, Inbox, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
@@ -18,19 +18,28 @@ import { ReportTriage } from "@/components/admin/report-triage";
 import { AdminSettings } from "@/components/admin/admin-settings";
 import { MarketingCampaigns } from "@/components/admin/marketing-campaigns";
 import { ActivityLog } from "@/components/admin/activity-log";
+import { SupportInbox } from "@/components/admin/support-inbox";
 
 type AdminView =
   | { screen: "checking" | "unavailable" }
   | { screen: "locked"; message?: MessageKey }
   | { screen: "open"; orders: AdminOrderDto[] };
 
-export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
+export function AdminDashboard({
+  hasSession,
+  authentikEnabled = false,
+  passwordEnabled = true,
+}: {
+  hasSession: boolean;
+  authentikEnabled?: boolean;
+  passwordEnabled?: boolean;
+}) {
   const { t } = useI18n();
   const toast = useToast();
   const [view, setView] = useState<AdminView>({ screen: hasSession ? "checking" : "locked" });
   const [attempt, setAttempt] = useState(0);
   const [locking, setLocking] = useState(false);
-  const [adminTab, setAdminTab] = useState<"print" | "reports" | "campaigns" | "logs" | "settings">("print");
+  const [adminTab, setAdminTab] = useState<"print" | "reports" | "support" | "campaigns" | "logs" | "settings">("print");
 
   // Do not rerun the auth request on language changes or replace an active login with an old 401.
   useEffect(() => {
@@ -157,6 +166,18 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={adminTab === "support"}
+                  onClick={() => setAdminTab("support")}
+                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
+                    adminTab === "support" ? "bg-graphite text-white font-bold shadow-xs" : "text-mute hover:text-ink"
+                  }`}
+                >
+                  <Inbox className="size-3.5" aria-hidden />
+                  Support
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={adminTab === "campaigns"}
                   onClick={() => setAdminTab("campaigns")}
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 transition ${
@@ -197,6 +218,8 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               <PrintQueue initialOrders={view.orders} onExpire={expire} />
             ) : adminTab === "reports" ? (
               <ReportTriage />
+            ) : adminTab === "support" ? (
+              <SupportInbox />
             ) : adminTab === "campaigns" ? (
               <MarketingCampaigns />
             ) : adminTab === "logs" ? (
@@ -213,14 +236,29 @@ export function AdminDashboard({ hasSession }: { hasSession: boolean }) {
               action={<Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>{t("common.retry")}</Button>} />
           </div>
         ) : (
-          <AdminUnlockCard onUnlocked={(orders) => setView({ screen: "open", orders })} message={view.screen === "locked" ? view.message : undefined} />
+          <AdminUnlockCard
+            onUnlocked={(orders) => setView({ screen: "open", orders })}
+            message={view.screen === "locked" ? view.message : undefined}
+            authentikEnabled={authentikEnabled}
+            passwordEnabled={passwordEnabled}
+          />
         )}
       </main>
     </div>
   );
 }
 
-function AdminUnlockCard({ onUnlocked, message }: { onUnlocked: (orders: AdminOrderDto[]) => void; message?: MessageKey }) {
+function AdminUnlockCard({
+  onUnlocked,
+  message,
+  authentikEnabled,
+  passwordEnabled,
+}: {
+  onUnlocked: (orders: AdminOrderDto[]) => void;
+  message?: MessageKey;
+  authentikEnabled: boolean;
+  passwordEnabled: boolean;
+}) {
   const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -248,19 +286,54 @@ function AdminUnlockCard({ onUnlocked, message }: { onUnlocked: (orders: AdminOr
           <ShieldCheck className="size-6" aria-hidden />
         </span>
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-ink">{t("admin.loginTitle")}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-mute">{t("admin.loginHelp")}</p>
-        <form onSubmit={unlock} className="mt-6 space-y-4">
-          <Field label={t("admin.password")} htmlFor="admin-password">
-            <PasswordInput id="admin-password" value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••" required />
-          </Field>
-          {error || (message && !password) ? (
-            <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error || (message && t(message))}</p>
-          ) : null}
-          <Button size="lg" type="submit" loading={busy} className="w-full">
-            {t("admin.unlock")}{!busy && <ArrowRight className="size-4" aria-hidden />}
-          </Button>
-        </form>
+        <p className="mt-2 text-sm leading-relaxed text-mute">
+          {authentikEnabled && !passwordEnabled ? t("ak.adminLoginHelp") : t("admin.loginHelp")}
+        </p>
+
+        {authentikEnabled ? (
+          <div className="mt-6 space-y-4">
+            <Link
+              href="/login?next=/admin"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-sm font-bold text-white shadow-sm transition hover:bg-accent-deep"
+            >
+              <ShieldCheck className="size-4" aria-hidden />
+              {t("ak.adminLoginCta")}
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            {message ? (
+              <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800">{t(message)}</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {authentikEnabled && passwordEnabled ? (
+          <div className="my-5 flex items-center gap-3 text-xs font-medium text-mute">
+            <span className="h-px flex-1 bg-line" />
+            <span>{t("ak.adminOrPassword")}</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+        ) : null}
+
+        {passwordEnabled ? (
+          <form onSubmit={unlock} className={authentikEnabled ? "space-y-4" : "mt-6 space-y-4"}>
+            <Field label={t("admin.password")} htmlFor="admin-password">
+              <PasswordInput id="admin-password" value={password} onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••" required />
+            </Field>
+            {error || (!authentikEnabled && message && !password) ? (
+              <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error || (message && t(message))}</p>
+            ) : null}
+            <Button size="lg" type="submit" loading={busy} variant={authentikEnabled ? "outline" : "primary"} className="w-full">
+              {t("admin.unlock")}{!busy && <ArrowRight className="size-4" aria-hidden />}
+            </Button>
+          </form>
+        ) : null}
+
+        {!authentikEnabled && !passwordEnabled ? (
+          <p role="alert" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {t("ak.adminNotConfigured")}
+          </p>
+        ) : null}
       </Card>
       <div className="mt-6 text-center">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-mute hover:text-ink"><ArrowLeft className="size-4" aria-hidden />{t("auth.backHome")}</Link>

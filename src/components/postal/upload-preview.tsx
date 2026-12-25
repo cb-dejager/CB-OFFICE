@@ -15,6 +15,8 @@ import { SourceSnapshots } from "@/components/postal/source-snapshots";
 import { AddressSheetPreview } from "@/components/postal/address-sheet-preview";
 import { CandidatePreview } from "@/components/postal/candidate-preview";
 import { labelledAddressHints, parseAddressHint } from "@/lib/postal/address-hints";
+import { PickupNotice } from "@/components/postal/pickup-notice";
+import { WhyCheaperCard } from "@/components/postal/why-cheaper-card";
 
 const MAX_FILE = 10 * 1024 * 1024;
 type Result = { text: string; pages: number; inspection: { nonA4PortraitPages: number[]; pagesWithAnnotations: number[]; hasDocumentActions: boolean } };
@@ -327,6 +329,15 @@ export function UploadPreview({ initialDraftId }: { initialDraftId?: string }) {
         {draftError && <p role="alert" className="text-sm text-rose-700">{draftError}</p>}
         {draftMessage && <p role="status" className="text-sm text-mint-deep">{draftMessage}</p>}
       </section>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PickupNotice />
+          <Link href="/voertuigen" className="text-xs font-semibold text-accent hover:underline">
+            {de ? "RDW-Fahrzeugdaten öffnen →" : "RDW-voertuiggegevens openen →"}
+          </Link>
+        </div>
+        <WhyCheaperCard compact />
+      </div>
       <Link href="/mijn-post" className="inline-block text-sm font-semibold text-accent underline">{de ? "Zurück zu Meine Post" : "Terug naar Mijn Post"}</Link>
       <Modal
         open={pendingDelete !== null}

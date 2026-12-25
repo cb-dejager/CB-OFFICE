@@ -114,8 +114,8 @@ export default async function LegalPage() {
             </span>
             <br />
             {isDe
-              ? "Kontakt: support@postai.app · Diese Vorlage kann vor dem Produktivbetrieb um Ihre vollständigen Handelsregister- und USt-IdNr.-Angaben ergänzt werden."
-              : "Contact: support@postai.app · Vul voor livegang uw volledige KvK-/Handelsregisternummer, btw-identificatienummer en vestigingsadres aan."}
+              ? "Kontakt: support@collabrains.nl · Diese Vorlage kann vor dem Produktivbetrieb um Ihre vollständigen Handelsregister- und USt-IdNr.-Angaben ergänzt werden."
+              : "Contact: support@collabrains.nl · Vul voor livegang uw volledige KvK-/Handelsregisternummer, btw-identificatienummer en vestigingsadres aan."}
           </p>
         </Card>
       </div>

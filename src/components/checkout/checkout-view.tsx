@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowRight, Check, CreditCard, FileText, Lock, Mail, Plus, ShieldCheck, Sparkles, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronDown, CreditCard, FileText, Lock, Mail, Plus, ShieldCheck, Sparkles, Tag, Truck, X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useAppUser } from "@/components/auth/app-session";
 import { useToast } from "@/components/ui/toast";
@@ -14,11 +14,24 @@ import { SenderSelect } from "@/components/profiles/sender-select";
 import { useCollection } from "@/hooks/use-collection";
 import { storedSenderKey, useSenderProfiles } from "@/hooks/use-sender-profiles";
 import { CheckoutAgenda } from "@/components/agenda/checkout-agenda";
+import { PickupNotice } from "@/components/postal/pickup-notice";
+import { WhyCheaperCard } from "@/components/postal/why-cheaper-card";
+import { RoadmapBadge } from "@/components/ui/roadmap-badge";
 import { fulfillmentIssue } from "@/lib/letters/preflight";
 import { useLetterLink } from "@/hooks/use-letter-link";
 import { api, describeError } from "@/lib/api-client";
 import { isProfileComplete } from "@/lib/profile/repository";
-import { PRO_PRICE_CENTS, SHIPPING_PRICES_CENTS, carrierForCountry, formatMoney } from "@/lib/pricing";
+import {
+  COLOR_PER_PAGE_CENTS,
+  ENVELOPE_PRICES_CENTS,
+  PRO_PRICE_CENTS,
+  SHIPPING_PRICES_CENTS,
+  calculateMailPrice,
+  carrierForCountry,
+  formatMoney,
+  type EnvelopeType,
+  type PrintMode,
+} from "@/lib/pricing";
 import type { LetterDto, PlanType, ShippingMethod } from "@/lib/types";
 
 export function CheckoutView({
@@ -47,7 +60,18 @@ export function CheckoutView({
 
   const [chosenLetterId, setChosenLetterId] = useState<string | undefined>(initialLetterId);
   const initialShipping = useSearchParams().get("shipping");
+  const isDe = locale === "de";
   const [method, setMethod] = useState<ShippingMethod>(initialShipping === "registered" ? "registered" : "standard");
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [envelope, setEnvelope] = useState<EnvelopeType>("dl_window");
+  const [printMode, setPrintMode] = useState<PrintMode>("bw");
+  // DE-only MVP scope: non-German destinations are shown as "Binnenkort" / "Bald".
+  const destination = "domestic" as const;
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [voucherInput, setVoucherInput] = useState("");
+  const [voucherBusy, setVoucherBusy] = useState(false);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [voucher, setVoucher] = useState<{ code: string; discountCents: number; label: string } | null>(null);
   const [paying, setPaying] = useState<null | "letter" | "pro">(null);
 
   const selectable = useMemo(
@@ -65,9 +89,45 @@ export function CheckoutView({
   const profileReady = senders.ready && isProfileComplete(profile);
   const issue = selected?.senderMissing ? "sender_missing" : selected ? fulfillmentIssue(selected) : null;
   const letterLink = useLetterLink(senders.selectedKey);
-  const amount = SHIPPING_PRICES_CENTS[method];
+  const basePricing = calculateMailPrice({ method, envelope, pages: 1, printMode, destination });
+  const pricing = calculateMailPrice({
+    method,
+    envelope,
+    pages: 1,
+    printMode,
+    destination,
+    discountCents: voucher?.discountCents ?? 0,
+  });
+  const amount = pricing.totalCents;
   const carrier = carrierForCountry(profile.country);
   const carrierName = carrier === "postnl" ? "PostNL" : "Deutsche Post";
+
+  async function applyVoucher() {
+    const code = voucherInput.trim();
+    if (!code || voucherBusy) return;
+    setVoucherBusy(true);
+    setVoucherError(null);
+    try {
+      const res = await fetch("/api/vouchers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotalCents: basePricing.subtotalCents }),
+      });
+      const data = (await res.json()) as
+        | { valid: true; code: string; discountCents: number; labelNl: string; labelDe: string }
+        | { valid: false; reason: string };
+      if (!res.ok || !data.valid) {
+        setVoucher(null);
+        setVoucherError(isDe ? "Code nicht gültig." : "Code niet geldig.");
+        return;
+      }
+      setVoucher({ code: data.code, discountCents: data.discountCents, label: isDe ? data.labelDe : data.labelNl });
+    } catch {
+      setVoucherError(isDe ? "Prüfung fehlgeschlagen." : "Controleren mislukt.");
+    } finally {
+      setVoucherBusy(false);
+    }
+  }
 
   function openCheckout(result: { url: string; demo?: boolean }) {
     // A hard navigation would discard a memory-only session in a restricted iframe.
@@ -91,6 +151,10 @@ export function CheckoutView({
           letterId: selected.id,
           shippingMethod: method,
           sender: senders.sender,
+          envelope,
+          printMode,
+          destination,
+          ...(voucher ? { voucherCode: voucher.code } : {}),
         },
       });
       openCheckout(result);
@@ -258,6 +322,131 @@ export function CheckoutView({
                 );
               })}
             </div>
+
+            <div className="mt-4">
+              <button
+                type="button"
+                aria-expanded={showMoreOptions}
+                onClick={() => setShowMoreOptions((open) => !open)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition hover:text-brand-600"
+              >
+                <ChevronDown className={`size-3.5 transition ${showMoreOptions ? "rotate-180" : ""}`} aria-hidden />
+                {isDe ? "Weitere Versandoptionen & Gutschein" : "Meer verzendopties & Gutscheincode"}
+              </button>
+
+              {showMoreOptions && (
+                <div className="mt-3 space-y-4 rounded-2xl border border-line bg-canvas p-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">
+                        {isDe ? "Umschlag" : "Envelop"}
+                      </span>
+                      <div className="grid gap-1.5">
+                        {(["dl_window", "c4_window"] as const).map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setEnvelope(key)}
+                            className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                              envelope === key
+                                ? "border-brand-600 bg-white text-brand-700 shadow-xs"
+                                : "border-line bg-white/70 text-mute hover:text-ink"
+                            }`}
+                          >
+                            {key === "dl_window"
+                              ? isDe
+                                ? "DIN lang (Standard)"
+                                : "DIN lang (standaard)"
+                              : `C4 (+${formatMoney(ENVELOPE_PRICES_CENTS.c4_window, locale)})`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">
+                        {isDe ? "Druck" : "Print"}
+                      </span>
+                      <div className="grid gap-1.5">
+                        {(["bw", "color"] as const).map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setPrintMode(key)}
+                            className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                              printMode === key
+                                ? "border-brand-600 bg-white text-brand-700 shadow-xs"
+                                : "border-line bg-white/70 text-mute hover:text-ink"
+                            }`}
+                          >
+                            {key === "bw"
+                              ? isDe
+                                ? "Schwarz-Weiß"
+                                : "Zwart-wit"
+                              : `${isDe ? "Farbe" : "Kleur"} (+${formatMoney(COLOR_PER_PAGE_CENTS, locale)})`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">
+                        {isDe ? "Ziel (MVP)" : "Bestemming (MVP)"}
+                      </span>
+                      <div className="grid gap-1.5">
+                        <div className="rounded-xl border border-brand-600 bg-white px-3 py-2 text-xs font-semibold text-brand-700 shadow-xs">
+                          {isDe ? "Deutschland (DE→DE / NL→DE)" : "Duitsland (DE→DE / NL→DE)"}
+                        </div>
+                        <Link
+                          href="/roadmap#intl_shipping"
+                          className="flex items-center justify-between gap-1.5 rounded-xl border border-line bg-white/70 px-3 py-1.5 text-[11px] font-semibold text-mute hover:text-ink"
+                        >
+                          <span>{isDe ? "Weitere Länder" : "Andere landen"}</span>
+                          <RoadmapBadge feature="intl_shipping" locale={isDe ? "de" : "nl"} />
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="checkout-voucher" className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-faint">
+                      <Tag className="size-3" aria-hidden />
+                      {isDe ? "Gutschein / Referral / Guthaben" : "Gutscheincode / referral / tegoed"}
+                    </label>
+                    {voucher ? (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                        <span>
+                          {voucher.code} · {voucher.label} (−{formatMoney(pricing.discountCents, locale)})
+                        </span>
+                        <button type="button" onClick={() => { setVoucher(null); setVoucherInput(""); }} aria-label="Remove">
+                          <X className="size-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          id="checkout-voucher"
+                          type="text"
+                          value={voucherInput}
+                          onChange={(e) => { setVoucherInput(e.target.value.toUpperCase()); setVoucherError(null); }}
+                          placeholder="NIEUWJAAR2027"
+                          className="h-9 flex-1 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink outline-none focus:border-brand-600"
+                        />
+                        <button
+                          type="button"
+                          disabled={voucherBusy || !voucherInput.trim()}
+                          onClick={() => void applyVoucher()}
+                          className="h-9 rounded-xl border border-line-strong bg-white px-4 text-xs font-bold text-ink hover:border-ink disabled:opacity-50"
+                        >
+                          {voucherBusy ? "…" : isDe ? "Anwenden" : "Toepassen"}
+                        </button>
+                      </div>
+                    )}
+                    {voucherError && <p role="alert" className="mt-1 text-xs text-rose-700">{voucherError}</p>}
+                  </div>
+                </div>
+              )}
+            </div>
           </Card>
 
           {/* Pro upsell */}
@@ -348,14 +537,69 @@ export function CheckoutView({
                 <span>
                   {t("checkout.shipping")} · {t(method === "registered" ? "orders.methodRegistered" : "orders.methodStandard")}
                 </span>
-                <motion.span key={`shipping-${amount}`} initial={reducedMotion ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.16 }}>{formatMoney(amount, locale)}</motion.span>
+                <motion.span key={`shipping-${pricing.baseCents}`} initial={reducedMotion ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.16 }}>{formatMoney(pricing.baseCents, locale)}</motion.span>
               </div>
+              {pricing.envelopeCents > 0 && (
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>{isDe ? "C4 A4-Umschlag (ungefaltet)" : "C4 A4-envelop (ongevouwen)"}</span>
+                  <span>+ {formatMoney(pricing.envelopeCents, locale)}</span>
+                </div>
+              )}
+              {pricing.colorCents > 0 && (
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>{isDe ? "Farbdruck" : "Kleurendruk"}</span>
+                  <span>+ {formatMoney(pricing.colorCents, locale)}</span>
+                </div>
+              )}
+              {pricing.destinationCents > 0 && (
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>{isDe ? "Ziel EU / NL" : "Bestemming EU / NL"}</span>
+                  <span>+ {formatMoney(pricing.destinationCents, locale)}</span>
+                </div>
+              )}
+              {pricing.discountCents > 0 && voucher && (
+                <div className="flex items-center justify-between font-medium text-emerald-700">
+                  <span>{voucher.code}</span>
+                  <span>− {formatMoney(pricing.discountCents, locale)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between pt-1 text-base font-semibold text-slate-950">
                 <span>{t("checkout.total")}</span>
                 <motion.span key={`total-${amount}`} aria-live="polite" initial={reducedMotion ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.16 }}>{formatMoney(amount, locale)}</motion.span>
               </div>
-              <p className="text-xs text-slate-500">{t("checkout.vatNote")}</p>
+              <p className="text-xs text-slate-500">
+                {isDe
+                  ? "Inkl. Abholung in Deutschland – deshalb günstiger als internationaler Versand."
+                  : "Incl. ophaling in Duitsland — daarom goedkoper dan internationaal verzenden."}
+              </p>
+              <PickupNotice />
             </div>
+
+            <WhyCheaperCard compact />
+
+            <label className="flex items-start gap-2.5 rounded-xl border border-line bg-paper p-3 text-xs leading-relaxed text-ink-2">
+              <input
+                type="checkbox"
+                checked={termsAccepted}
+                onChange={(e) => setTermsAccepted(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-accent"
+              />
+              <span>
+                {isDe ? "Ich habe die " : "Ik heb de "}
+                <Link href="/agb" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+                  AGB
+                </Link>
+                {isDe ? ", die " : ", de "}
+                <Link href="/datenschutz" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+                  {isDe ? "Datenschutzerklärung" : "privacyverklaring"}
+                </Link>
+                {isDe ? " und das " : " en het "}
+                <Link href="/widerrufsrecht" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+                  {isDe ? "Widerrufsrecht" : "herroepingsrecht"}
+                </Link>
+                {isDe ? " gelesen." : " gelezen."}
+              </span>
+            </label>
 
             {!profileReady && !senders.missing && !senders.loading ? (
               <p className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700 ring-1 ring-rose-200">
@@ -374,7 +618,7 @@ export function CheckoutView({
               variant="accent"
               className="w-full"
               loading={paying === "letter"}
-              disabled={!selected || !!issue || !profileReady || paying !== null || (!paymentsReady && !simulated)}
+              disabled={!selected || !!issue || !profileReady || !termsAccepted || paying !== null || (!paymentsReady && !simulated)}
               onClick={pay}
               icon={<Lock className="h-4 w-4" aria-hidden="true" />}
             >
@@ -382,15 +626,18 @@ export function CheckoutView({
             </Button>
 
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
-                {["iDEAL", "Apple Pay", "Google Pay", "PayPal", "SEPA", "Creditcard"].map((label) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {["Stripe", "iDEAL"].map((label) => (
                   <span key={label} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">
                     <CreditCard className="h-3 w-3" aria-hidden="true" />
                     {label}
                   </span>
                 ))}
+                <Link href="/roadmap#sepa" className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-1 text-[11px] text-mute hover:text-ink">
+                  SEPA <RoadmapBadge feature="sepa" locale={isDe ? "de" : "nl"} />
+                </Link>
               </div>
-              <p className="text-xs leading-relaxed text-mute">{t("checkout.payMethodsNote")} {t("checkout.secureNote")}</p>
+              <p className="text-xs leading-relaxed text-mute">{t("checkout.secureNote")}</p>
             </div>
           </Card>
         </aside>

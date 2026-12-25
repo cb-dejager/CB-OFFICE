@@ -103,6 +103,20 @@ describe("Braini boundaries", () => {
   it("does not imply that no deadline exists", () => {
     assert.match(text("Welche Frist habe ich?", snapshot()), /heißt nicht, dass für Sie keine Frist läuft/);
   });
+  it("answers broad NL + DE mailroom questions without AI calls", () => {
+    const empty = snapshot([]);
+    assert.equal(askBraini("Welke envelop en vouwlijnen gebruiken jullie?", empty).intent, "envelope");
+    assert.equal(askBraini("DIN lang oder C4 ungefaltet mit Falzmarken?", empty).intent, "envelope");
+    assert.equal(askBraini("Wat kost een brief in kleur?", empty).intent, "pricing");
+    assert.equal(askBraini("Was kostet ein Brief inkl. MwSt.?", empty).intent, "pricing");
+    assert.equal(askBraini("Heb ik een Gutscheincode of referral tegoed?", empty).intent, "voucher");
+    assert.equal(askBraini("Wo kann ich meinen Rabattcode einlösen?", empty).intent, "voucher");
+    assert.equal(askBraini("Hoe lang duurt de verzending met track & trace?", empty).intent, "shipping");
+    assert.equal(askBraini("Wie melde ich mich mit Passkey oder Authentik an?", empty).intent, "auth");
+    assert.equal(askBraini("Is mijn privacy en DSGVO goed geregeld?", empty).intent, "privacy");
+    assert.equal(askBraini("Krijg ik een factuur met btw bij iDEAL?", empty).intent, "invoice");
+    assert.equal(askBraini("Hoi!", empty).intent, "greeting");
+  });
 });
 
 it("every link Braini can produce points to an existing portal page", () => {

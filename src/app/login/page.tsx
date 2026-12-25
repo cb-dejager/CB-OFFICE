@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import { isAdminAuthenticated } from "@/lib/auth/admin";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getAuthentikConfig } from "@/lib/auth/authentik";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthForm } from "@/components/auth/auth-form";
-import { getSocialLoginFlags } from "@/lib/auth/social";
+import { AuthentikFlowForm } from "@/components/auth/authentik-flow-form";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +28,26 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const next = safeNext(params.next);
+  const needsAdmin = next === "/admin" || next.startsWith("/admin/") || next.startsWith("/admin?");
 
   const user = await getCurrentUser();
-  if (user) redirect(next);
-  const social = await getSocialLoginFlags();
+  if (user && (!needsAdmin || (await isAdminAuthenticated()))) redirect(next);
+
+  const authentik = getAuthentikConfig();
+  const initialMode = params.mode === "register" ? "register" : "login";
 
   return (
     <AuthShell>
-      <AuthForm key={`${params.mode}:${next}`} initialMode={params.mode === "register" ? "register" : "login"} next={next} social={social} />
+      {authentik ? (
+        <AuthentikFlowForm
+          key={`${initialMode}:${next}:ak`}
+          initialMode={initialMode}
+          next={next}
+          enrollmentEnabled={Boolean(authentik.enrollmentFlowSlug)}
+        />
+      ) : (
+        <AuthForm key={`${initialMode}:${next}`} initialMode={initialMode} next={next} />
+      )}
     </AuthShell>
   );
 }

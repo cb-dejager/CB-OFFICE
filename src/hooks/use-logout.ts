@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
-import { api, clearFallbackSessionToken } from "@/lib/api-client";
+import { adminToken, api, clearFallbackSessionToken } from "@/lib/api-client";
 
 /**
  * Shared logout for the sidebar and the account page.
@@ -22,6 +22,7 @@ export function useLogout() {
       // The document reset below still drops every in-memory credential.
     } finally {
       clearFallbackSessionToken();
+      adminToken.clear();
       // A full document reset also forgets memory-only profile and session data.
       window.location.replace(window.location.origin);
     }

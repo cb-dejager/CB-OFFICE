@@ -167,6 +167,11 @@ export const checkoutSchema = z.discriminatedUnion("kind", [
     letterId: uuidSchema,
     shippingMethod: shippingSchema,
     sender: senderSchema,
+    envelope: z.enum(["dl_window", "c4_window"]).optional(),
+    pages: z.number().int().min(1).max(20).optional(),
+    printMode: z.enum(["bw", "color"]).optional(),
+    destination: z.enum(["domestic", "eu"]).optional(),
+    voucherCode: z.string().trim().min(1).max(32).optional(),
   }),
   z.object({
     kind: z.literal("subscription"),

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, CircleHelp, Clock, CreditCard, FileText, LockKeyhole, LogIn, Plus, ShieldCheck, UploadCloud } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CircleHelp, Clock, CreditCard, FileText, LockKeyhole, LogIn, Plus, ShieldCheck, Tag, UploadCloud, X } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { ApiError, api } from "@/lib/api-client";
 import { Modal } from "@/components/ui/modal";
@@ -14,7 +14,20 @@ import { CountryFlag } from "@/components/ui/flags";
 import { labelledAddressHints } from "@/lib/postal/address-hints";
 import { splitPostalCity } from "@/lib/address";
 import { AddressLookupFields } from "@/components/postal/address-lookup-fields";
-import { carrierForCountry, carrierLabelKey, formatMoney, shippingAmountCents } from "@/lib/pricing";
+import {
+  COLOR_PER_PAGE_CENTS,
+  ENVELOPE_PRICES_CENTS,
+  calculateMailPrice,
+  carrierForCountry,
+  carrierLabelKey,
+  formatMoney,
+  shippingAmountCents,
+  type EnvelopeType,
+  type PrintMode,
+} from "@/lib/pricing";
+import { PickupNotice } from "@/components/postal/pickup-notice";
+import { WhyCheaperCard } from "@/components/postal/why-cheaper-card";
+import { RoadmapBadge } from "@/components/ui/roadmap-badge";
 import type { Country, SenderInfo, ShippingMethod } from "@/lib/types";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -78,6 +91,15 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
   const [sender, setSender] = useState<SenderInfo>(() => emptySender("DE"));
   const [recipient, setRecipient] = useState<GuestRecipient>(() => emptyRecipient("DE"));
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("standard");
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [envelopeChoice, setEnvelopeChoice] = useState<EnvelopeType>("dl_window");
+  const [printMode, setPrintMode] = useState<PrintMode>("bw");
+  // DE-only MVP scope: non-German destinations are shown as "Binnenkort" / "Bald".
+  const destination = "domestic" as const;
+  const [voucherInput, setVoucherInput] = useState("");
+  const [voucherBusy, setVoucherBusy] = useState(false);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [voucher, setVoucher] = useState<{ code: string; discountCents: number; label: string } | null>(null);
   const [viewedPages, setViewedPages] = useState<number[]>([]);
   const [finalPreviewPages, setFinalPreviewPages] = useState<number[]>([]);
   const [allPagesConfirmed, setAllPagesConfirmed] = useState(false);
@@ -90,10 +112,29 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
   const [noticeText, setNoticeText] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
+  const isDe = locale === "de";
   const totalPages = draft?.pageCount ?? 0;
   const allPagesViewed = totalPages > 0 && viewedPages.length === totalPages;
   const allFinalPreviewPagesViewed = totalPages > 0 && finalPreviewPages.length === totalPages;
-  const formattedTotal = formatMoney(shippingAmountCents(shippingMethod), locale);
+  const forcedC4 = totalPages > 5;
+  const effectiveEnvelope: EnvelopeType = forcedC4 ? "c4_window" : envelopeChoice;
+  const usesExtras = showMoreOptions || effectiveEnvelope !== "dl_window" || printMode !== "bw" || Boolean(voucher);
+  const guestBasePricing = calculateMailPrice({
+    method: shippingMethod,
+    envelope: effectiveEnvelope,
+    pages: usesExtras ? Math.max(1, totalPages || 1) : 1,
+    printMode,
+    destination,
+  });
+  const guestPricing = calculateMailPrice({
+    method: shippingMethod,
+    envelope: effectiveEnvelope,
+    pages: usesExtras ? Math.max(1, totalPages || 1) : 1,
+    printMode,
+    destination,
+    discountCents: voucher?.discountCents ?? 0,
+  });
+  const formattedTotal = formatMoney(guestPricing.totalCents, locale);
   const canEdit = !order;
   const claimHref = isLoggedIn ? "/bestellingen/claim" : `/login?mode=register&next=${encodeURIComponent("/bestellingen/claim")}`;
 
@@ -245,7 +286,19 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
       });
       setDraft({ ...draft, reviewedAt: reviewed.reviewedAt, reviewedRevision: draft.revision, reviewedSha256: draft.sha256 });
       const checkout = await api<{ url: string; alreadyPaid?: boolean }>("/api/guest-checkout", {
-        method: "POST", json: { shippingMethod, termsAccepted: true },
+        method: "POST",
+        json: {
+          shippingMethod,
+          termsAccepted: true,
+          ...(usesExtras
+            ? {
+                envelope: effectiveEnvelope,
+                printMode,
+                destination,
+                ...(voucher ? { voucherCode: voucher.code } : {}),
+              }
+            : {}),
+        },
       });
       window.location.assign(checkout.url);
     } catch (error) {
@@ -358,8 +411,35 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
     </GuestFlowFrame>;
   }
 
-  const shippingPrice = formatMoney(shippingAmountCents(shippingMethod), locale);
+  const shippingPrice = formatMoney(guestPricing.totalCents, locale);
   const postalTerms = postalTermsForRoute(sender.country, shippingMethod);
+
+  async function applyGuestVoucher() {
+    const code = voucherInput.trim();
+    if (!code || voucherBusy) return;
+    setVoucherBusy(true);
+    setVoucherError(null);
+    try {
+      const res = await fetch("/api/vouchers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotalCents: guestBasePricing.subtotalCents }),
+      });
+      const data = (await res.json()) as
+        | { valid: true; code: string; discountCents: number; labelNl: string; labelDe: string }
+        | { valid: false; reason: string };
+      if (!res.ok || !data.valid) {
+        setVoucher(null);
+        setVoucherError(isDe ? "Code nicht gültig." : "Code niet geldig.");
+        return;
+      }
+      setVoucher({ code: data.code, discountCents: data.discountCents, label: isDe ? data.labelDe : data.labelNl });
+    } catch {
+      setVoucherError(isDe ? "Prüfung fehlgeschlagen." : "Controleren mislukt.");
+    } finally {
+      setVoucherBusy(false);
+    }
+  }
 
   return <GuestFlowFrame step={step} immersive={immersive}>
     <div className="guest-flow-layout">
@@ -444,6 +524,95 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
                 })}
               </div>
               <div className="flex gap-3 rounded-xl bg-canvas p-4 text-sm leading-relaxed text-mute"><LockKeyhole className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden /><p>{t("guestOrder.shipping.scope", { carrier: t(carrierLabelKey(carrierForCountry(sender.country))) })}</p></div>
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={showMoreOptions}
+                  onClick={() => setShowMoreOptions((open) => !open)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 transition hover:text-brand-600"
+                >
+                  <ChevronDown className={`size-3.5 transition ${showMoreOptions ? "rotate-180" : ""}`} aria-hidden />
+                  {isDe ? "Weitere Versandoptionen & Gutschein" : "Meer verzendopties & Gutscheincode"}
+                </button>
+                {showMoreOptions && (
+                  <div className="mt-3 space-y-3 rounded-2xl border border-line bg-canvas p-4">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">{isDe ? "Umschlag" : "Envelop"}</span>
+                        <div className="grid gap-1.5">
+                          {(["dl_window", "c4_window"] as const).map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              disabled={forcedC4 && key === "dl_window"}
+                              onClick={() => setEnvelopeChoice(key)}
+                              className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                                effectiveEnvelope === key
+                                  ? "border-brand-600 bg-white text-brand-700"
+                                  : "border-line bg-white/70 text-mute disabled:opacity-50"
+                              }`}
+                            >
+                              {key === "dl_window" ? (isDe ? "DIN lang (Standard)" : "DIN lang (standaard)") : `C4 (+${formatMoney(ENVELOPE_PRICES_CENTS.c4_window, locale)})`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">{isDe ? "Druck" : "Print"}</span>
+                        <div className="grid gap-1.5">
+                          {(["bw", "color"] as const).map((key) => (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setPrintMode(key)}
+                              className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                                printMode === key
+                                  ? "border-brand-600 bg-white text-brand-700"
+                                  : "border-line bg-white/70 text-mute"
+                              }`}
+                            >
+                              {key === "bw" ? (isDe ? "Schwarz-Weiß" : "Zwart-wit") : `${isDe ? "Farbe" : "Kleur"} (+${formatMoney(COLOR_PER_PAGE_CENTS, locale)}/p.)`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">{isDe ? "Ziel (MVP)" : "Bestemming (MVP)"}</span>
+                        <div className="grid gap-1.5">
+                          <div className="rounded-xl border border-brand-600 bg-white px-3 py-2 text-xs font-semibold text-brand-700">
+                            {isDe ? "Deutschland (DE→DE / NL→DE)" : "Duitsland (DE→DE / NL→DE)"}
+                          </div>
+                          <Link
+                            href="/roadmap#intl_shipping"
+                            className="flex items-center justify-between gap-1.5 rounded-xl border border-line bg-white/70 px-3 py-1.5 text-[11px] font-semibold text-mute hover:text-ink"
+                          >
+                            <span>{isDe ? "Weitere Länder" : "Andere landen"}</span>
+                            <RoadmapBadge feature="intl_shipping" locale={isDe ? "de" : "nl"} />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="guest-voucher" className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-faint">
+                        <Tag className="size-3" aria-hidden />
+                        {isDe ? "Gutschein / Referral" : "Gutscheincode / referral"}
+                      </label>
+                      {voucher ? (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+                          <span>{voucher.code} · {voucher.label} (−{formatMoney(guestPricing.discountCents, locale)})</span>
+                          <button type="button" onClick={() => { setVoucher(null); setVoucherInput(""); }} aria-label="Remove"><X className="size-3.5" aria-hidden /></button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <input id="guest-voucher" type="text" value={voucherInput} onChange={(e) => { setVoucherInput(e.target.value.toUpperCase()); setVoucherError(null); }} placeholder="NIEUWJAAR2027" className="h-9 flex-1 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink outline-none focus:border-brand-600" />
+                          <button type="button" disabled={voucherBusy || !voucherInput.trim()} onClick={() => void applyGuestVoucher()} className="h-9 rounded-xl border border-line-strong bg-white px-4 text-xs font-bold text-ink hover:border-ink disabled:opacity-50">{voucherBusy ? "…" : isDe ? "Anwenden" : "Toepassen"}</button>
+                        </div>
+                      )}
+                      {voucherError && <p role="alert" className="mt-1 text-xs text-rose-700">{voucherError}</p>}
+                    </div>
+                  </div>
+                )}
+              </div>
               <p className="text-xs text-mute">{t("guestOrder.shipping.vat")}</p>
               {errorText && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{errorText}</p>}
               <StepActions previous={goBack} next={() => setStep(4)} busy={busy} nextLabel={t("guestOrder.action.reviewOrder")} />
@@ -468,7 +637,7 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
                 <p>{t("guestOrder.payment.postalRoute", { origin: t(sender.country === "NL" ? "guestOrder.country.NL" : "guestOrder.country.DE"), destination: t(recipient.country === "NL" ? "guestOrder.country.NL" : "guestOrder.country.DE"), carrier: t(carrierLabelKey(carrierForCountry(sender.country))) })}</p>
                 <div><p>{t("guestOrder.payment.postalTerms")}</p><ul className="mt-1 list-disc space-y-1 pl-5">{postalTerms.map((item) => <li key={item.country}><Link href={item.termsUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t(item.termsKey)}</Link>{item.serviceUrl && item.serviceKey ? <> · <Link href={item.serviceUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t(item.serviceKey)}</Link></> : null}</li>)}</ul></div>
               </div>
-              <label className="flex items-start gap-3 rounded-xl border border-line bg-paper p-4 text-sm leading-relaxed"><input type="checkbox" className="mt-1 size-4 accent-accent" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>{t("guestOrder.payment.termsPrefix")} <Link href="/juridisch#voorwaarden" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t("footer.terms")}</Link> {t("guestOrder.payment.termsCarrierJoin")} {postalTerms.map((item, index) => <span key={item.country}>{index > 0 ? ` ${t("guestOrder.payment.termsAnd")} ` : " "}<Link href={item.termsUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t(item.termsKey)}</Link></span>)}. {t("guestOrder.payment.termsPrivacyJoin")} <Link href="/juridisch#privacy" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t("footer.privacy")}</Link> {t("guestOrder.payment.termsEnd")}</span></label>
+              <label className="flex items-start gap-3 rounded-xl border border-line bg-paper p-4 text-sm leading-relaxed"><input type="checkbox" className="mt-1 size-4 accent-accent" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>{t("guestOrder.payment.termsPrefix")} <Link href="/agb" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">AGB</Link> {t("guestOrder.payment.termsCarrierJoin")} {postalTerms.map((item, index) => <span key={item.country}>{index > 0 ? ` ${t("guestOrder.payment.termsAnd")} ` : " "}<Link href={item.termsUrl} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t(item.termsKey)}</Link></span>)}. {t("guestOrder.payment.termsPrivacyJoin")} <Link href="/datenschutz" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{t("footer.privacy")}</Link> &amp; <Link href="/widerrufsrecht" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">{isDe ? "Widerrufsrecht" : "Herroepingsrecht"}</Link> {t("guestOrder.payment.termsEnd")}</span></label>
               <div className="rounded-xl bg-brand-50 p-4 text-sm leading-relaxed text-accent-deep"><strong className="block">{t("guestOrder.payment.optionalAccount")}</strong><p className="mt-1">{t("guestOrder.payment.optionalAccountText")}</p></div>
               {errorText && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{errorText}</p>}
               <StepActions previous={goBack} next={() => void startPayment()} busy={busy} nextLabel={busy ? t("guestOrder.payment.opening") : t("guestOrder.payment.pay", { amount: shippingPrice })} nextIcon={<CreditCard size={16} aria-hidden />} nextDisabled={!allPagesViewed || !allPagesConfirmed || !allFinalPreviewPagesViewed || !finalReviewConfirmed || !termsAccepted} />
@@ -479,7 +648,8 @@ export function GuestOrderWizard({ isLoggedIn = false, immersive = false, paymen
 
       {step > 0 && <aside className="guest-flow-aside space-y-3 lg:sticky lg:top-24 lg:self-start">
         <div className="guest-card space-y-3 p-4 sm:p-5"><div className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={18} className="text-accent" aria-hidden />{t("guestOrder.trust.title")}</div><ul className="space-y-2 text-xs leading-relaxed text-mute"><li>• {t("guestOrder.trust.original")}</li><li>• {t("guestOrder.trust.encrypted")}</li><li>• {t("guestOrder.trust.noAccount")}</li></ul></div>
-        <div className="guest-card space-y-2 p-4 sm:p-5"><p className="text-xs font-bold uppercase tracking-wide text-mute">{t("guestOrder.summary.total")}</p><p className="text-2xl font-bold tabular-nums text-ink">{formattedTotal}</p><p className="text-xs leading-relaxed text-mute">{t("guestOrder.shipping.vat")}</p></div>
+        <div className="guest-card space-y-2 p-4 sm:p-5"><p className="text-xs font-bold uppercase tracking-wide text-mute">{t("guestOrder.summary.total")}</p><p className="text-2xl font-bold tabular-nums text-ink">{formattedTotal}</p><PickupNotice /><p className="text-xs leading-relaxed text-mute">{isDe ? "Inkl. Abholung in Deutschland – deshalb günstiger als internationaler Versand." : "Incl. ophaling in Duitsland — daarom goedkoper dan internationaal verzenden."}</p></div>
+        <WhyCheaperCard compact />
       </aside>}
     </div>
     <p className="guest-flow-legal-note text-xs leading-relaxed text-mute">{t("guestOrder.footer.note")} <Link href="/juridisch#privacy" className="font-semibold text-accent underline">{t("footer.privacy")}</Link>.</p>
