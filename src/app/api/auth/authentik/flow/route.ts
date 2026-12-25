@@ -47,6 +47,40 @@ export async function GET(req: Request) {
   }
 }
 
+const ALLOWED_FLOW_KEYS = new Set([
+  "component",
+  "uid_field",
+  "password",
+  "password_repeat",
+  "remember_me",
+  "code",
+  "token",
+  "selected_challenge",
+  "webauthn",
+  "response",
+  "name",
+  "email",
+  "username",
+]);
+const MAX_FLOW_BODY_BYTES = 32_768;
+
+function sanitizeFlowBody(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ALLOWED_FLOW_KEYS.has(key)) return null;
+    if (key === "component" || key === "uid_field" || key === "password" || key === "password_repeat" || key === "code" || key === "token" || key === "webauthn" || key === "name" || key === "email" || key === "username") {
+      if (typeof value !== "string" && typeof value !== "number" && value !== null && value !== undefined) return null;
+    } else if (key === "remember_me") {
+      if (typeof value !== "boolean") return null;
+    } else if (value !== null && typeof value !== "object") {
+      return null;
+    }
+    out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /**
  * POST /api/auth/authentik/flow — submits one stage response to the configured
  * Authentik authentication or enrollment flow.
@@ -64,8 +98,18 @@ export async function POST(req: Request) {
   const limited = rateLimit(`ak-flow-post:${clientIp(req)}`, 40, 60_000);
   if (!limited.allowed) return rateLimitedResponse(limited, "rate_limited");
 
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
+  const rawText = await req.text().catch(() => "");
+  if (!rawText || rawText.length > MAX_FLOW_BODY_BYTES) {
+    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return NextResponse.json({ error: "invalid_input" }, { status: 400 });
+  }
+  const body = sanitizeFlowBody(parsed);
+  if (!body) {
     return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   }
 
