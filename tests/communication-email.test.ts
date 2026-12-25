@@ -120,6 +120,8 @@ describe("shipment status message", () => {
     assert.match(de.text, /#ABCDEF01/);
     assert.match(de.text, /keine Sendungsnummer verfügbar/);
     assert.match(de.html, /<html lang="de">/);
+    assert.match(de.html, /\/impressum/);
+    assert.match(nl.html, /support@collabrains\.nl/);
   });
 
   it("strips control characters and escapes tracking text before HTML output", () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Bell, Car, Check, Plus, Search, Trash2 } from "lucide-react";
+import { Bell, Car, Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button, Card, Field, Input, PageHeader } from "@/components/ui";
 import { useI18n } from "@/i18n/provider";
 import { trackEvent } from "@/lib/analytics";
@@ -23,6 +23,7 @@ export function VehicleModule() {
   const [busyLookup, setBusyLookup] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [draft, setDraft] = useState<RdwVehicleRecord | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [remindDays, setRemindDays] = useState<number>(14);
   const [saving, setSaving] = useState(false);
   const [vehicles, setVehicles] = useState<SavedVehicle[]>([]);
@@ -122,13 +123,15 @@ export function VehicleModule() {
     if (!draft || saving) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/rdw/vehicles", {
-        method: "POST",
+      const endpoint = editingId ? `/api/rdw/vehicles/${editingId}` : "/api/rdw/vehicles";
+      const res = await fetch(endpoint, {
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...draft, remindDays }),
       });
       if (res.ok) {
         setDraft(null);
+        setEditingId(null);
         setKenteken("");
         setFin("");
         await loadVehicles();
@@ -219,11 +222,13 @@ export function VehicleModule() {
               </Field>
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setDraft(null)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => { setDraft(null); setEditingId(null); }}>
                 {isDe ? "Abbrechen" : "Annuleren"}
               </Button>
               <Button type="submit" variant="accent" size="sm" loading={saving} icon={<Plus className="size-4" aria-hidden />}>
-                {isDe ? "Speichern & APK erinnern" : "Opslaan & APK-herinnering"}
+                {editingId
+                  ? isDe ? "Änderungen speichern" : "Wijzigingen opslaan"
+                  : isDe ? "Speichern & APK erinnern" : "Opslaan & APK-herinnering"}
               </Button>
             </div>
           </form>
@@ -273,6 +278,27 @@ export function VehicleModule() {
                     {copiedId === v.id ? <Check className="size-3.5 text-emerald-700" aria-hidden /> : null}
                     {isDe ? "Für Brief kopieren" : "Kopieer voor brief"}
                   </Button>
+                  <button
+                    type="button"
+                    aria-label={isDe ? "Fahrzeug bearbeiten" : "Voertuig bewerken"}
+                    onClick={() => {
+                      setEditingId(v.id);
+                      setDraft({
+                        kenteken: v.kenteken,
+                        merk: v.merk,
+                        handelsbenaming: v.handelsbenaming,
+                        voertuigsoort: v.voertuigsoort,
+                        eersteToelating: v.eersteToelating,
+                        apkVervaldatum: v.apkVervaldatum,
+                        finLast4: v.finLast4,
+                        note: v.note,
+                      });
+                      setRemindDays(v.remindDays ?? 14);
+                    }}
+                    className="grid size-9 place-items-center rounded-full border border-line bg-white text-mute transition hover:border-ink hover:text-ink"
+                  >
+                    <Pencil className="size-4" aria-hidden />
+                  </button>
                   <button
                     type="button"
                     aria-label={isDe ? "Fahrzeug löschen" : "Voertuig verwijderen"}

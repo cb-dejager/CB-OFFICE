@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, Download, Eye, Package, Plus, RefreshCw, Truck, XCircle } from "lucide-react";
+import { CreditCard, Download, Eye, Package, Plus, RefreshCw, RotateCcw, Truck, XCircle } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
 import { Modal } from "@/components/ui/modal";
@@ -168,6 +168,16 @@ export function OrdersList() {
                         <IconButton label={t("common.downloadPdf")} onClick={() => downloadSnapshot(order)}>
                           <Download className="h-4 w-4" aria-hidden="true" />
                         </IconButton>
+                        {order.letterId && (order.status === "paid" || order.status === "sent") ? (
+                          <LinkButton
+                            size="sm"
+                            variant="outline"
+                            href={`/checkout?letter=${encodeURIComponent(order.letterId)}`}
+                            icon={<RotateCcw className="size-3.5" aria-hidden />}
+                          >
+                            {locale === "de" ? "Erneut senden" : "Opnieuw versturen"}
+                          </LinkButton>
+                        ) : null}
                         {order.status === "pending_payment" ? (
                           <Button size="sm" loading={paying === order.id} disabled={paying !== null} onClick={() => void finishPayment(order)} icon={<CreditCard className="size-3.5" aria-hidden />}>{t("orders.payNow")}</Button>
                         ) : null}

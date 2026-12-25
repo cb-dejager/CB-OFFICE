@@ -169,6 +169,7 @@ export function buildShipmentStatusEmail(input: {
       note,
       locale,
       action: actionUrl ? { label: action, href: actionUrl } : undefined,
+      includeLegalFooter: true,
     }),
   };
 }

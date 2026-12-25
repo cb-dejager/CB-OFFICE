@@ -17,6 +17,7 @@ import { EmailModal } from "@/components/forms/email-modal";
 import { LetterDeadlines } from "@/components/agenda/letter-deadlines";
 import { useAgenda } from "@/components/agenda/agenda-provider";
 import { LetterFields } from "@/components/letters/letter-fields";
+import { RdwVehicleAutofill } from "@/components/rdw/vehicle-autofill";
 import { SenderSelect } from "@/components/profiles/sender-select";
 import { useLetterLink } from "@/hooks/use-letter-link";
 import { storedSenderKey, useSenderProfiles } from "@/hooks/use-sender-profiles";
@@ -415,7 +416,22 @@ export function LetterDetail({ id, initialProfileId }: { id: string; initialProf
                 <FormFieldsEditor fields={fields} onChange={setFields} disabled={busy !== null} />
               </>
             ) : (
-              <LetterFields value={draft} onChange={setDraft} disabled={busy !== null} country={senders.activeProfile.country} />
+              <>
+                <RdwVehicleAutofill
+                  disabled={busy !== null}
+                  onInsert={(line) =>
+                    setDraft((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            reference: prev.reference.trim() ? `${prev.reference.trim()} · ${line}` : line,
+                          }
+                        : prev,
+                    )
+                  }
+                />
+                <LetterFields value={draft} onChange={setDraft} disabled={busy !== null} country={senders.activeProfile.country} />
+              </>
             )}
           </Card>
 
