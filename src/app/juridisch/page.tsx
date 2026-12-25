@@ -1,0 +1,101 @@
+'use client';
+
+import Link from 'next/link';
+import { BrandHeader, BrandFooter } from '@/components/BrandHeader';
+import { useOffice } from '@/components/OfficeProvider';
+
+export default function LegalPage() {
+  const { t } = useOffice();
+  return (
+    <div className="light-site">
+      <BrandHeader />
+      <main className="mx-auto max-w-3xl px-5 py-12 md:py-20">
+        <h1 className="font-display text-4xl">{t('Privacy & voorwaarden', 'Datenschutz & AGB')}</h1>
+        <div className="cb-card mt-8 space-y-5 p-6 text-[15px] leading-relaxed text-mute md:p-9">
+          <h2 className="font-display text-2xl text-ink">
+            {t('Privacyverklaring (AVG)', 'Datenschutzerklärung (DSGVO)')}
+          </h2>
+          <p>
+            {t(
+              'CollaBrains Office gebruikt je accountgegevens, adressen, brieven, afspraken en bestellingen om je werkruimte en de afhandeling van post mogelijk te maken. We gebruiken noodzakelijke cookies voor het inloggen en de taalkeuze.',
+              'CollaBrains Office nutzt Kontodaten, Adressen, Briefe, Termine und Bestellungen für deinen Arbeitsbereich und die Bearbeitung der Post. Notwendige Cookies dienen der Anmeldung und Sprachauswahl.',
+            )}
+          </p>
+          <p>
+            {t(
+              'De scanner verwerkt camerabeelden, foto’s en pdf’s in je browser. De scans worden niet naar Office gestuurd. Voor een AI-concept worden je instructie, afzendernaam en de gekozen tekst pas op jouw verzoek met OpenAI gedeeld. In de voorbeeldmodus gebruiken we geen externe AI. Braini gebruikt voor de hulpfunctie vaste antwoorden in je browser. De hulpfunctie leest geen documenten en stuurt je chat niet door naar WhatsApp of support.',
+              'Der Scanner verarbeitet Kamerabilder, Fotos und PDFs im Browser. Scans werden nicht an Office gesendet. Für einen KI-Entwurf werden Anweisungen, Absendername und gewählter Text erst auf deinen Auftrag an OpenAI übermittelt. Der Beispielmodus nutzt keine externe KI. Braini verwendet für die Hilfefunktion feste Antworten im Browser, liest keine Dokumente und leitet den Chat nicht an WhatsApp oder den Support weiter.',
+            )}
+          </p>
+          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+            {t('Concepten en handtekeningen', 'Entwürfe und Unterschriften')}
+          </h2>
+          <p>
+            {t(
+              'De gratis Briefstudio bewaart je invoer niet op de server, tenzij je zelf kiest voor opslaan in je account. In de persoonlijke werkruimte wordt je brief na het bewerken automatisch opgeslagen. Je kunt maximaal tien eerdere versies zonder handtekening bekijken, herstellen en wissen. Bij het verwijderen van de brief wordt de bijbehorende geschiedenis gewist.',
+              'Das Gratis-Tool speichert deine Eingaben nur dann auf dem Server, wenn du sie ausdrücklich in deinem Konto speicherst. Im persönlichen Arbeitsbereich werden Änderungen automatisch gespeichert. Du kannst bis zu zehn frühere Versionen ohne Unterschrift ansehen, wiederherstellen und löschen. Wenn du den Brief löschst, wird sein Verlauf ebenfalls gelöscht.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Een getekende of getypte handtekening is een afbeelding in je document, geen gekwalificeerde elektronische handtekening. De brief behoudt de datum van ondertekening. Wijzig je de tekst, het adres of de brieftaal, dan moet je opnieuw ondertekenen. Een bestelling behoudt de oorspronkelijke afdrukkopie, ook als je het concept later aanpast of verwijdert. Controleer bij de ontvanger of een kopie wordt geaccepteerd.',
+              'Eine gezeichnete oder getippte Unterschrift ist eine grafische Darstellung im Dokument, keine qualifizierte elektronische Signatur. Das Briefdatum bleibt das Datum der Unterschrift. Nach Änderungen an Inhalt, Adresse oder Briefsprache muss erneut unterschrieben werden. Bereits bestellte Druckkopien bleiben unverändert, auch wenn du den Entwurf später änderst oder löschst. Frage den Empfänger, ob eine Kopie akzeptiert wird.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Je kunt je accountgegevens en documenten exporteren of je account verwijderen via Mijn gegevens. Voor vragen over inzage, correctie of verwijdering kun je contact opnemen via ',
+              'Unter „Meine Daten“ kannst du deine Daten exportieren oder dein Konto löschen. Bei Fragen zu Auskunft, Berichtigung oder Löschung erreichst du uns unter ',
+            )}
+            <a href="mailto:privacy@collabrains.nl" className="text-brand">
+              privacy@collabrains.nl
+            </a>
+            .
+          </p>
+          <p>
+            {t(
+              'Bij een betaling via Stripe geven we een bestelreferentie, verzendwijze, vervoerder en het bedrag door. Wij delen je brieftekst, afzender en postadres niet met Stripe. Stripe verwerkt je betaalgegevens op zijn eigen betaalpagina. Na betaling en afgifte ontvang je een melding in Office en, indien ingesteld, een bevestiging per e-mail.',
+              'Bei einer Stripe-Zahlung übermitteln wir Referenz, Versandart, Versanddienst und Betrag. Brieftext, Absender und Postanschrift werden nicht an Stripe übermittelt. Stripe verarbeitet die Zahlungsdaten auf seiner Zahlungsseite. Nach Zahlung und Übergabe erhältst du eine Mitteilung in Office und, falls eingerichtet, eine Bestätigung per E-Mail.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Een lopende bestelling moet zijn afgerond of geannuleerd voordat je je account zelf kunt verwijderen. Voor hulp kun je contact opnemen met support.',
+              'Laufende Bestellungen müssen abgeschlossen oder storniert sein, bevor du dein Konto selbst löschen kannst. Wende dich bei Bedarf an den Support.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Na een echte verzending kun je vrijwillig een score geven. Deze wordt bij de bestelling bewaard en telt alleen mee in het anonieme gemiddelde vanaf drie beoordelingen. Je kunt je score bij de bestelling aanpassen of intrekken. Als je een telefoon- of WhatsApp-link gebruikt, opent de betreffende dienst zonder brief- of chatinhoud.',
+              'Nach dem Versand kannst du die Bestellung freiwillig bewerten. Die Bewertung zählt ab drei Bewertungen zum anonymen Durchschnitt. Du kannst sie bei der Bestellung ändern oder zurückziehen. Über Telefon- oder WhatsApp-Links öffnest du den jeweiligen Dienst ohne Brief- oder Chatinhalte.',
+            )}
+          </p>
+          <h2 className="font-display border-t pt-6 text-2xl text-ink">{t('Voorwaarden', 'Bedingungen')}</h2>
+          <p>
+            {t(
+              'Controleer de inhoud, adressen en termijnen altijd aan de hand van je origineel. Concepten zijn geen juridisch advies. Office berekent geen wettelijke termijnen en geeft geen bezorggarantie.',
+              'Prüfe Inhalt, Anschriften und Fristen anhand des Originals. Entwürfe sind keine Rechtsberatung. Office berechnet keine gesetzlichen Fristen und gibt keine Zustellgarantie.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Drukken, inpakken en afgeven bij PostNL of Deutsche Post zijn aparte stappen. Een download is geen verzendbevestiging. Voor bestellingen die als test zijn aangeduid wordt niets afgeschreven of fysiek verzonden. Bij een echte bestelling begint de verwerking pas na de betaalbevestiging van Stripe.',
+              'Drucken, Verpacken und Übergabe an PostNL oder Deutsche Post sind getrennte Schritte. Ein Download ist keine Versandbestätigung. Für als Test gekennzeichnete Bestellungen wird nichts abgebucht oder versendet. Echte Aufträge werden erst nach der Zahlungsbestätigung von Stripe bearbeitet.',
+            )}
+          </p>
+          <Link className="inline-block font-bold text-brand" href="/#tarieven">
+            {t('Bekijk tarieven', 'Preise ansehen')} →
+          </Link>
+          <h2 className="font-display border-t pt-6 text-2xl text-ink">{t('Colofon', 'Impressum')}</h2>
+          <p>
+            CollaBrains Office ·{' '}
+            <a className="text-brand" href="https://collabrains.nl/contact">
+              CollaBrains.nl
+            </a>
+          </p>
+        </div>
+      </main>
+      <BrandFooter />
+    </div>
+  );
+}

@@ -1,0 +1,55 @@
+name: Office checks
+on:
+  push:
+    branches: [main, master, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      database:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: office_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U postgres -d office_test'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/office_test
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npm exec tsc -- --noEmit --pretty false
+      - run: npm run build
+        env:
+          SKIP_DB_MIGRATIONS: '1'
+      - run: npx tsx scripts/verify-mails.ts
+      - run: npx tsx scripts/verify-shipping.ts
+      - run: npx playwright install --with-deps chromium --only-shell
+      - name: Browser tests on isolated standalone app
+        run: |
+          set -euo pipefail
+          cp -r public/. .next/standalone/public/
+          cp -r .next/static .next/standalone/.next/static
+          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 1 http://localhost:3000/api/health
+          node scripts/verify-customer.mjs
+          node scripts/verify-scanner.mjs
+          node scripts/verify-preview.mjs

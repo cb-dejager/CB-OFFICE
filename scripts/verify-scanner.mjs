@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { jsPDF } from 'jspdf';
+import sharp from 'sharp';
+
+const base = process.env.PREVIEW_URL || 'http://localhost:3000';
+const results = 'test-results';
+await mkdir(results, { recursive: true });
+const browser = await chromium.launch({
+  headless: true,
+  args: [
+    '--no-sandbox',
+    '--use-fake-ui-for-media-stream',
+    '--use-fake-device-for-media-stream',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+  ],
+});
+const errors = [];
+let page;
+const button = (name) => page.getByRole('button', { name, exact: true });
+const click = (name) => button(name).click();
+const check = async (selector) => {
+  await page
+    .locator(`${selector}:visible,.scan-warning:visible`)
+    .first()
+    .waitFor({ state: 'visible', timeout: 40000 });
+  if (!(await page.locator(selector).first().isVisible()))
+    throw new Error(await page.locator('.scan-warning').first().innerText());
+};
+const upload = (files) => page.locator('.scanner input[multiple]').setInputFiles(files);
+const ready = () => page.locator('.scanner[aria-busy=false]').waitFor({ state: 'visible' });
+const capture = (name) => page.screenshot({ path: `${results}/${name}.png` });
+const doc = new jsPDF();
+doc.text('Eerste pagina - document A', 20, 40);
+doc.addPage();
+doc.text('Tweede pagina - document B', 20, 40);
+const pdf = {
+  name: 'voorbeeld.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from(doc.output('arraybuffer')),
+};
+const photo = {
+  name: 'brief.jpg',
+  mimeType: 'image/jpeg',
+  buffer: await sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1280"><rect width="100%" height="100%" fill="#23203a"/><polygon points="110,160 970,135 940,1130 130,1150" fill="white"/><g fill="#111" font-family="Liberation Sans"><text font-size="58" x="220" y="390">Testdocument 2026</text><text font-size="35" x="220" y="520">Dit is de eerste pagina van de brief.</text><text font-size="35" x="220" y="610">Amsterdam en Berlijn</text></g></svg>`,
+    ),
+  )
+    .jpeg({ quality: 95 })
+    .toBuffer(),
+};
+async function start(width = 1280, height = 850) {
+  page = await browser.newPage({
+    viewport: { width, height },
+    isMobile: width < 600,
+    hasTouch: width < 600,
+    reducedMotion: 'reduce',
+    acceptDownloads: true,
+  });
+  page.setDefaultTimeout(10000);
+  page.on('pageerror', (err) => errors.push(`page: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text().slice(0, 250));
+  });
+  page.on('request', (req) => {
+    if (
+      req.method() === 'POST' ||
+      (req.url().startsWith('http') && new URL(req.url()).origin !== new URL(base).origin)
+    )
+      errors.push(`Unexpected scanner request ${req.method()} ${req.url().slice(0, 80)}`);
+  });
+}
+try {
+  await start();
+  await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
+  await upload([pdf]);
+  await check('.scan-strip');
+  await ready();
+  assert.equal(await page.locator('.scan-strip img').count(), 2);
+  await click('Pagina naar achteren');
+  assert.equal(await page.locator('.scan-counter').innerText(), '2 / 2');
+  await click('Draaien');
+  await ready();
+  await page.waitForFunction(() => {
+    const img = document.querySelector('.scan-preview-image');
+    return img.naturalWidth > img.naturalHeight;
+  });
+  const download = page.waitForEvent('download');
+  await click('Pdf downloaden (2)');
+  const file = await readFile(await (await download).path());
+  assert.equal(
+    (file.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length,
+    2,
+    'Two A4 sheets expected',
+  );
+  await click('Tekst herkennen');
+  await check('.scan-reading');
+  assert.match(await page.locator('.scan-reading textarea').inputValue(), /Tweede pagina.*Eerste pagina/s);
+  await click('Naar de Briefstudio');
+  await page.waitForURL(/\/gratis\?start=scan/);
+  await page.waitForFunction(() =>
+    document.querySelector('.original-source textarea')?.value.includes('Tweede pagina'),
+  );
+  await capture('ocr-studio');
+  await click('Bestand wissen');
+  await click('Scannen of uploaden Camera, foto’s of pdf · tot 10 pagina’s');
+  await upload([photo, photo]);
+  await check('.scan-strip');
+  await ready();
+  await capture('scan-embedded');
+  await click('Bijsnijden');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.crop-holder canvas') &&
+      !document.querySelector('.crop-actions button:last-child').disabled,
+  );
+  await capture('scan-crop');
+  await click('Volledig');
+  await click('Toepassen');
+  await ready();
+  await click('Zwart-wit');
+  await ready();
+  await click('Verwijderen');
+  await ready();
+  assert.equal(await page.locator('.scan-strip img').count(), 1);
+  await click('Ongedaan maken');
+  assert.equal(await page.locator('.scan-strip img').count(), 2);
+  await click('Tekst herkennen');
+  await check('.scan-reading');
+  const text = await page.locator('.scan-reading textarea').inputValue();
+  console.log('OCR:', text.slice(0, 220));
+  assert.ok((text.match(/2026/g) || []).length >= 2);
+  await click('Tekst gebruiken');
+  assert.equal(await page.locator('.original-source textarea').inputValue(), text);
+  console.log('OK: PDF read/reorder/export, editor, crop, tone, delete/undo, two-page photo OCR');
+  await page.close();
+
+  await start(390, 844);
+  await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => {
+    const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    window.streams = [];
+    navigator.mediaDevices.getUserMedia = async (opts) => {
+      const stream = await gum(opts);
+      window.streams.push(stream);
+      return stream;
+    };
+  });
+  await click('Camera starten');
+  await page.waitForFunction(() => document.querySelector('.scan-shutter')?.disabled === false);
+  await capture('camera-mobile');
+  await click('Foto maken');
+  await button('Klaar (1)').waitFor();
+  await click('Foto maken');
+  await button('Klaar (2)').waitFor();
+  assert.equal(await page.evaluate(() => window.streams.length), 1);
+  await click('Klaar (2)');
+  await check('.scan-strip');
+  await click('Verwijderen');
+  assert.equal(await page.locator('.scan-strip img').count(), 1);
+  await page.waitForFunction(() => window.streams.every((s) => !s.active));
+  await upload([photo]);
+  await ready();
+  await page.waitForFunction(() => document.querySelectorAll('.scan-strip img').length === 2);
+  await capture('scan-mobile');
+  await page.evaluate(() => {
+    navigator.canShare = ({ files }) => files[0].type === 'application/pdf';
+    navigator.share = async ({ files }) => {
+      window.sharedPages = ((await files[0].text()).match(/\/Type\s*\/Page\b/g) || []).length;
+    };
+  });
+  await click('Pagina naar voren');
+  await click('Pdf delen');
+  await button('Open deelmenu').waitFor();
+  if (!(await page.evaluate(() => window.sharedPages))) await click('Open deelmenu');
+  await page.waitForFunction(() => window.sharedPages === 2);
+  console.log('OK: shared file has the two captured pages (simulated OS share target)');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  await click('Volgende scan');
+  await page.waitForFunction(() => document.querySelector('video')?.videoWidth);
+  await click('Camera sluiten');
+  await page.waitForFunction(() => window.streams.length === 2 && window.streams.every((s) => !s.active));
+  await page.evaluate(() => {
+    // Simulate a stable sheet without any real camera pictures. The shutter must not repeatedly scan it.
+    navigator.mediaDevices.getUserMedia = async () => {
+      const cv = document.createElement('canvas');
+      cv.width = 900;
+      cv.height = 1250;
+      const c = cv.getContext('2d');
+      const render = () => {
+        c.fillStyle = '#322448';
+        c.fillRect(0, 0, 900, 1250);
+        c.fillStyle = 'white';
+        c.fillRect(70, 110, 760, 1030);
+        c.fillStyle = '#111027';
+        c.font = 'bold 50px Arial';
+        c.fillText('Scanner voorbeeld', 141, 268);
+        requestAnimationFrame(render);
+      };
+      render();
+      return cv.captureStream(12);
+    };
+  });
+  await click('Volgende scan');
+  await button('Klaar (3)').waitFor();
+  await page.waitForTimeout(2500);
+  await click('Klaar (3)');
+  await click('Verwijderen');
+  await upload(Array.from({ length: 9 }, () => photo));
+  await page.locator('.scan-warning').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('.scan-strip img').count(), 2);
+  console.log('OK: camera, automatic track release, multi-input, page limit');
+  assert.deepEqual(errors, []);
+  console.log('OK: no console errors, document POSTs or remote resources');
+} catch (e) {
+  if (page && !page.isClosed()) {
+    console.error(
+      await page
+        .locator('body')
+        .innerText()
+        .catch(() => ''),
+      errors,
+    );
+    await capture('scan-issue');
+  }
+  throw e;
+} finally {
+  await browser.close();
+}

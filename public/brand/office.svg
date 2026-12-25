@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 41" fill="none">
+<defs><linearGradient id="a" x1="5" y1="4" x2="34" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#c1a4ff"/><stop offset=".65" stop-color="#8650ff"/><stop offset="1" stop-color="#6535ef"/></linearGradient><linearGradient id="b" x1="35" y1="8" x2="23" y2="42" gradientUnits="userSpaceOnUse"><stop stop-color="#b794ff"/><stop offset="1" stop-color="#602af0"/></linearGradient><linearGradient id="c" x1="6" y1="22" x2="30" y2="33" gradientUnits="userSpaceOnUse"><stop stop-color="#9871ff"/><stop offset="1" stop-color="#5423db"/></linearGradient></defs>
+<path d="M2 10.1C2 7.74 4.6 6.32 6.6 7.6L22 17.3 37.4 7.6C39.4 6.32 42 7.74 42 10.1V31.5A6.5 6.5 0 0 1 35.5 38h-27A6.5 6.5 0 0 1 2 31.5z" fill="url(#c)"/>
+<path d="M2.1 9.4C2.6 7.4 4.81 6.47 6.6 7.6l31.8 20.5c3.3 2.13 3.17 7.9-1 9.62C35.4 38.35 32.3 37 31 36L2 16.7Z" fill="url(#a)"/>
+<path d="M41.6 8.6c-.8-1.5-2.7-1.98-4.2-1L13 23l9 6.1 20-13.3v-5.7q0-.8-.4-1.5" fill="url(#b)"/>
+<path d="M22 .6c.86 4.9 2.3 6.32 7.2 7.2-4.9.87-6.34 2.31-7.2 7.2-.89-4.89-2.31-6.33-7.2-7.2C19.69 6.92 21.11 5.5 22 .6Z" fill="#c2a0ff"/>
+</svg>

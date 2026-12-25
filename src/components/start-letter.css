@@ -1,0 +1,217 @@
+.start-dialog {
+  width: min(94vw, 530px);
+  margin: auto;
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 26px;
+  background: white;
+  box-shadow: 0 35px 115px #0005;
+}
+.start-dialog[open] {
+  animation: appear-up 0.32s var(--cb-ease);
+}
+.start-choices {
+  color: #151328;
+  text-align: left;
+}
+.start-choices header {
+  position: relative;
+  padding: 32px;
+  min-height: 168px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse 70% 170% at 85% 60%, #422580, transparent), #141228;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+}
+.start-choices header > span {
+  color: #c8afff;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  font-weight: 740;
+  text-transform: uppercase;
+}
+.start-choices h2 {
+  color: white;
+  max-width: 240px;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.053em;
+  margin-top: 12px;
+}
+.start-choices header > img {
+  position: absolute;
+  z-index: -1;
+  right: 12%;
+  width: 29%;
+  height: auto;
+  top: 50%;
+  transform: translateY(-50%) rotate(3deg);
+  mix-blend-mode: screen;
+}
+.start-choices header button {
+  width: 36px;
+  height: 36px;
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #fff4;
+  color: #faf8ff;
+  background: #ffffff0d;
+}
+.start-choices header button:hover {
+  background: #fff2;
+}
+.start-choices nav {
+  padding: 12px 18px;
+}
+.start-choices nav a {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border-radius: 17px;
+  position: relative;
+  padding: 15px;
+}
+.start-choices nav a + a:before {
+  position: absolute;
+  content: '';
+  height: 1px;
+  background: #19162d0f;
+  left: 78px;
+  right: 18px;
+  top: -0.5px;
+}
+.start-art {
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 16px;
+}
+.start-fountain_pen {
+  background: #e4efff;
+}
+.start-scan {
+  background: #eae4ff;
+}
+.start-templates {
+  background: #fff2da;
+}
+.start-ai {
+  background: #eee2ff;
+}
+.start-art > svg { width: 51%; height: 51%; color: #6840c9; stroke-width: 1.8; }
+.start-choices a b {
+  font-size: 16px;
+  font-weight: 770;
+  letter-spacing: -0.025em;
+  line-height: 1.4;
+}
+.start-choices a small {
+  display: block;
+  font-size: 13px;
+  color: #68667e;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.start-choices nav a > svg {
+  margin-left: auto;
+  flex: none;
+  color: #827d99;
+  transition: transform 0.25s var(--cb-ease);
+}
+.start-choices nav a:hover {
+  background: #f7f5ff;
+}
+.start-choices nav a:hover b {
+  color: #6934da;
+}
+.start-choices nav a:hover > svg {
+  transform: translateX(3px);
+  color: #7546f4;
+}
+.start-choices footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  background: #f7f6fc;
+  border-top: 1px solid #ece9f6;
+  padding: 21px 15px;
+  color: #625e77;
+  font-size: 13px;
+  font-weight: 580;
+}
+.start-choices footer a {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-weight: 780;
+  color: #673acb;
+}
+.start-choices footer a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 540px) {
+  .start-dialog {
+    width: 100%;
+    inset: auto 0 0;
+    margin: 0;
+    border-radius: 26px 26px 0 0;
+  }
+  .start-dialog[open] {
+    animation: sheet-in 0.32s var(--cb-ease);
+  }
+  .start-choices header {
+    min-height: 144px;
+    padding: 24px;
+  }
+  .start-choices header > span {
+    font-size: 10px;
+  }
+  .start-choices h2 {
+    max-width: 58%;
+    font-size: clamp(26px, 7.5vw, 32px);
+  }
+  .start-choices header > img {
+    right: 12%;
+    width: 28%;
+  }
+  .start-choices nav {
+    padding: 10px;
+  }
+  .start-choices nav a {
+    padding: 14px 12px;
+    gap: 13px;
+  }
+  .start-choices a b {
+    font-size: 15px;
+  }
+  .start-choices a small {
+    font-size: 12.5px;
+  }
+  .start-art {
+    width: 44px;
+    height: 44px;
+  }
+  .start-choices footer {
+    font-size: 12px;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+  .start-choices header button {
+    top: 13px;
+    right: 13px;
+    width: 32px;
+    height: 32px;
+  }
+}

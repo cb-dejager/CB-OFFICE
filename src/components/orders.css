@@ -1,0 +1,163 @@
+.orders-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.order-card {
+  padding: 22px 25px;
+}
+.order-top {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  color: #74708a;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #eae8f2;
+  padding-bottom: 16px;
+}
+.order-top input {
+  width: 17px;
+  height: 17px;
+}
+.order-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+}
+.order-main:last-child {
+  padding-bottom: 0;
+}
+.order-main h2 {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+  font-weight: 780;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.order-main h2 .nation-flag {
+  width: 20px;
+  flex: none;
+}
+.order-main p {
+  font-size: 14px;
+  color: #6a6880;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.order-card .cb-btn {
+  min-height: 40px;
+  font-size: 13px;
+  padding-inline: 16px;
+}
+.order-search select {
+  max-width: 158px;
+}
+@media (max-width: 850px) {
+  .order-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .order-top {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .order-card {
+    padding: 19px;
+  }
+}
+@media (max-width: 680px) {
+  .order-search {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .order-search .flex-field {
+    grid-column: 1/-1;
+  }
+  .order-search select {
+    max-width: 100%;
+  }
+  .order-card .cb-btn {
+    padding-inline: 13px;
+  }
+  .order-top .cb-chip {
+    font-size: 11px;
+  }
+  .order-main p {
+    font-size: 13px;
+  }
+}
+
+.order-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.order-scope .pill-list {
+  margin: 0;
+}
+.order-card .order-top {
+  color: #66647a;
+}
+.order-card .order-main h2 {
+  font-size: 18px;
+}
+.order-main .button-row {
+  flex: none;
+}
+.order-card .button-row > .mini-link {
+  margin-left: auto;
+}
+.order-main .mini-link {
+  color: #6137cc;
+}
+.order-search select {
+  max-width: 200px;
+}
+@media (max-width: 1080px) {
+  .order-main {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .order-search select {
+    max-width: 170px;
+  }
+}
+@media (max-width: 550px) {
+  .order-scope .pill-list {
+    gap: 6px;
+  }
+  .order-scope .pill-list button {
+    font-size: 12px;
+    padding: 9px 13px;
+  }
+  .order-top .cb-chip {
+    margin-left: 0;
+  }
+  .order-top {
+    justify-content: flex-start;
+    row-gap: 9px;
+    column-gap: 13px;
+  }
+  .order-card .button-row {
+    gap: 8px;
+  }
+  .order-card .button-row .cb-btn {
+    font-size: 12px;
+    padding-inline: 12px;
+  }
+  .order-main .button-row {
+    border-top: 1px solid var(--color-line);
+    padding-top: 15px;
+  }
+  .order-main .button-row button:last-child {
+    margin-left: auto;
+  }
+}

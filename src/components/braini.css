@@ -1,0 +1,386 @@
+.braini-hello {
+  --portrait: clamp(99px, 8.9vw, 138px);
+  position: absolute;
+  z-index: 6;
+  right: -4.5%;
+  bottom: 8.5%;
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
+  pointer-events: auto;
+  border-radius: 60px;
+}
+.braini-portrait {
+  position: relative;
+  display: block;
+  width: var(--portrait);
+  height: var(--portrait);
+  flex-shrink: 0;
+  margin-left: 2px;
+  isolation: isolate;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #6951fd45, #6657fa24 75%, transparent);
+  filter: drop-shadow(0 7px 19px #462bb375);
+  transition: transform 0.4s var(--cb-ease);
+}
+.braini-portrait img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+}
+.braini-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+  padding: 14px 18px;
+  background: linear-gradient(120deg, #242040e8, #191632f2);
+  border: 1px solid #c6b6ff54;
+  backdrop-filter: blur(15px) saturate(135%);
+  border-radius: 18px 18px 5px 18px;
+  color: white;
+  box-shadow:
+    0 12px 45px #06052066,
+    inset 0 1px 1px #ffffff17;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  font-size: clamp(12px, 0.98vw, 15px);
+  margin-top: calc(var(--portrait) * -0.235);
+  transition:
+    transform 0.3s var(--cb-ease),
+    border-color 0.3s;
+  white-space: nowrap;
+}
+.braini-bubble:after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  bottom: 10px;
+  transform: rotate(-45deg);
+  width: 10px;
+  height: 10px;
+  background: #191632;
+  border: solid #c6b6ff4f;
+  border-width: 0 1px 1px 0;
+}
+.braini-bubble strong {
+  font-size: 1.08em;
+  font-weight: 760;
+  letter-spacing: -0.022em;
+}
+.braini-bubble strong em {
+  font-style: normal;
+  color: #c6abff;
+}
+.braini-bubble > span {
+  display: flex;
+  gap: 10px;
+  color: #d4cee8;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.96em;
+  font-weight: 550;
+}
+.braini-bubble svg {
+  color: #cab4ff;
+  transition: transform 0.24s;
+}
+.braini-hello:hover .braini-bubble,
+.braini-hello:focus-visible .braini-bubble {
+  transform: translateY(-3px);
+  border-color: #c4afffab;
+}
+.braini-hello:hover .braini-bubble svg {
+  transform: translateX(3px);
+}
+.braini-hello:hover .braini-portrait {
+  transform: rotate(5deg) scale(1.08);
+}
+.braini-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.braini-ask:hover {
+  color: #fff;
+}
+.braini-fab {
+  position: fixed;
+  z-index: 30;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  right: clamp(14px, 2.5vw, 36px);
+  border: 1px solid #a896f6ab;
+  border-radius: 50%;
+  background: #111935;
+  color: #fff;
+  width: 70px;
+  height: 70px;
+  box-shadow:
+    0 12px 27px -9px #160a5360,
+    0 2px 5px #1d10494d;
+  transition: transform 0.28s;
+}
+.braini-fab img {
+  border-radius: 50%;
+  width: 100%;
+}
+.braini-fab span {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: #794bf2;
+  border: 1px solid #b59aff;
+  border-radius: 50%;
+}
+.braini-fab:hover {
+  transform: translateY(-4px);
+}
+.braini-chat {
+  width: min(396px, 94vw);
+  color: white;
+  margin: auto max(24px, 3vw) 26px auto;
+  inset: auto 0 0 auto;
+  position: fixed;
+  border-radius: 25px;
+  border: 1px solid #ded8ff3d;
+  box-shadow:
+    0 20px 120px #03011859,
+    0 3px 20px #09041526;
+  overflow: hidden;
+}
+.braini-chat[open] {
+  animation: appear-up 0.24s var(--cb-ease);
+}
+.braini-chat::backdrop {
+  background: #0402135c;
+  backdrop-filter: blur(3px);
+}
+.braini-panel {
+  display: flex;
+  flex-direction: column;
+  background: #f7f7fc;
+  color: #211f31;
+  height: min(600px, 84dvh);
+}
+.braini-panel header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 18px;
+  background: radial-gradient(ellipse 80% 140% at 90% 100%, #4a2b93, transparent), #14132c;
+  color: white;
+}
+.braini-panel header img {
+  border-radius: 50%;
+}
+.braini-panel header div {
+  flex: 1;
+}
+.braini-panel header h2 {
+  font-size: 20px;
+  font-weight: 795;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.braini-panel header span {
+  font-size: 12.5px;
+  color: #d1cde2;
+}
+.braini-panel header button {
+  height: 37px;
+  width: 37px;
+  border-radius: 50%;
+  border: 1px solid #ffffff29;
+  background: #ffffff0d;
+  color: #efecff;
+  display: grid;
+  place-items: center;
+}
+.braini-panel header button:hover {
+  background: #ffffff24;
+}
+.braini-history {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 22px 20px;
+  font-size: 14px;
+  line-height: 1.58;
+}
+.braini-reply,
+.braini-question {
+  padding: 14px 16px;
+  width: fit-content;
+  max-width: 93%;
+  overflow-wrap: anywhere;
+}
+.braini-reply {
+  background: white;
+  border: 1px solid #e9e6f3;
+  border-radius: 5px 18px 18px;
+  box-shadow: 0 5px 12px -10px #1d104936;
+  font-weight: 550;
+}
+.braini-question {
+  margin: 13px 0 13px auto;
+  border-radius: 18px 18px 5px;
+  color: white;
+  background: linear-gradient(110deg, #8457f9, #6834e6);
+}
+.braini-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 16px;
+}
+.braini-choices button,
+.braini-more,
+.braini-link,
+.braini-contacts a {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: #653ad3;
+  font-weight: 715;
+  font-size: 13px;
+}
+.braini-choices button {
+  padding: 10px 13px;
+  min-height: 42px;
+  background: #fff;
+  border: 1px solid #ded4fc;
+  border-radius: 14px;
+}
+.braini-choices button:hover {
+  border-color: #af99f6;
+  background: #f3eeff;
+}
+.braini-link,
+.braini-contacts a {
+  margin-top: 10px;
+  width: fit-content;
+}
+.braini-link:hover {
+  text-decoration: underline;
+}
+.braini-letter {
+  padding: 10px 0;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.braini-letter b {
+  display: inline-block;
+  border-radius: 12px;
+  background: #ede9ff;
+  color: #6133c6;
+  padding: 3px 9px;
+  font-size: 11px;
+}
+.braini-letter strong {
+  display: block;
+  color: #1b123b;
+  margin: 14px 0 9px;
+}
+.braini-compose small {
+  display: block;
+  margin-block: 6px;
+  color: #685e81;
+}
+.braini-compose small[role='alert'] {
+  color: #ab1b41;
+}
+.braini-more {
+  color: #605978;
+  margin-top: 14px;
+}
+.braini-panel form {
+  padding: 12px 17px 13px;
+  border-top: 1px solid #e5e3ed;
+  background: white;
+}
+.braini-panel form > div {
+  position: relative;
+}
+.braini-panel input {
+  background: #f5f5fb;
+  font-size: 14px;
+  height: 50px;
+  border-radius: 16px;
+  padding-inline: 15px 50px;
+}
+.braini-panel form button {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  border-radius: 12px;
+  height: 36px;
+  width: 36px;
+  background: #7043ed;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.braini-panel form p {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: #68647c;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .braini-hello {
+    right: -0.5%;
+    bottom: 3%;
+    --portrait: clamp(80px, 9vw, 102px);
+  }
+  .braini-bubble {
+    font-size: 11px;
+    padding: 10px 12px;
+    border-radius: 14px 14px 4px;
+  }
+}
+@media (max-width: 760px) {
+  .braini-hello {
+    --portrait: clamp(86px, 22vw, 112px);
+    right: -1.6%;
+    bottom: 2%;
+  }
+  .braini-bubble {
+    font-size: 11.5px;
+    padding: 10px 13px;
+    border-radius: 14px 14px 4px;
+    gap: 2px;
+    margin-right: -4px;
+  }
+  .braini-fab {
+    width: 55px;
+    height: 55px;
+    right: 12px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .braini-fab span {
+    width: 21px;
+    height: 21px;
+  }
+  .braini-chat {
+    margin: auto auto 10px;
+    inset-inline: 0;
+  }
+  .braini-panel {
+    height: min(610px, 88dvh);
+  }
+}
+
+@media (max-width: 760px) {
+  body:has(.auth-site) .braini-fab {
+    display: none;
+  }
+}

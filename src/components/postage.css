@@ -1,0 +1,388 @@
+.postage {
+  background: radial-gradient(ellipse 41% 70% at 73% 54%, #46277850, transparent 94%), #0a0913;
+}
+.postage-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: min(9vw, 140px);
+}
+.postage-selector h2 {
+  max-width: 9em;
+  text-wrap: balance;
+}
+.postage-selector h2 em {
+  white-space: nowrap;
+}
+.send-where {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 35px 0 20px;
+  flex-wrap: wrap;
+}
+.send-where > span {
+  font-size: 14px;
+  color: #c4bfdc;
+  font-weight: 680;
+}
+.send-to {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 4px;
+  background: #ffffff06;
+  border: 1px solid #ffffff23;
+  border-radius: 50px;
+}
+.send-to button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  justify-content: center;
+  border-radius: 45px;
+  color: #c5c2d9;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.016em;
+  padding-inline: 16px;
+}
+.send-to button[aria-pressed='true'] {
+  color: white;
+  background: #32264f;
+  box-shadow:
+    0 3px 7px #0002,
+    inset 0 0 0 1px #c6a2ff3b;
+}
+.send-to button:hover {
+  color: white;
+}
+.send-options {
+  display: grid;
+  gap: 12px;
+}
+.send-options button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 74px;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid var(--stroke);
+  padding: 12px 24px;
+  color: #e3dff0;
+  background: #ffffff06;
+}
+.send-options button > svg {
+  color: #a598c3;
+  flex: none;
+}
+.send-options button span {
+  flex: 1;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  font-weight: 690;
+}
+.send-options button b {
+  white-space: nowrap;
+  font-size: 16px;
+  letter-spacing: -0.022em;
+}
+.send-options button i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid #a998d06e;
+  border-radius: 50%;
+}
+.send-options button:hover {
+  border-color: #a789f088;
+}
+.send-options button[aria-pressed='true'] {
+  color: white;
+  border-color: #946aff;
+  background: linear-gradient(110deg, #7040e933, #6440ad21);
+}
+.send-options button[aria-pressed='true'] > svg {
+  color: #b89cff;
+}
+.send-options button[aria-pressed='true'] i {
+  background: #8d5af8;
+}
+.quote-pocket {
+  position: relative;
+  isolation: isolate;
+  padding: 26px 0 14px;
+}
+.quote-pocket:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -17% -14%;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 30px,
+    #bb8fff24 31px,
+    transparent 32px
+  );
+  mask-image: radial-gradient(ellipse, #000 0%, #000 34%, transparent 72%);
+  transform: rotate(-26deg);
+}
+.quote-paper {
+  --inset: clamp(24px, 2.7vw, 42px);
+  position: relative;
+  max-width: 475px;
+  isolation: isolate;
+  border-radius: 22px;
+  margin: auto;
+  padding: var(--inset);
+  color: #161127;
+  box-shadow: 0 24px 60px #06000d47;
+}
+.quote-paper:after,
+.quote-paper:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: #f8f7ff;
+}
+.quote-paper:before {
+  z-index: -2;
+  background: linear-gradient(155deg, #a788ff, #6331ef 50%, #4f22b7);
+  transform: translate(5px, -6px) rotate(5deg);
+}
+.quote-brand {
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  letter-spacing: -0.05em;
+  font-weight: 800;
+}
+.quote-brand img {
+  margin-right: 7px;
+}
+.quote-brand span {
+  color: #7441e5;
+  margin-left: 4px;
+}
+.office-stamp {
+  position: absolute;
+  right: 7%;
+  top: 7%;
+  width: 18%;
+  aspect-ratio: 1/1.13;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(8deg);
+  border: 4px dotted #8d61f8;
+  background: linear-gradient(125deg, #9267f7, #5c2bca) padding-box;
+}
+.office-stamp:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #e9dcff74;
+}
+.office-stamp img {
+  position: relative;
+  width: 80%;
+  height: auto;
+  transform: rotate(-16deg);
+}
+.office-stamp span {
+  position: absolute;
+  bottom: 6px;
+  right: 8px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.office-stamp svg {
+  position: absolute;
+  width: 137%;
+  height: auto;
+  right: 63%;
+  bottom: -20%;
+  transform: rotate(-23deg);
+  color: #251d3f66;
+}
+.quote-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6840c3;
+  margin-top: clamp(48px, 4.6vw, 72px);
+}
+.quote-paper h3 {
+  font-size: clamp(26px, 2.15vw, 34px);
+  font-weight: 805;
+  letter-spacing: -0.048em;
+  line-height: 1.15;
+  margin-top: 5px;
+  animation: appear-up 0.35s var(--cb-ease);
+}
+.quote-note {
+  text-wrap: pretty;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 540;
+  color: #615d73;
+  margin-top: 10px;
+  min-height: 3.2em;
+}
+.quote-tear {
+  height: 1px;
+  margin-block: 24px;
+  background: repeating-linear-gradient(90deg, #d2ccdf 0 6px, transparent 6px 12px);
+}
+.quote-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 690;
+  font-size: 14px;
+  gap: 8px;
+}
+.quote-result b {
+  font-size: 26px;
+  letter-spacing: -0.044em;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.quote-paper .sky-button {
+  width: 100%;
+  margin-top: 23px;
+  min-height: 49px;
+  font-size: 15px;
+}
+.postage-preview {
+  margin-top: 46px;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.6;
+  color: #aba5c4;
+}
+@media (max-width: 1150px) {
+  .postage-inner {
+    gap: 6vw;
+  }
+  .send-to button {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .send-where {
+    gap: 10px;
+  }
+  .quote-note {
+    font-size: 14px;
+  }
+  .send-options button {
+    padding-inline: 19px;
+    gap: 13px;
+  }
+}
+@media (max-width: 960px) {
+  .send-where {
+    margin-top: 24px;
+  }
+  .send-where > span {
+    display: none;
+  }
+  .send-to {
+    width: 100%;
+  }
+  .send-to button {
+    flex: 1;
+  }
+  .send-options button span {
+    font-size: 15px;
+  }
+  .send-options button b {
+    font-size: 14px;
+  }
+  .quote-note {
+    font-size: 13px;
+  }
+  .quote-brand {
+    font-size: 15px;
+  }
+  .office-stamp span {
+    font-size: 9px;
+  }
+  .quote-paper {
+    --inset: 22px;
+  }
+  .quote-label {
+    margin-top: 49px;
+  }
+  .quote-result b {
+    font-size: 21px;
+  }
+}
+@media (max-width: 760px) {
+  .postage-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 29px;
+  }
+  .postage-selector h2 {
+    max-width: none;
+  }
+  .quote-pocket {
+    padding: 12px 6px;
+  }
+  .quote-paper:before {
+    transform: translate(2px, -3px) rotate(3deg);
+  }
+  .quote-paper {
+    max-width: 100%;
+  }
+  .office-stamp {
+    max-width: 60px;
+  }
+  .send-options button {
+    min-height: 62px;
+  }
+  .quote-tear {
+    margin-block: 19px;
+  }
+  .quote-label {
+    margin-top: 38px;
+  }
+  .postage-preview {
+    margin-top: 28px;
+    text-align: left;
+  }
+  .send-to button {
+    font-size: 14px;
+  }
+  .quote-pocket:before {
+    inset: -10%;
+  }
+}
+@media (max-width: 380px) {
+  .send-options button {
+    padding-inline: 12px;
+    gap: 10px;
+  }
+  .send-options button span,
+  .send-to button {
+    font-size: 13px;
+  }
+  .quote-paper {
+    --inset: 19px;
+  }
+  .quote-result {
+    font-size: 13px;
+  }
+  .quote-brand {
+    font-size: 14px;
+  }
+}

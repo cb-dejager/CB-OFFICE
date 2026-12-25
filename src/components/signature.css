@@ -1,0 +1,166 @@
+@font-face {
+  font-family: 'Office Allura';
+  src: url('/brand/type/Allura-Regular.ttf') format('truetype');
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
+.sign-tabs {
+  display: flex;
+  padding: 4px;
+  background: #f2f1f8;
+  border: 1px solid #e5e3f1;
+  border-radius: 15px;
+  gap: 5px;
+}
+.sign-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 39px;
+  font-weight: 710;
+  flex: 1;
+  color: #636073;
+  border-radius: 11px;
+  font-size: 14px;
+}
+.sign-tabs button[aria-pressed='true'] {
+  color: #6536d9;
+  background: white;
+  box-shadow: 0 2px 5px #25205212;
+}
+.sign-surface,
+.sign-sample {
+  position: relative;
+  background: radial-gradient(circle, #6757a717 1px, transparent 1.1px) white;
+  background-size: 16px 16px;
+  margin: 18px 0 14px;
+  border: 1px solid #d7d4e7;
+  border-radius: 15px;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.sign-surface {
+  padding: 2% 0;
+}
+.sign-surface:after {
+  position: absolute;
+  content: '';
+  left: 6%;
+  width: 88%;
+  top: 79%;
+  border-bottom: 1px dashed #c4c0d659;
+  pointer-events: none;
+}
+.sign-surface > span {
+  position: absolute;
+  pointer-events: none;
+  color: #736c8d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+.sign-sample svg {
+  max-width: 240px;
+  width: 75%;
+  margin: 24px auto;
+}
+.sign-pad {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 10/3;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+  z-index: 1;
+}
+.sign-typeset {
+  aspect-ratio: 3/1;
+}
+.sign-typeset > span {
+  font-family: 'Office Allura', cursive;
+  font-weight: 400;
+  font-style: normal;
+  color: inherit;
+  max-width: 95%;
+  overflow-wrap: anywhere;
+  line-height: 1.14;
+}
+.sign-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 15px auto 17px;
+}
+.ink-options {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+}
+.ink-options button {
+  border: 1px solid transparent;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+.ink-options button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.ink-options i {
+  background: currentColor;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ink-options svg {
+  color: white;
+}
+.sign-disclosure {
+  font-size: 12.5px;
+  color: #68657a;
+  line-height: 1.65;
+}
+@media (max-width: 490px) {
+  .sign-surface {
+    padding: 8% 0;
+  }
+  .sign-surface > span:not(.sign-typeset > span) {
+    font-size: 12px;
+    max-width: 88%;
+  }
+  .sign-buttons button {
+    font-size: 12.5px;
+  }
+  .sign-typeset {
+    aspect-ratio: 2/1;
+  }
+}
+
+.sign-surface:has(.sign-pad) {
+  padding: 0;
+}
+.sign-pad {
+  aspect-ratio: 3/1;
+}
+@media (max-width: 490px) {
+  .sign-pad {
+    aspect-ratio: 2/1;
+  }
+}

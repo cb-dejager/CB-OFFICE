@@ -1,0 +1,366 @@
+.guest-studio {
+  max-width: 1110px;
+  padding-block: 44px 84px;
+}
+.writer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.writer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+.writer-preview {
+  position: sticky;
+  top: 99px;
+}
+.writer-preview > div > p {
+  text-align: center;
+  color: #625b7d;
+  font-size: 12px;
+  margin-top: 16px;
+}
+.writer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: clamp(18px, 1.85vw, 28px);
+  scroll-margin-top: 16px;
+}
+.writer-card :is(input, select, textarea) {
+  font-size: 14px;
+}
+.assistant-tabs {
+  border-radius: 16px;
+  display: flex;
+  gap: 3px;
+  border: 1px solid #e9e7f4;
+  background: #f5f4fa;
+  padding: 4px;
+}
+.assistant-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  min-height: 41px;
+  border-radius: 12px;
+  color: #67647e;
+}
+.assistant-tabs button[aria-pressed='true'] {
+  background: white;
+  color: var(--color-brand);
+  box-shadow: 0 2px 5px #19114b17;
+}
+.doc-setting,
+.instruction-field > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.doc-setting > span,
+.instruction-field label {
+  font-size: 13px;
+  color: #4d4960;
+  font-weight: 720;
+}
+.doc-setting h2,
+.address-toggle,
+.schedule-doc > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 750;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.doc-setting h2 svg,
+.address-toggle svg,
+.schedule-doc > label svg {
+  color: var(--color-brand);
+}
+.doc-language {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 50px;
+  border: 1px solid #e8e5f0;
+  gap: 2px;
+}
+.doc-language button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 720;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  color: #57526b;
+}
+.doc-language button[aria-pressed='true'] {
+  background: #eae3ff;
+  color: #5827ca;
+}
+.drop-file {
+  width: 100%;
+  padding: 24px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  border-radius: 17px;
+  background: linear-gradient(#f9f7ff, #f5f1ff);
+  border: 1.4px dashed #bb9dff;
+  color: #7143e4;
+  font-size: 14px;
+}
+.drop-file span {
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: white;
+  width: 45px;
+  height: 45px;
+  box-shadow: 0 4px 12px #2e1b8614;
+}
+.drop-file b {
+  font-weight: 750;
+}
+.drop-file small {
+  color: var(--color-mute);
+  font-size: 12px;
+}
+.drop-file progress {
+  width: 75%;
+  height: 5px;
+  accent-color: #6a36ea;
+}
+.drop-file:hover,
+.drop-file.dragging {
+  border-color: #6935e1;
+  background: #f2eeff;
+}
+.loaded-file {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 15px;
+  color: #21634b;
+  font-weight: 690;
+  font-size: 13px;
+  padding: 9px 15px;
+  background: #edf9f5;
+}
+.loaded-file span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.original-source summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-brand);
+  font-size: 13px;
+  font-weight: 670;
+  list-style: none;
+}
+.original-source summary::-webkit-details-marker {
+  display: none;
+}
+.original-source[open] svg,
+.address-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.original-source textarea,
+.instruction-field textarea {
+  margin-top: 8px;
+}
+.instruction-field .mini-link {
+  font-size: 12px;
+}
+.assistant-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #746e89;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.assistant-note svg {
+  margin-top: 2px;
+  flex: none;
+}
+.address-unit,
+.schedule-doc {
+  padding: 15px;
+  background: #faf9fd;
+  border: 1px solid #eae7f4;
+  border-radius: 15px;
+}
+.address-toggle,
+.schedule-doc > label {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+.address-toggle svg:last-child,
+.schedule-doc input[type='checkbox'] {
+  margin-left: auto;
+}
+.schedule-doc input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+}
+.address-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.address-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.address-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #736f83;
+}
+.address-block :is(input, textarea, select) {
+  padding: 10px 11px;
+  font-size: 13px;
+}
+.address-block input {
+  margin-top: auto;
+}
+.writer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.writer-actions .cb-btn {
+  font-size: 13px;
+  min-height: 45px;
+  padding-inline: 8px;
+}
+@media (max-width: 1110px) {
+  .writer-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .assistant-tabs button {
+    flex-direction: column;
+    font-size: 12.5px;
+    gap: 4px;
+    padding: 8px 0;
+  }
+  .address-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 765px) {
+  .writer-grid {
+    display: block;
+  }
+  .writer-preview {
+    display: none;
+  }
+  .guest-studio {
+    padding-block: 26px 54px;
+  }
+  .address-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .writer-card {
+    gap: 15px;
+  }
+  .doc-setting h2 {
+    font-size: 14px;
+  }
+  .assistant-note {
+    font-size: 12px;
+  }
+  .guest-studio .workspace-heading {
+    position: relative;
+  }
+  .writer-actions .cb-btn {
+    font-size: 12px;
+  }
+}
+@media (max-width: 550px) {
+  .address-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .writer-card {
+    padding: 17px;
+  }
+  .writer-card .doc-language button {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .address-unit,
+  .schedule-doc {
+    padding: 13px;
+  }
+  .assistant-tabs button {
+    font-size: clamp(10px, 3.02vw, 13px);
+  }
+  .doc-setting > span {
+    font-size: 12px;
+  }
+  .writer-card .doc-setting h2 svg {
+    display: none;
+  }
+  .instruction-field .mini-link {
+    font-size: 11px;
+  }
+}
+
+.keep-draft-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 15px;
+  background: #f5f2ff;
+  color: #6540cf;
+  margin-bottom: 17px;
+  padding: 15px;
+}
+.keep-draft-summary div {
+  min-width: 0;
+}
+.keep-draft-summary svg {
+  flex: none;
+}
+.keep-draft-summary b,
+.keep-draft-summary small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.keep-draft-summary b {
+  font-weight: 750;
+  font-size: 15px;
+  color: #2c244a;
+}
+.keep-draft-summary small {
+  margin-top: 4px;
+  font-size: 12px;
+}

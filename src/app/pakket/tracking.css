@@ -1,0 +1,285 @@
+.tracking-site {
+  background:
+    radial-gradient(ellipse 42% 41% at 72% 40%, #45218367, transparent),
+    radial-gradient(ellipse 40% 40% at 7% 32%, #20173e88, transparent), var(--night);
+  color: #fff;
+  overflow-x: clip;
+}
+.track-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: clamp(20px, 5.8vw, 112px);
+  padding: clamp(45px, 5vw, 86px) 0;
+  min-height: calc(100svh - var(--nav-height));
+}
+.track-copy {
+  width: 100%;
+  max-width: 570px;
+  position: relative;
+  z-index: 1;
+  animation: appear-up 0.46s var(--cb-ease);
+}
+.track-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #c3aaff;
+}
+.track-copy h1 {
+  font-size: clamp(46px, 5.2vw, 80px);
+  line-height: 1.07;
+  font-weight: 800;
+  letter-spacing: -0.058em;
+  margin: 18px 0;
+}
+.track-copy h1 em {
+  font-style: normal;
+  color: #ac85ff;
+}
+.track-copy > p {
+  font-size: clamp(16px, 1.2vw, 19px);
+  color: #bbb8d0;
+  line-height: 1.62;
+  max-width: 28em;
+}
+.track-control {
+  margin-top: 31px;
+  display: grid;
+  gap: 25px;
+  width: 100%;
+  padding: clamp(20px, 2vw, 29px);
+  border: 1px solid #d6caff29;
+  border-radius: 24px;
+  background: linear-gradient(137deg, #28243d7f, #17152577);
+  box-shadow: 0 24px 75px -45px #060411;
+  backdrop-filter: blur(16px);
+}
+.tracking-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #0a0a1494;
+  border-radius: 15px;
+  border: 1px solid #e6dcff17;
+}
+.tracking-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  flex: 1;
+  min-height: 43px;
+  white-space: nowrap;
+  color: #c1bed8;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 740;
+}
+.tracking-tabs button:hover {
+  background: #ffffff0e;
+}
+.tracking-tabs button[aria-pressed='true'] {
+  color: white;
+  background: #352951;
+  box-shadow: inset 0 0 0 1px #b798ff51;
+}
+.tracking-tabs .nation-flag {
+  width: 16px;
+}
+.track-control form,
+.track-auth {
+  display: grid;
+  gap: 19px;
+}
+.track-control label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 660;
+  min-width: 0;
+}
+.track-control :is(input, select) {
+  height: 47px;
+  color: #fff;
+  border: 1px solid #ebe8ff2a;
+  background: #0c0b18;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.track-control :is(input, select):focus {
+  border-color: var(--lilac);
+}
+.track-field {
+  position: relative;
+}
+.track-field svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: #b3adc9;
+  transform: translateY(-50%);
+}
+.track-field input {
+  padding-left: 44px;
+}
+.track-address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.track-control .cb-btn {
+  min-height: 48px;
+  font-size: 15px;
+}
+.track-control small {
+  font-size: 12px;
+  color: #aaa5c0;
+  text-align: center;
+  margin-top: -4px;
+  line-height: 1.5;
+}
+.track-auth p {
+  font-size: 15px;
+  color: var(--faint);
+  line-height: 1.65;
+}
+.track-control [role='alert'] {
+  color: #ffbebd;
+  font-size: 14px;
+}
+.to-orders {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: #c6b0ff;
+  font-size: 14px;
+  font-weight: 690;
+  margin-top: 22px;
+}
+.to-orders:hover {
+  color: white;
+}
+.tracking-postbox {
+  position: relative;
+}
+.tracking-postbox:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -15%;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 55px,
+    #c497ff2e 56px,
+    transparent 57px
+  );
+  mask-image: radial-gradient(ellipse at center, black 0%, transparent 70%);
+  transform: rotate(-30deg) scaleY(0.75);
+}
+.tracking-postbox img {
+  position: relative;
+  width: 100%;
+  height: auto;
+  mix-blend-mode: screen;
+  animation: postbox-hover 6s ease-in-out alternate infinite;
+}
+@keyframes postbox-hover {
+  from {
+    transform: translateY(-5px) rotate(-2deg);
+  }
+  to {
+    transform: translateY(6px) rotate(2deg);
+  }
+}
+@media (max-width: 910px) {
+  .track-layout {
+    grid-template-columns: 1.25fr 1fr;
+  }
+  .track-control {
+    padding: 17px;
+  }
+  .tracking-tabs button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .track-control label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 750px) {
+  .track-layout {
+    position: relative;
+    display: block;
+    min-height: 0;
+    padding: 44px 0 65px;
+  }
+  .tracking-postbox {
+    position: absolute;
+    top: 24px;
+    right: -6px;
+    width: min(32%, 155px);
+  }
+  .track-copy h1 {
+    font-size: clamp(34px, 8vw, 52px);
+    max-width: 76%;
+  }
+  .track-copy > p {
+    font-size: 15px;
+    margin-top: 26px;
+  }
+  .track-control {
+    margin-top: 25px;
+    gap: 20px;
+  }
+  .tracking-tabs button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .track-control .cb-btn {
+    font-size: 14px;
+  }
+  .track-address {
+    gap: 10px;
+  }
+  .track-control .nation-flag {
+    width: 14px;
+  }
+  .track-label {
+    font-size: 13px;
+  }
+  .track-copy {
+    margin: auto;
+  }
+  .tracking-postbox:before {
+    display: none;
+  }
+}
+@media (max-width: 415px) {
+  .tracking-tabs button {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .track-control {
+    padding: 16px;
+  }
+  .track-address {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .track-copy > p {
+    font-size: 14px;
+  }
+  .track-field input {
+    font-size: 16px;
+  }
+  .tracking-tabs img {
+    width: 16px;
+  }
+  .tracking-postbox {
+    top: 32px;
+  }
+}
