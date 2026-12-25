@@ -150,6 +150,13 @@ export interface OrderSnapshot {
   }>;
   /** Preserved original scan or photo for visual form fulfillment overlay (Stirling-PDF style) */
   formImageBase64?: string | null;
+  /** Optional mailroom fulfillment options captured at checkout. */
+  envelope?: "dl_window" | "c4_window";
+  pages?: number;
+  printMode?: "bw" | "color";
+  destination?: "domestic" | "eu";
+  voucherCode?: string;
+  discountCents?: number;
   letterDate: string;
 }
 

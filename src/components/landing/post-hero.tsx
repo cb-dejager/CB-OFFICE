@@ -23,6 +23,7 @@ import { useSignIn } from "@/hooks/use-sign-in";
 import { formatMoney, SHIPPING_PRICES_CENTS } from "@/lib/pricing";
 import { formatLetterDate } from "@/lib/format";
 import { profileToSender, SAMPLE_PROFILE } from "@/lib/profile/repository";
+import { CinematicGlobe } from "./cinematic-globe";
 import styles from "./post-hero.module.css";
 
 const steps = [
@@ -168,31 +169,18 @@ export function PostHero({ startUrl }: { startUrl: string }) {
               </Link>
             </aside>
           </div>
-          <button
-            className={styles.envelope}
-            type="button"
-            onClick={() => showPreview(true)}
-            aria-label={t("landing.preview")}
-            aria-haspopup="dialog"
-          >
-            <Image
-              src="/images/postai-envelope.webp"
-              alt=""
-              draggable={false}
-              className={styles.image}
-              width={1520}
-              height={1320}
-              loading="eager"
-              fetchPriority="high"
-              unoptimized
-            />
-            <span className={styles.analysis}>
-              <span className={styles.spark}>
-                <Sparkles size={20} aria-hidden />
-              </span>
-              {t("landing.readByAi")}
-            </span>
-            <span className={styles.sent}>
+          <div className={styles.envelope}>
+            <div className="globe-stage globe-stage--hero">
+              <div className="globe-stage__glow" aria-hidden="true" />
+              <CinematicGlobe variant="landing" />
+            </div>
+            <button
+              type="button"
+              onClick={() => showPreview(true)}
+              aria-label={t("landing.preview")}
+              aria-haspopup="dialog"
+              className={styles.sent}
+            >
               <span className={styles.check}>
                 <Check size={21} strokeWidth={2.7} aria-hidden />
               </span>
@@ -203,8 +191,14 @@ export function PostHero({ startUrl }: { startUrl: string }) {
                   <ArrowUpRight size={13} aria-hidden />
                 </span>
               </span>
+            </button>
+            <span className={styles.analysis}>
+              <span className={styles.spark}>
+                <Sparkles size={20} aria-hidden />
+              </span>
+              {t("landing.readByAi")}
             </span>
-          </button>
+          </div>
         </div>
       </section>
       <section

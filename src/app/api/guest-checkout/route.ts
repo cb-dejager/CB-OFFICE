@@ -8,7 +8,8 @@ import { guestOrderDrafts, guestOrderSessions, orderDocuments, orders } from "@/
 import { apiError, appBaseUrl } from "@/lib/api";
 import { LOCALE_COOKIE, isLocale } from "@/i18n/messages";
 import { rateLimit } from "@/lib/rate-limit";
-import { CURRENCY, carrierForCountry, shippingAmountCents } from "@/lib/pricing";
+import { CURRENCY, calculateMailPrice, carrierForCountry, type EnvelopeType, type MailDestination, type PrintMode } from "@/lib/pricing";
+import { validateVoucherCode } from "@/lib/vouchers";
 import { isProduction } from "@/lib/provider-errors";
 import { getResolvedSettings, isProviderRecentlyVerified } from "@/lib/system-settings";
 import { applyCheckoutSession, markOrderCancelled, resolveStripe } from "@/lib/payments";
@@ -29,6 +30,10 @@ export const runtime = "nodejs";
 const checkoutSchema = z.object({
   shippingMethod: z.enum(["standard", "registered"]),
   termsAccepted: z.literal(true),
+  envelope: z.enum(["dl_window", "c4_window"]).optional(),
+  printMode: z.enum(["bw", "color"]).optional(),
+  destination: z.enum(["domestic", "eu"]).optional(),
+  voucherCode: z.string().trim().min(1).max(32).optional(),
 }).strict();
 const TERMS_VERSION = "guest-print-mail-2026-12-16";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -36,7 +41,7 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 type PrepareResult =
   | { error: string; status: number }
   | { kind: "complete"; orderId: string }
-  | { kind: "pending"; orderId: string; sessionId: string | null; attempt: number; token: string; expiresAt: Date };
+  | { kind: "pending"; orderId: string; sessionId: string | null; attempt: number; token: string; expiresAt: Date; amountCents: number };
 
 async function stripeLocale(): Promise<"nl" | "de"> {
   const value = (await cookies()).get(LOCALE_COOKIE)?.value;
@@ -71,13 +76,18 @@ export async function POST(req: Request) {
   const locale = await stripeLocale();
 
   for (let retry = 0; retry < 3; retry++) {
-    const prepared = await prepareOrder(access.token, access.session.id, input.data.shippingMethod);
+    const prepared = await prepareOrder(access.token, access.session.id, input.data.shippingMethod, {
+      envelope: input.data.envelope,
+      printMode: input.data.printMode,
+      destination: input.data.destination,
+      voucherCode: input.data.voucherCode,
+    });
     if ("error" in prepared) return apiError(prepared.error, prepared.status);
     if (prepared.kind === "complete") {
       return NextResponse.json({ url: `${baseUrl}/bestellen/bedankt`, alreadyPaid: true }, { headers: privateHeaders });
     }
 
-    const amountCents = shippingAmountCents(input.data.shippingMethod);
+    const amountCents = prepared.amountCents;
     if (prepared.sessionId) {
       let existing: Stripe.Checkout.Session;
       try { existing = await stripe!.checkout.sessions.retrieve(prepared.sessionId); }
@@ -160,7 +170,12 @@ export async function POST(req: Request) {
   return apiError("checkout_failed", 503);
 }
 
-async function prepareOrder(token: string, guestSessionId: string, shippingMethod: "standard" | "registered"): Promise<PrepareResult> {
+async function prepareOrder(
+  token: string,
+  guestSessionId: string,
+  shippingMethod: "standard" | "registered",
+  options: { envelope?: EnvelopeType; printMode?: PrintMode; destination?: MailDestination; voucherCode?: string },
+): Promise<PrepareResult> {
   return db.transaction(async (tx) => {
     const [session] = await tx.select().from(guestOrderSessions).where(eq(guestOrderSessions.id, guestSessionId)).for("update").limit(1);
     if (!session || session.expiresAt <= new Date() || session.claimedByUserId) return { error: "guest_session_required", status: 401 };
@@ -193,18 +208,45 @@ async function prepareOrder(token: string, guestSessionId: string, shippingMetho
         const [reopened] = await tx.update(orders).set({ status: "pending_payment", stripeSessionId: null, paymentMethod: null, paidAt: null, updatedAt: new Date() })
           .where(and(eq(orders.id, existing.id), eq(orders.status, "cancelled"))).returning({ id: orders.id });
         if (!reopened) return { error: "guest_order_changed", status: 409 };
-        return { kind: "pending", orderId: existing.id, sessionId: null, attempt, token, expiresAt };
+        return { kind: "pending", orderId: existing.id, sessionId: null, attempt, token, expiresAt, amountCents: existing.amountCents };
       }
       if (existing.status !== "pending_payment") return { error: "guest_order_changed", status: 409 };
-      return { kind: "pending", orderId: existing.id, sessionId: existing.stripeSessionId, attempt: session.checkoutAttempt, token, expiresAt };
+      return { kind: "pending", orderId: existing.id, sessionId: existing.stripeSessionId, attempt: session.checkoutAttempt, token, expiresAt, amountCents: existing.amountCents };
     }
+
+    const usesExtendedOptions = Boolean(options.envelope || options.printMode || options.destination || options.voucherCode);
+    if (options.destination === "eu") return { error: "destination_coming_soon", status: 422 };
+    const pages = usesExtendedOptions ? Math.max(1, draft.pageCount || 1) : 1;
+    const basePricing = calculateMailPrice({
+      method: shippingMethod,
+      envelope: options.envelope,
+      pages,
+      printMode: options.printMode,
+      destination: "domestic",
+    });
+    let discountCents = 0;
+    let appliedVoucherCode: string | undefined;
+    if (options.voucherCode) {
+      const checked = validateVoucherCode(options.voucherCode, basePricing.subtotalCents);
+      if (!checked.valid) return { error: "invalid_voucher", status: 422 };
+      discountCents = checked.discountCents;
+      appliedVoucherCode = checked.code;
+    }
+    const pricing = calculateMailPrice({
+      method: shippingMethod,
+      envelope: basePricing.envelope,
+      pages,
+      printMode: options.printMode,
+      destination: options.destination,
+      discountCents,
+    });
 
     const [created] = await tx.insert(orders).values({
       userId: null,
       guestSessionId: session.id,
       shippingMethod,
       carrier: carrierForCountry(ready.sender.country),
-      amountCents: shippingAmountCents(shippingMethod),
+      amountCents: pricing.totalCents,
       currency: CURRENCY,
       status: "pending_payment",
       termsAcceptedAt: new Date(),
@@ -219,6 +261,12 @@ async function prepareOrder(token: string, guestSessionId: string, shippingMetho
         reference: "",
         subject: "",
         body: "",
+        envelope: pricing.envelope,
+        pages: Math.max(1, draft.pageCount || 1),
+        printMode: options.printMode ?? "bw",
+        destination: options.destination ?? "domestic",
+        voucherCode: appliedVoucherCode,
+        discountCents: pricing.discountCents || undefined,
         letterDate: new Date().toISOString(),
       },
     }).returning({ id: orders.id });
@@ -232,6 +280,6 @@ async function prepareOrder(token: string, guestSessionId: string, shippingMetho
       sha256: draft.sha256,
       pageCount: draft.pageCount,
     });
-    return { kind: "pending", orderId: created.id, sessionId: null, attempt: session.checkoutAttempt, token, expiresAt };
+    return { kind: "pending", orderId: created.id, sessionId: null, attempt: session.checkoutAttempt, token, expiresAt, amountCents: pricing.totalCents };
   });
 }

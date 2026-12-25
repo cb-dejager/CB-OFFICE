@@ -61,6 +61,8 @@ export function AdminSettings() {
   const [openAITestResult, setOpenAITestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [ollamaTestResult, setOllamaTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [stripeTestResult, setStripeTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [syncingStripe, setSyncingStripe] = useState(false);
+  const [stripeSyncResult, setStripeSyncResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testResult, setTestResult] = useState<{
     success: boolean;
     message: string;
@@ -495,9 +497,39 @@ export function AdminSettings() {
               </div>
               <a href="https://dashboard.stripe.com/webhooks" target="_blank" rel="noreferrer" className="text-xs font-semibold text-accent underline underline-offset-2">Open Stripe Webhooks</a>
             </div>
-            <Button type="button" variant="outline" size="sm" loading={testingStripe} disabled={testingStripe || saving || !settings?.stripeConfigured || !settings?.stripeWebhookConfigured} onClick={handleTestStripe} icon={<RefreshCw className="size-3.5" aria-hidden />}>
-              Test Stripe API en webhookinstellingen
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" loading={testingStripe} disabled={testingStripe || saving || !settings?.stripeConfigured || !settings?.stripeWebhookConfigured} onClick={handleTestStripe} icon={<RefreshCw className="size-3.5" aria-hidden />}>
+                Test Stripe API en webhookinstellingen
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={syncingStripe}
+                disabled={syncingStripe || saving || !settings?.stripeConfigured}
+                onClick={async () => {
+                  setSyncingStripe(true);
+                  setStripeSyncResult(null);
+                  try {
+                    const res = await api<{ ok: boolean; created: string[]; existing: string[]; promoCodes: Array<{ code: string; status: string }> }>(
+                      "/api/admin/settings/sync-stripe",
+                      { method: "POST" },
+                    );
+                    setStripeSyncResult({
+                      ok: true,
+                      message: `Gesynchroniseerd: ${res.created.length} nieuw, ${res.existing.length} al aanwezig · Promo: ${res.promoCodes.map((p) => `${p.code} (${p.status})`).join(", ")}`,
+                    });
+                  } catch (err) {
+                    setStripeSyncResult({ ok: false, message: err instanceof Error ? err.message : "Synchronisatie mislukt." });
+                  } finally {
+                    setSyncingStripe(false);
+                  }
+                }}
+              >
+                Catalogus &amp; NIEUWJAAR2027 syncen
+              </Button>
+            </div>
+            {stripeSyncResult ? <p role="status" className={`rounded-xl p-3 text-xs font-medium ${stripeSyncResult.ok ? "bg-mint text-mint-deep" : "bg-[#fff1f2] text-[#be123c]"}`}>{stripeSyncResult.message}</p> : null}
             {stripeTestResult ? <p role="status" className={`rounded-xl p-3 text-xs font-medium ${stripeTestResult.success ? "bg-mint text-mint-deep" : "bg-[#fff1f2] text-[#be123c]"}`}>{stripeTestResult.message}</p> : null}
             <p className="text-xs text-mute">Sla wijzigingen onderaan eerst op. Na de instellingstest stuur je in Stripe een testevent naar deze endpoint. De status wordt pas groen nadat PostAI een geldig ondertekend, ondersteund event heeft verwerkt.</p>
           </div>

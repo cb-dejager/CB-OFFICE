@@ -8,6 +8,37 @@ import { formatLetterDate } from "@/lib/format";
  * Window envelopes (C6/5, DL with window):
  *   the address field starts 45 mm from the top and 20 mm from the left edge.
  */
+export type EnvelopeType = "dl_window" | "c4_window";
+
+export const ENVELOPE_SPECS: Record<
+  EnvelopeType,
+  {
+    code: EnvelopeType;
+    dimensionsMm: string;
+    windowMm: string;
+    maxRecommendedPages: number;
+    folded: boolean;
+    surchargeCents: number;
+  }
+> = {
+  dl_window: {
+    code: "dl_window",
+    dimensionsMm: "110 × 220 mm",
+    windowMm: "85 × 45 mm",
+    maxRecommendedPages: 5,
+    folded: true,
+    surchargeCents: 0,
+  },
+  c4_window: {
+    code: "c4_window",
+    dimensionsMm: "229 × 324 mm",
+    windowMm: "85 × 45 mm",
+    maxRecommendedPages: 25,
+    folded: false,
+    surchargeCents: 150,
+  },
+};
+
 export const DIN5008 = {
   pageWidthMm: 210,
   pageHeightMm: 297,
@@ -16,7 +47,7 @@ export const DIN5008 = {
   windowTopMm: 45,
   windowLeftMm: 20,
   windowWidthMm: 85,
-  windowHeightMm: 40,
+  windowHeightMm: 45,
   addressTopMm: 45,
   addressLeftMm: 20,
   addressWidthMm: 85,

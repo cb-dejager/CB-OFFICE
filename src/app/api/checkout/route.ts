@@ -18,9 +18,10 @@ import {
   CURRENCY,
   EMAIL_CREDIT_PRICES_CENTS,
   PRO_PRICE_CENTS,
+  calculateMailPrice,
   carrierForCountry,
-  shippingAmountCents,
 } from "@/lib/pricing";
+import { validateVoucherCode } from "@/lib/vouchers";
 import { fulfillmentIssue } from "@/lib/letters/preflight";
 import { checkoutSchema } from "@/lib/validation";
 import { isProduction } from "@/lib/provider-errors";
@@ -161,8 +162,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ url: session.url });
     }
 
-    const { letterId, shippingMethod, sender } = parsed.data;
-    const amountCents = shippingAmountCents(shippingMethod);
+    const { letterId, shippingMethod, sender, envelope, pages, printMode, destination, voucherCode } = parsed.data;
+    if (destination === "eu") return apiError("destination_coming_soon", 422);
+    const basePricing = calculateMailPrice({
+      method: shippingMethod,
+      envelope,
+      pages,
+      printMode,
+      destination: "domestic",
+    });
+    let discountCents = 0;
+    let appliedVoucherCode: string | undefined;
+    if (voucherCode) {
+      const checked = validateVoucherCode(voucherCode, basePricing.subtotalCents);
+      if (!checked.valid) return apiError("invalid_voucher", 422);
+      discountCents = checked.discountCents;
+      appliedVoucherCode = checked.code;
+    }
+    const pricing = calculateMailPrice({
+      method: shippingMethod,
+      envelope: basePricing.envelope,
+      pages,
+      printMode,
+      destination,
+      discountCents,
+    });
+    const amountCents = pricing.totalCents;
     const carrier = carrierForCountry(sender.country);
 
     // Claiming the letter and creating its order is one transaction with a row
@@ -213,11 +238,27 @@ export async function POST(req: Request) {
                 }))
               : undefined,
             formImageBase64: letter.formImageBase64 || undefined,
+            envelope: pricing.envelope,
+            pages: pages ?? 1,
+            printMode: printMode ?? "bw",
+            destination: destination ?? "domestic",
+            voucherCode: appliedVoucherCode,
+            discountCents: pricing.discountCents || undefined,
             letterDate: now.toISOString(),
           },
         })
         .returning({ id: orders.id });
-      void recordActivity({ userId: user.id, action: "order.create", detail: { id: order!.id, amountCents, shippingMethod } });
+      void recordActivity({
+        userId: user.id,
+        action: "order.create",
+        detail: {
+          id: order!.id,
+          amountCents,
+          shippingMethod,
+          envelope: pricing.envelope,
+          voucherCode: appliedVoucherCode ?? null,
+        },
+      });
       await tx
         .update(letters)
         .set({ status: "ordered", updatedAt: now })
@@ -228,11 +269,11 @@ export async function POST(req: Request) {
     const { order, letter } = prepared;
     createdOrderId = order.id;
 
-    if (!stripe) {
-      await markOrderPaid(order.id, "demo");
+    if (!stripe || amountCents === 0) {
+      await markOrderPaid(order.id, amountCents === 0 ? "voucher" : "demo");
       return NextResponse.json({
-        url: `${baseUrl}/checkout/success?order=${order.id}&demo=1`,
-        demo: true,
+        url: `${baseUrl}/checkout/success?order=${order.id}${!stripe ? "&demo=1" : ""}`,
+        demo: !stripe,
       });
     }
 
