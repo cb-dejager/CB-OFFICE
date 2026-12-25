@@ -1,0 +1,17 @@
+/* Huisstijl: navy #101838, violet #5b32d6, achtergrond #f6f7f9, Inter. Geen verloopjes. */
+.archive-page { max-width: 880px; margin: 0 auto; padding: 32px 24px; font-family: Inter, sans-serif; color: #101838; }
+.archive-page h1 { font-size: 26px; margin: 0 0 4px; }
+.archive-page header p { margin: 0 0 20px; color: #4a5170; }
+.archive-search { display: flex; gap: 8px; margin-bottom: 20px; }
+.archive-search input { flex: 1; padding: 10px 12px; border: 1px solid #c9ccd8; border-radius: 8px; font: inherit; }
+.archive-search button, .archive-pager button { padding: 10px 16px; border: 0; border-radius: 8px; background: #5b32d6; color: #fff; font: inherit; cursor: pointer; }
+.archive-pager button:disabled { opacity: .4; cursor: default; }
+.archive-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.archive-list li { background: #fff; border: 1px solid #e3e5ee; border-radius: 10px; padding: 14px 16px; }
+.archive-title { font-weight: 600; }
+.archive-meta { font-size: 14px; color: #4a5170; margin-top: 2px; }
+.archive-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.archive-tags span { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #efeafd; color: #5b32d6; }
+.archive-note { padding: 14px 16px; background: #fff; border: 1px solid #e3e5ee; border-radius: 10px; }
+.archive-error { color: #8a1c1c; }
+.archive-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 20px; }

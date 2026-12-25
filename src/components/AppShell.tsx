@@ -22,6 +22,7 @@ import {
   Truck,
   CheckCheck,
   Printer,
+  Archive,
 } from 'lucide-react';
 import { useOffice } from './OfficeProvider';
 import { BrandHeader } from './BrandHeader';
@@ -155,6 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { href: '/dashboard', title: 'Dashboard', icon: House },
     { href: '/brieven', title: t('Documenten', 'Dokumente'), icon: FileText },
     { href: '/sjablonen', title: t('Sjablonen', 'Vorlagen'), icon: LayoutTemplate },
+    { href: '/archief', title: t('Archief', 'Archiv'), icon: Archive },
     { href: '/agenda', title: t('Agenda', 'Kalender'), icon: CalendarDays },
     { href: '/bestellingen', title: t('Bestellingen', 'Bestellungen'), icon: Package },
     { href: '/pakket', title: t('Pakket volgen', 'Paket verfolgen'), icon: Truck },
