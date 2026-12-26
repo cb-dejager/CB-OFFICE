@@ -162,6 +162,8 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
             <div className="mt-6 flex flex-col items-start justify-between gap-4 text-[13px] text-mute sm:flex-row sm:items-center">
               <p>© {new Date().getFullYear()} {COMPANY_LEGAL.brandName}</p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 font-semibold">
+                <Link href="/scanner" className="hover:text-ink">Scanner</Link>
+                <Link href="/pakket" className="hover:text-ink">Track &amp; Trace</Link>
                 <Link href="/support" className="hover:text-ink">Support</Link>
                 <Link href="/impressum" className="hover:text-ink">Impressum</Link>
                 <Link href="/datenschutz" className="hover:text-ink">Datenschutz</Link>

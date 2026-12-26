@@ -62,7 +62,7 @@ export function Modal({
   const sizeClass = size === "sm" ? "max-w-md" : size === "lg" ? "max-w-3xl" : "max-w-xl";
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-end justify-center ${placement === "center" ? "sm:items-center sm:p-4" : ""}`}>
+    <div className={`fixed inset-0 z-[65] flex items-end justify-center ${placement === "center" ? "sm:items-center sm:p-4" : ""}`}>
       <div className="animate-fade-in absolute inset-0 bg-ink/45 backdrop-blur-sm" onClick={onClose} aria-hidden />
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined} tabIndex={-1}
         className={`animate-modal-in relative flex max-h-[94dvh] w-full flex-col ${sizeClass} overflow-y-auto rounded-t-[1.6rem] border border-line bg-white p-5 shadow-[0_26px_70px_-24px_#16151a57,0_2px_6px_#16151a0d] outline-none! sm:p-7 ${placement === "center" ? "sm:rounded-[1.5rem]" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>

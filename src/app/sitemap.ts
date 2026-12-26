@@ -9,6 +9,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE_URL}/`, lastModified, changeFrequency: "weekly", priority: 1 },
     { url: `${BASE_URL}/bestellen`, lastModified, changeFrequency: "weekly", priority: 0.9 },
     { url: `${BASE_URL}/gratis`, lastModified, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${BASE_URL}/scanner`, lastModified, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${BASE_URL}/pakket`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/support`, lastModified, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/roadmap`, lastModified, changeFrequency: "weekly", priority: 0.6 },
     { url: `${BASE_URL}/impressum`, lastModified, changeFrequency: "yearly", priority: 0.4 },
