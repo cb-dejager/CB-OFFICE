@@ -1,6 +1,6 @@
 import { MarketingShell } from "@/components/layout/marketing-shell";
 import { ParcelTracker } from "@/components/tracking/parcel-tracker";
-import { getSession } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -9,9 +9,9 @@ export const metadata = {
 };
 
 export default async function ParcelPage() {
-  const session = await getSession();
+  const user = await getCurrentUser();
   return (
-    <MarketingShell isLoggedIn={Boolean(session)}>
+    <MarketingShell isLoggedIn={Boolean(user)}>
       <section className="wrap py-10 sm:py-14">
         <div className="mx-auto max-w-2xl text-center">
           <span className="eyebrow">Track &amp; Trace</span>
