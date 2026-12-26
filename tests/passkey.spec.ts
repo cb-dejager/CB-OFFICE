@@ -32,8 +32,11 @@ test("passkey-only sign-up and discoverable zero-field login work end to end", a
     await expect(page.locator("#auth-email")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Inloggen met passkey" })).toBeVisible();
 
-    // Switch to Nieuw account tab: name + email + passkey (no password field).
-    await page.getByRole("tab", { name: "Nieuw account" }).click();
+    // Switch to Nieuw account tab: retry if the initial click fires before hydration finishes.
+    await expect(async () => {
+      await page.getByRole("tab", { name: "Nieuw account" }).click();
+      await expect(page.locator("#auth-name")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(page.locator("#auth-password")).toHaveCount(0);
     await page.locator("#auth-name").fill("Sanne");
     await page.locator("#auth-email").fill(email);

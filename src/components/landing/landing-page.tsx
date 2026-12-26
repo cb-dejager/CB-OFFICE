@@ -93,9 +93,9 @@ export function LandingPage() {
       <section className="hero-dark-band pb-14 pt-8 sm:pb-20 sm:pt-12 lg:pb-24" aria-labelledby="hero-title">
         <div className="wrap relative z-10">
           <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
-            <div className="text-center lg:col-span-6 lg:text-left">
-              <div className="inline-flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#d7cdff]/25 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-[#ece8ff]">
+            <div className="min-w-0 text-center lg:col-span-6 lg:text-left">
+              <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                <span className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[#d7cdff]/25 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-[#ece8ff]">
                   <FlagPair size="xs" />
                   <span>{isDe ? "Niederlande" : "Nederland"}</span>
                   <ArrowLeftRight className="size-3.5 text-[#c4b5fd]" aria-hidden="true" />
@@ -103,7 +103,7 @@ export function LandingPage() {
                 </span>
                 <Link
                   href="/#prijzen"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#c4b5fd]/30 bg-[#7c5cf5]/15 px-3 py-1.5 text-[11.5px] font-semibold text-[#e5dcff] transition hover:border-[#c4b5fd]/55 hover:bg-[#7c5cf5]/25"
+                  className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#c4b5fd]/30 bg-[#7c5cf5]/15 px-3 py-1.5 text-[11.5px] font-semibold text-[#e5dcff] transition hover:border-[#c4b5fd]/55 hover:bg-[#7c5cf5]/25"
                 >
                   <span>
                     {isDe ? "Neujahr 2027 · −10 %" : "Nieuwjaar 2027 · −10%"}
@@ -116,7 +116,7 @@ export function LandingPage() {
 
               <h1
                 id="hero-title"
-                className="mt-6 text-balance text-[clamp(2.25rem,5.2vw,3.9rem)] font-extrabold leading-[1.05] tracking-[-0.045em] text-white"
+                className="mt-6 text-balance text-[clamp(1.95rem,5.2vw,3.9rem)] font-extrabold leading-[1.06] tracking-[-0.042em] text-white"
               >
                 {t("home.heroTitle1")}
                 <br />
@@ -209,7 +209,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-6">
+            <div className="min-w-0 lg:col-span-6">
               <div className="hero-globe-wrap">
                 <CinematicGlobe variant="landing" />
               </div>

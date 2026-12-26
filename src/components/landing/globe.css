@@ -11,8 +11,8 @@
 .hero-dark-band {
   position: relative;
   isolation: isolate;
-  overflow-x: clip;
-  overflow-y: hidden;
+  overflow: hidden;
+  max-width: 100%;
   background:
     radial-gradient(ellipse 52% 60% at 72% 48%, rgba(86, 45, 206, 0.34), transparent 72%),
     radial-gradient(ellipse 46% 52% at 100% 42%, rgba(36, 91, 184, 0.24), transparent 72%),
@@ -142,13 +142,18 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  max-width: 560px;
+  max-width: min(560px, 100%);
   margin-inline: auto;
+  overflow: hidden;
   isolation: isolate;
 }
 
 .hero-globe-wrap .cinematic-globe {
-  inset: -4%;
+  inset: 0;
+}
+
+.hero-globe-wrap .postal-orbit {
+  overflow: hidden;
 }
 
 .hero-globe-wrap .globe-motion {
