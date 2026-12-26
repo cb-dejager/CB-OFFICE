@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listArchive, paperlessArchiveConfigFromEnv } from "../src/lib/paperless/archive.ts";
+import { listArchive, paperlessArchiveConfigFromEnv } from "../src/lib/paperless/archive";
 
 test("paperlessArchiveConfigFromEnv returns null when unconfigured", () => {
   assert.equal(paperlessArchiveConfigFromEnv({}), null);
