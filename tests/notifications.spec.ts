@@ -80,10 +80,14 @@ test("the bell shows the unread counter and the bilingual feed", async ({ page }
   await page.goto("/dashboard");
 
   const bell = page.getByRole("button", { name: "Meldingen openen" });
-  // The bell mounts with the hydrated app shell; allow for a slow first paint.
+  // The bell mounts with the hydrated app shell; retry click if hydration lags.
   await expect(bell).toBeVisible({ timeout: 30_000 });
-  await bell.click();
-  await expect(bell).toHaveAttribute("aria-expanded", "true");
+  await expect(async () => {
+    if ((await bell.getAttribute("aria-expanded")) !== "true") {
+      await bell.click();
+    }
+    await expect(bell).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Bekijk verzendingen →" })).toBeVisible();
   await expect(page.getByText("Betaling ontvangen · Notificatie testbrief")).toBeVisible();
 
