@@ -188,7 +188,7 @@ test("demo signs in from home without cookies or browser storage and loads prote
   await frame.getByRole("navigation", { name: "Hoofdmenu" }).getByRole("link", { name: "Account", exact: true }).click();
   await expect(frame.getByRole("heading", { name: "Account", exact: true })).toBeVisible({ timeout: 30_000 });
   await frame.getByRole("main").getByRole("button", { name: "Uitloggen", exact: true }).click();
-  await expect(frame.getByRole("heading", { name: /Brief gekregen/ })).toBeVisible({ timeout: 20_000 });
+  await expect(frame.getByRole("heading", { name: /Geen printer\?|Kein Drucker\?/ })).toBeVisible({ timeout: 20_000 });
   await expect(frame.locator("#guest-first-name")).toBeVisible();
   expect(errors.map((error) => error.name)).toEqual([]);
 });
@@ -197,7 +197,7 @@ test("mobile navigation works without authentication", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  const publicHeading = page.getByRole("heading", { name: /Brief gekregen/ });
+  const publicHeading = page.getByRole("heading", { name: /Geen printer\?|Kein Drucker\?/ });
   const officialLogo = page.locator('header a[aria-label="CollaBrains PostAI"] img');
   for (const [width, height] of [[320, 720], [375, 812], [768, 1024], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -291,7 +291,7 @@ test("multipage print, live A4 preview and jsPDF have the same page count", asyn
   }
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: /Brief gekregen/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /Geen printer\?|Kein Drucker\?/ })).toBeVisible({ timeout: 30_000 });
 });
 
 test("temporary user: register, save in memory, generate, registered demo mail and track shipment in a blocked iframe", async ({ page, request }) => {
