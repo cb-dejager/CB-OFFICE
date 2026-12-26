@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeftRight,
   ArrowRight,
   BadgeCheck,
   CalendarCheck2,
@@ -11,7 +12,6 @@ import {
   Eye,
   FileUp,
   Globe2,
-  MapPin,
   PackageCheck,
   Printer,
   ScanLine,
@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/provider";
 import { BrandMark } from "@/components/layout/marketing-shell";
+import { FlagPair } from "@/components/ui/flags";
 import { DinA4PreviewModal } from "@/components/letters/din-a4-preview";
 import { formatLetterDate } from "@/lib/format";
 import { formatMoney, SHIPPING_PRICES_CENTS } from "@/lib/pricing";
@@ -88,116 +89,136 @@ export function LandingPage() {
 
   return (
     <>
-      {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="wrap pb-10 pt-8 sm:pb-16 sm:pt-12" aria-labelledby="hero-title">
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
-            <span className="eyebrow">
-              <span className="mr-2 inline-block h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
-              {t("home.eyebrow")} · {isDe ? "Ab" : "Vanaf"}{" "}
-              {formatMoney(SHIPPING_PRICES_CENTS.standard, locale)}
-            </span>
-            <Link
-              href="/#prijzen"
-              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full border border-brand-200/80 bg-brand-50/75 px-3 py-1 text-[11.5px] font-semibold text-brand-700 transition hover:border-brand-300 hover:bg-brand-50"
-            >
-              <span>
-                {isDe ? "Neujahr 2027 · 10 % auf deinen ersten Brief mit" : "Nieuwjaar 2027 · 10% korting met"}
-              </span>
-              <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wide text-ink ring-1 ring-brand-200/70">
-                NIEUWJAAR2027
-              </code>
-            </Link>
-            <h1 id="hero-title" className="mt-5 text-balance text-[clamp(2.1rem,5vw,3.4rem)] font-bold leading-[1.06] tracking-[-0.04em] text-ink">
-              {t("home.heroTitle1")}
-              <br />
-              {t("home.heroTitle2")}
-              <br />
-              <span className="text-brand-600">{t("home.heroTitle3")}</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-pretty text-base leading-relaxed text-mute sm:text-lg">{t("home.heroText")}</p>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/start"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-brand-600 px-6 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_#6f42ecc0] transition hover:-translate-y-px hover:bg-brand-700"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                {t("home.ctaStart")}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-6 text-sm font-semibold text-ink transition hover:border-ink"
-              >
-                <Eye className="h-4 w-4 text-brand-600" aria-hidden="true" />
-                {isDe ? "Echten Probedruck ansehen" : "Bekijk echte drukproef"}
-              </button>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-faint">
-                {isDe ? "Beliebt:" : "Populair:"}
-              </span>
-              {[
-                isDe ? "Kündigung" : "Opzegging",
-                "Finanzamt",
-                isDe ? "Bewerbung" : "Sollicitatie",
-              ].map((chip) => (
+      {/* ── Hero (dark cosmic 3D-globe band) ────────────────── */}
+      <section className="hero-dark-band pb-14 pt-8 sm:pb-20 sm:pt-12 lg:pb-24" aria-labelledby="hero-title">
+        <div className="wrap relative z-10">
+          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8">
+            <div className="text-center lg:col-span-6 lg:text-left">
+              <div className="inline-flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#d7cdff]/25 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-[#ece8ff]">
+                  <FlagPair size="xs" />
+                  <span>{isDe ? "Niederlande" : "Nederland"}</span>
+                  <ArrowLeftRight className="size-3.5 text-[#c4b5fd]" aria-hidden="true" />
+                  <span>{isDe ? "Deutschland" : "Duitsland"}</span>
+                </span>
                 <Link
-                  key={chip}
-                  href="/sjablonen"
-                  className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-ink-2 transition hover:border-brand-400 hover:text-brand-700"
+                  href="/#prijzen"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#c4b5fd]/30 bg-[#7c5cf5]/15 px-3 py-1.5 text-[11.5px] font-semibold text-[#e5dcff] transition hover:border-[#c4b5fd]/55 hover:bg-[#7c5cf5]/25"
                 >
-                  {chip}
-                </Link>
-              ))}
-            </div>
-
-            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-medium text-ink-2">
-              {benefits.map((key) => (
-                <li key={key} className="flex items-center gap-2">
-                  <BadgeCheck className="h-[18px] w-[18px] text-brand-600" aria-hidden="true" />
-                  {t(key)}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-line pt-5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-faint">{t("home.carrierVia")}</span>
-              {/* eslint-disable @next/next/no-img-element */}
-              <img src="/logos/deutsche-post.svg" alt="Deutsche Post" className="h-6 w-auto opacity-80" />
-              <img src="/logos/postnl.svg" alt="PostNL" className="h-6 w-auto opacity-80" />
-              {/* eslint-enable @next/next/no-img-element */}
-            </div>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="globe-stage globe-stage--hero">
-              <div className="globe-stage__glow" aria-hidden="true" />
-              <CinematicGlobe variant="landing" />
-              <div className="globe-stage__caption flex items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-bold text-[#e5dcff]">
-                    <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t("globe.liveBadge")}
+                  <span>
+                    {isDe ? "Neujahr 2027 · −10 %" : "Nieuwjaar 2027 · −10%"}
                   </span>
-                  <p className="mt-1.5 truncate text-base font-bold tracking-[-0.02em] text-white sm:text-lg">
-                    {t("home.heroPhotoTitle")}
-                  </p>
-                  <p className="truncate text-[12px] text-white/75 sm:text-[13px]">
-                    {t("home.heroPhotoText")}
-                  </p>
-                </div>
+                  <code className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wide text-white">
+                    NIEUWJAAR2027
+                  </code>
+                </Link>
+              </div>
+
+              <h1
+                id="hero-title"
+                className="mt-6 text-balance text-[clamp(2.25rem,5.2vw,3.9rem)] font-extrabold leading-[1.05] tracking-[-0.045em] text-white"
+              >
+                {t("home.heroTitle1")}
+                <br />
+                {t("home.heroTitle2")}
+                <br />
+                <span className="hero-dark-accent">
+                  {t("home.heroTitle3")}
+                  <svg
+                    className="hero-ink-underline"
+                    viewBox="0 0 220 20"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M3 13 C68 6, 152 4, 217 11"
+                      stroke="#a78bfa"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      pathLength={1}
+                    />
+                  </svg>
+                </span>
+              </h1>
+
+              <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-[#c6c3d8] sm:text-lg lg:mx-0">
+                {t("home.heroText")}
+              </p>
+
+              <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center lg:justify-start">
+                <Link href="/start" className="sky-button sky-primary">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ctaStart")}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
                 <button
                   type="button"
                   onClick={() => setPreviewOpen(true)}
-                  className="pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-bold text-ink shadow-sm transition hover:bg-white"
+                  className="sky-button sky-secondary"
                 >
-                  <Eye className="size-3.5 text-brand-600" aria-hidden />
-                  {isDe ? "Muster" : "Voorbeeld"}
+                  <Eye className="h-4 w-4 text-[#c4b5fd]" aria-hidden="true" />
+                  {isDe ? "Echten Probedruck ansehen" : "Bekijk echte drukproef"}
                 </button>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                <span className="text-xs font-semibold text-[#a7a3bc]">
+                  {isDe ? "Beliebt:" : "Populair:"}
+                </span>
+                {[
+                  isDe ? "Kündigung" : "Opzegging",
+                  "Finanzamt",
+                  isDe ? "Bewerbung" : "Sollicitatie",
+                ].map((chip) => (
+                  <Link
+                    key={chip}
+                    href="/sjablonen"
+                    className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-[#e6e3f5] transition hover:border-[#c4b5fd]/55 hover:bg-white/[0.12] hover:text-white"
+                  >
+                    {chip}
+                  </Link>
+                ))}
+              </div>
+
+              <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 text-[13.5px] font-medium text-[#d2cfe4] lg:justify-start">
+                <li className="flex items-center gap-1.5">
+                  <BadgeCheck className="h-[17px] w-[17px] text-[#b095ff]" aria-hidden="true" />
+                  {isDe ? "Ab" : "Vanaf"} {formatMoney(SHIPPING_PRICES_CENTS.standard, locale)}
+                </li>
+                {benefits.map((key) => (
+                  <li key={key} className="flex items-center gap-1.5">
+                    <BadgeCheck className="h-[17px] w-[17px] text-[#b095ff]" aria-hidden="true" />
+                    {t(key)}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5 border-t border-white/12 pt-5 lg:justify-start">
+                <span className="text-xs font-semibold uppercase tracking-wide text-[#a7a3bc]">
+                  {t("home.carrierVia")}
+                </span>
+                <span className="inline-flex items-center rounded-md bg-white/95 px-2.5 py-1.5 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/deutsche-post.svg" alt="Deutsche Post" className="h-4 w-auto" />
+                </span>
+                <span className="inline-flex items-center rounded-md bg-white/95 px-2 py-1 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/postnl.svg" alt="PostNL" className="h-5 w-auto" />
+                </span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div className="hero-globe-wrap">
+                <CinematicGlobe variant="landing" />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-center text-xs text-[#b9b6ce]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-semibold text-[#e5dcff]">
+                  <span className="size-1.5 rounded-full bg-[#a78bfa]" aria-hidden="true" />
+                  {t("globe.liveBadge")}
+                </span>
+                <span>{t("home.heroPhotoText")}</span>
               </div>
             </div>
           </div>
@@ -213,7 +234,7 @@ export function LandingPage() {
       />
 
       {/* ── Trust strip ──────────────────────────────────────── */}
-      <Reveal className="wrap pb-10 sm:pb-12">
+      <Reveal className="wrap pb-10 pt-10 sm:pb-12 sm:pt-12">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("home.howEyebrow")}>
           {trustItems.map((item) => {
             const Icon = item.icon;

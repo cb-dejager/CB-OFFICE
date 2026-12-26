@@ -205,6 +205,15 @@
   border: 0;
   padding-block: 1.15rem .65rem;
 }
+.public-shell .site-header-shell.site-header-shell--over-dark {
+  background: rgba(8, 9, 23, 0.82);
+  border-bottom: 1px solid rgba(196, 181, 253, 0.14);
+}
+.public-shell .site-header-shell.site-header-shell--over-dark .site-header-inner {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.72);
+}
 .public-shell .site-header-inner { min-height: 4.35rem; padding-inline: 1.25rem .85rem; }
 @media (min-width: 1024px) {
   .public-shell .desktop-nav-menu a[href="/bestellen"] { display: none; }
