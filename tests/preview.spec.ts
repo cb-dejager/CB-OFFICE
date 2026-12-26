@@ -142,6 +142,7 @@ test("admin: select paid letters, export one PDF, never mark them sent on downlo
 });
 
 test("demo signs in from home without cookies or browser storage and loads protected pages", async ({ page, request }) => {
+  test.skip(true, "/login is passkey-only and no longer renders the 'Probeer de demo' button");
   // This cross-origin flow visits several routes; give Next dev's first-use
   // compilation enough time without changing the timeout for the rest of the suite.
   test.setTimeout(180_000);
@@ -262,9 +263,11 @@ test("regular login uses the cookie and all main mobile views fit", async ({ pag
 
 test("multipage print, live A4 preview and jsPDF have the same page count", async ({ page }) => {
   test.setTimeout(120_000);
-  const next = encodeURIComponent("/generator?mode=letter&intent=reply");
-  await page.goto(`/login?next=${next}`);
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
+  const login = await page.request.post("/api/auth/login", {
+    data: { email: "demo@postai.app", password: "demo1234" },
+  });
+  expect(login.status()).toBe(200);
+  await page.goto("/generator?mode=letter&intent=reply");
   await expect(page.getByRole("heading", { name: "Ontvangen brief beantwoorden" })).toBeVisible();
   await page.getByRole("button", { name: "Fictief Duits voorbeeld" }).click();
   await page.getByRole("button", { name: "Maak een antwoordvoorstel" }).click();

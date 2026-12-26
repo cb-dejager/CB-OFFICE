@@ -67,8 +67,7 @@ test("calendar weeks, alarms, DST, text escaping and iCalendar line lengths", ()
 });
 
 test("public date example exports without storing a task or signing in", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Termijnen", exact: true }).click();
+  await page.goto("/#termijnen");
   const card = page.locator("#termijnen");
   const date = shiftDay(todayInPostZone(), 14);
   await card.getByLabel("Reactiedatum").fill(date);

@@ -76,9 +76,8 @@ test("paying an order creates a notification that can be marked read", async ({ 
 });
 
 test("the bell shows the unread counter and the bilingual feed", async ({ page }) => {
-  await page.goto("/login?next=/dashboard");
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/dashboard", { timeout: 20000 });
+  await signIn(page.request);
+  await page.goto("/dashboard");
 
   const bell = page.getByRole("button", { name: "Meldingen openen" });
   // The bell mounts with the hydrated app shell; allow for a slow first paint.

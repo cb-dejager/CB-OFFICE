@@ -282,9 +282,8 @@ async function openAddressEditor(page: import("@playwright/test").Page, idPrefix
 
 test("generator form tab fills the sample and downloads a PDF", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/login?next=/generator%3Fmode%3Dform");
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/generator**", { timeout: 15000 });
+  await loginDemo(page.request);
+  await page.goto("/generator?mode=form");
   await expect(page.getByRole("tab", { name: "Formulier invullen" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Mieterselbstauskunft (DE)" }).click();
   await page.getByRole("button", { name: "Formulier uitlezen" }).click();
@@ -439,9 +438,8 @@ test("guest can pick a built-in form without uploading a photo", async ({ page }
 });
 
 test("free email also works for a regular letter in the dashboard", async ({ page }) => {
-  await page.goto("/login?next=/brieven");
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/brieven", { timeout: 15000 });
+  await loginDemo(page.request);
+  await page.goto("/brieven");
   await page.locator("tbody tr").first().getByRole("link").first().click();
   await page.locator("#print-area").waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: "Per e-mail versturen" }).click();
@@ -454,9 +452,8 @@ test("free email also works for a regular letter in the dashboard", async ({ pag
 
 test("dashboard form filler can start from a built-in form and send it by post", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.goto("/login?next=/generator%3Fmode%3Dform");
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/generator**", { timeout: 20000 });
+  await loginDemo(page.request);
+  await page.goto("/generator?mode=form");
   await page.getByRole("tab", { name: "Formulier invullen" }).click();
   await page.getByRole("button", { name: "Autoschade melden" }).click();
   // The A4 preview mounts #print-area only after its async layout pass.
@@ -485,9 +482,7 @@ test("dashboard form filler can start from a built-in form and send it by post",
 });
 
 test("profile offers AVG export and a guarded delete for real accounts", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Probeer de demo" }).click();
-  await page.waitForURL("**/mijn-post", { timeout: 20000 });
+  await loginDemo(page.request);
   await page.goto("/profiel");
   await expect(page.getByRole("heading", { name: "Mijn gegevens downloaden (AVG/DSGVO)" })).toBeVisible();
   const download = page.waitForEvent("download");
