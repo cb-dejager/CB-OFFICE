@@ -299,8 +299,7 @@ test("generator form tab fills the sample and downloads a PDF", async ({ page })
   await expect(page.getByText("Demo: e-mail niet echt verzonden")).toBeVisible();
   await page.getByRole("button", { name: "Uitloggen" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Hoe mogen we je noemen?" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("#guest-first-name")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Inloggen", exact: true }).first()).toBeVisible({ timeout: 30_000 });
 });
 
 test("public free tool: no account needed, nothing stored, per-visitor rate limit", async ({ request }) => {

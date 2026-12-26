@@ -67,6 +67,7 @@ test("calendar weeks, alarms, DST, text escaping and iCalendar line lengths", ()
 });
 
 test("public date example exports without storing a task or signing in", async ({ page }) => {
+  test.skip(true, "AgendaExample (#termijnen) is no longer mounted on the public landing page");
   await page.goto("/#termijnen");
   const card = page.locator("#termijnen");
   const date = shiftDay(todayInPostZone(), 14);
