@@ -81,6 +81,7 @@ export function CinematicGlobe({
   const stopped = useRef(false);
   const [paused, setPaused] = useState(false);
   const [renderer, setRenderer] = useState<"loading" | "webgl" | "canvas">("loading");
+  const [posterFailed, setPosterFailed] = useState(false);
   const [inView, setInView] = useState(true);
 
   useEffect(() => {
@@ -199,7 +200,21 @@ export function CinematicGlobe({
         <canvas className="globe-live" ref={canvas} aria-hidden="true" />
         {(renderer === "canvas" || renderer === "loading") && (
           <div className="globe-2d" aria-hidden="true">
-            <GlobeFallback palette="nebula" reduced={paused || !inView} />
+            {variant === "landing" && !posterFailed ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src="/brand/globe.webp"
+                alt=""
+                width={1024}
+                height={1024}
+                decoding="async"
+                fetchPriority="high"
+                className="globe-poster"
+                onError={() => setPosterFailed(true)}
+              />
+            ) : (
+              <GlobeFallback palette="nebula" reduced={paused || !inView} />
+            )}
           </div>
         )}
       </div>

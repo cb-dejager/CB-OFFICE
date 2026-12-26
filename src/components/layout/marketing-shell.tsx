@@ -107,7 +107,7 @@ export function MarketingShell({ children, isLoggedIn }: { children: ReactNode; 
         >
           Zum Inhalt springen / Skip to content
         </a>
-        <header ref={header} className="site-header-shell sticky top-0 z-40">
+        <header ref={header} className={`site-header-shell sticky top-0 z-40${pathname === "/" ? " site-header-shell--over-dark" : ""}`}>
           <div className="wrap relative">
             <div className="site-header-inner">
               <Link href="/" aria-label="CollaBrains PostAI" className="inline-flex shrink-0 items-center sm:pl-1" onClick={() => setOpen(false)}>
