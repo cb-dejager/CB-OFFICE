@@ -5,6 +5,8 @@
  * Gmail, Outlook and Apple Mail without external CSS.
  */
 
+import { COMPANY_LEGAL } from "@/config/company";
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -29,6 +31,7 @@ export function brandEmailHtml(input: {
   locale?: "nl" | "de";
   action?: { label: string; href: string };
   unsubscribe?: { label: string; href: string };
+  includeLegalFooter?: boolean;
 }): string {
   const note = input.note ?? "PostAI";
   const locale = input.locale === "de" ? "de" : "nl";
@@ -54,6 +57,15 @@ export function brandEmailHtml(input: {
       // Marketing mail is not sent with an invalid or unsafe opt-out link.
     }
   }
+  const legalFooterHtml = input.includeLegalFooter
+    ? `<p style="margin:10px 0 0;font-size:11.5px;line-height:1.6;color:#6e6b77;">
+            ${escapeHtml(COMPANY_LEGAL.brandName)} · <a href="mailto:${escapeHtml(COMPANY_LEGAL.supportEmail)}" style="color:#5b32d6;text-decoration:underline;">${escapeHtml(COMPANY_LEGAL.supportEmail)}</a> (${escapeHtml(COMPANY_LEGAL.responseSla[locale])})<br>
+            <a href="${escapeHtml(COMPANY_LEGAL.domain)}/impressum" style="color:#6e6b77;text-decoration:underline;">Impressum</a> ·
+            <a href="${escapeHtml(COMPANY_LEGAL.domain)}/datenschutz" style="color:#6e6b77;text-decoration:underline;">Datenschutz</a> ·
+            <a href="${escapeHtml(COMPANY_LEGAL.domain)}/agb" style="color:#6e6b77;text-decoration:underline;">AGB</a> ·
+            <a href="${escapeHtml(COMPANY_LEGAL.domain)}/widerrufsrecht" style="color:#6e6b77;text-decoration:underline;">Widerrufsrecht</a>
+          </p>`
+    : "";
   return `<!doctype html>
 <html lang="${locale}">
 <body style="margin:0;padding:0;background:#f4f5fb;">
@@ -71,6 +83,7 @@ export function brandEmailHtml(input: {
         </td></tr>
         <tr><td style="padding:14px 26px 26px;">
           <p style="margin:14px 0 0;padding-top:14px;border-top:1px solid #eef0f8;font-size:12.5px;line-height:1.5;color:#8a90a6;">${escapeHtml(note)}</p>
+          ${legalFooterHtml}
           ${unsubscribeHtml}
         </td></tr>
       </table>

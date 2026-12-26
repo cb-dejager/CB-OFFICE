@@ -1,4 +1,6 @@
 import { brandEmailHtml } from "@/lib/email-brand";
+import { COMPANY_LEGAL } from "@/config/company";
+import { getNextPickupMoment } from "@/lib/postal/pickup";
 import { formatMoney } from "@/lib/pricing";
 import type { ShippingMethod } from "@/lib/types";
 
@@ -27,20 +29,23 @@ export function buildOrderConfirmationMessage(
   const title = input.locale === "de"
     ? "Zahlung für Ihre Briefbestellung erhalten"
     : "Betaling voor je briefbestelling ontvangen";
+  const pickup = getNextPickupMoment();
   const paragraphs = input.locale === "de"
     ? [
         "Wir haben Ihre Zahlung erhalten und Ihre Briefbestellung bestätigt.",
         `Bestellnummer: #${reference}`,
         `Versandart: ${shipping}`,
         `Bezahlt: ${amount}`,
-        "Bitte bewahren Sie diese E-Mail als Zahlungsbestätigung auf.",
+        `${pickup.label.de} – Zustellung innerhalb Deutschlands per Deutsche Post / DHL.`,
+        `Fragen? Antworten Sie direkt an ${COMPANY_LEGAL.supportEmail} (${COMPANY_LEGAL.responseSla.de}).`,
       ]
     : [
         "We hebben je betaling ontvangen en je briefbestelling bevestigd.",
         `Bestelnummer: #${reference}`,
         `Verzendmethode: ${shipping}`,
         `Totaal betaald: ${amount}`,
-        "Bewaar deze e-mail als betalingsbevestiging.",
+        `${pickup.label.nl} — bezorging binnen Duitsland via Deutsche Post / DHL.`,
+        `Vragen? Mail naar ${COMPANY_LEGAL.supportEmail} (${COMPANY_LEGAL.responseSla.nl}).`,
       ];
   const note = input.locale === "de"
     ? "Automatisch von PostAI versendet."
@@ -49,6 +54,16 @@ export function buildOrderConfirmationMessage(
   return {
     subject: `PostAI — ${title}`,
     text: [title, ...paragraphs, note].join("\n\n"),
-    html: brandEmailHtml({ title, paragraphs, note, locale: input.locale }),
+    html: brandEmailHtml({
+      title,
+      paragraphs,
+      note,
+      locale: input.locale,
+      action: {
+        label: input.locale === "de" ? "Bestellstatus ansehen" : "Bekijk bestelstatus",
+        href: `${COMPANY_LEGAL.domain}/bestellingen`,
+      },
+      includeLegalFooter: true,
+    }),
   };
 }

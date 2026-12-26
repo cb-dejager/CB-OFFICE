@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Info, Mail, Plus, RefreshCw, Upload, type LucideIcon } from "lucide-react";
+import { ArrowRight, Car, Info, Mail, Plus, RefreshCw, Upload, type LucideIcon } from "lucide-react";
+import { PickupNotice } from "@/components/postal/pickup-notice";
 import { useI18n } from "@/i18n/provider";
 import { useAgenda } from "@/components/agenda/agenda-provider";
 import type { MessageKey } from "@/i18n/messages";
@@ -69,6 +70,15 @@ export function Postbox() {
         </div>
       )}
       {!demo && <PasskeyPrompt />}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3 text-sm">
+        <PickupNotice />
+        <Link href="/voertuigen" className="inline-flex items-center gap-2 font-semibold text-accent-deep hover:underline">
+          <Car className="size-4" aria-hidden />
+          {de ? "RDW-Fahrzeugmodul & APK-Erinnerungen" : "RDW-voertuigmodule & APK-herinneringen"}
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Link>
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <Section title={t("letters.title")} href="/brieven" collection={letters} empty="post.lettersEmpty">

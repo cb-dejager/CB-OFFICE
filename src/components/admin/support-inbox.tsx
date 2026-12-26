@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Inbox, Mail, RefreshCw, Search } from "lucide-react";
+import { Check, Copy, Download, Inbox, Mail, RefreshCw, Search } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api-client";
 
@@ -19,12 +19,19 @@ interface InboxItem {
   createdAt: string;
 }
 
+function csvCell(value: string | null | undefined): string {
+  const raw = String(value ?? "").replace(/\r\n|\r|\n/g, " ");
+  const safe = /^[=+\-@\t]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function SupportInbox() {
   const [items, setItems] = useState<InboxItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "support" | "widerruf">("all");
   const [query, setQuery] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -65,19 +72,57 @@ export function SupportInbox() {
             Inkomende berichten via <code>/support</code> en digitale herroepingen via <code>/widerrufsrecht</code>.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setLoading(true);
-            setError(null);
-            setTick((n) => n + 1);
-          }}
-          icon={<RefreshCw className="size-3.5" aria-hidden />}
-        >
-          Vernieuwen
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={visible.length === 0}
+            onClick={() => {
+              const header = ["id", "kind", "reference", "createdAt", "locale", "topic", "orderRef", "name", "email", "address", "message"];
+              const rows = visible.map((item) =>
+                [
+                  item.id,
+                  item.kind,
+                  item.reference,
+                  item.createdAt,
+                  item.locale,
+                  item.topic,
+                  item.orderRef,
+                  item.name,
+                  item.email,
+                  item.address,
+                  item.message,
+                ]
+                  .map(csvCell)
+                  .join(","),
+              );
+              const blob = new Blob([[header.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `postai-support-inbox-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            icon={<Download className="size-3.5" aria-hidden />}
+          >
+            CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLoading(true);
+              setError(null);
+              setTick((n) => n + 1);
+            }}
+            icon={<RefreshCw className="size-3.5" aria-hidden />}
+          >
+            Vernieuwen
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -139,7 +184,24 @@ export function SupportInbox() {
               </p>
               {item.message && <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{item.message}</p>}
               {item.email && (
-                <div className="flex justify-end pt-1">
+                <div className="flex flex-wrap justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(item.email).then(() => {
+                        setCopiedId(item.id);
+                        setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1600);
+                      }).catch(() => {});
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink-2 hover:border-line-strong"
+                  >
+                    {copiedId === item.id ? (
+                      <Check className="size-3.5 text-emerald-600" aria-hidden />
+                    ) : (
+                      <Copy className="size-3.5 text-faint" aria-hidden />
+                    )}
+                    {copiedId === item.id ? "Gekopieerd" : "Kopieer e-mail"}
+                  </button>
                   <a
                     href={`mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent(`Re: ${item.reference}`)}`}
                     className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-ink"

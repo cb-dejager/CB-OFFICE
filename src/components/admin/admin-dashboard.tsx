@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { Activity, ArrowLeft, ArrowRight, Flag, Inbox, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, ArrowRight, Flag, Inbox, KeyRound, LockKeyhole, Megaphone, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { hasPendingCompanyPlaceholders, UG_REGISTRATION_FIELDS } from "@/config/company";
 import type { MessageKey } from "@/i18n/messages";
 import { useI18n } from "@/i18n/provider";
 import { useToast } from "@/components/ui/toast";
@@ -137,6 +138,19 @@ export function AdminDashboard({
       <main className="wrap py-7 lg:py-10">
         {view.screen === "open" ? (
           <div className="space-y-6">
+            {hasPendingCompanyPlaceholders() ? (
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                <p className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
+                  <span>
+                    <strong>UG-Launch-Gate actief:</strong> vul de {UG_REGISTRATION_FIELDS.length} velden in <code>src/config/company.ts</code> in na registratie en controleer met <code>npm run check:company</code>.
+                  </span>
+                </p>
+                <Link href="/impressum" className="font-semibold underline underline-offset-2">
+                  Impressum bekijken
+                </Link>
+              </div>
+            ) : null}
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div role="tablist" aria-label="Admin secties" className="inline-flex max-w-full flex-wrap rounded-full border border-line bg-paper p-1 text-xs font-semibold">
                 <button

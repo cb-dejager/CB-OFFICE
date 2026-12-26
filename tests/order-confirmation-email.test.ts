@@ -22,6 +22,10 @@ describe("branded order-confirmation email", () => {
     assert.match(message.text, /4,95/);
     assert.match(message.html, /<html lang="nl">/);
     assert.match(message.html, /CollaBrains&nbsp;PostAI/);
+    assert.match(message.html, /support@collabrains\.nl/);
+    assert.match(message.html, /\/impressum/);
+    assert.match(message.html, /\/widerrufsrecht/);
+    assert.match(message.text, /Volgende ophaling:/);
   });
 
   it("localizes German confirmations and registered shipping", () => {
@@ -36,6 +40,7 @@ describe("branded order-confirmation email", () => {
     assert.match(message.text, /Einschreiben/);
     assert.match(message.text, /11,95/);
     assert.match(message.html, /<html lang="de">/);
+    assert.match(message.text, /Nächste Abholung:/);
   });
 });
 

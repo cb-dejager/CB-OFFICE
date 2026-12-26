@@ -27,9 +27,14 @@ const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
 /**
  * Derives a stable signing secret for the short-lived WebAuthn challenge cookie.
- * Prefers POSTAI_SETTINGS_ENCRYPTION_KEY in production; never uses a hardcoded literal.
+ * Prefers a dedicated PASSKEY_CHALLENGE_SECRET, then POSTAI_SETTINGS_ENCRYPTION_KEY;
+ * never uses a hardcoded literal.
  */
 function challengeSecret(): Buffer {
+  const dedicated = process.env.PASSKEY_CHALLENGE_SECRET?.trim();
+  if (dedicated && dedicated.length >= 16) {
+    return createHash("sha256").update(`postai:pk-challenge:${dedicated}`).digest();
+  }
   const configured = process.env.POSTAI_SETTINGS_ENCRYPTION_KEY?.trim();
   if (configured && configured.length >= 16) {
     return createHash("sha256").update(`postai:pk-challenge:${configured}`).digest();

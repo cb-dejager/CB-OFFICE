@@ -167,6 +167,30 @@ test("Authentik flow route rejects disallowed flow query values", async () => {
   });
 });
 
+test("Authentik flow POST rejects unknown body keys and oversized payloads", async () => {
+  await withEnv({ AUTHENTIK_URL: "https://idp.example.invalid" }, async () => {
+    const unknownKeyRes = await postFlow(
+      new Request("https://office.invalid/api/auth/authentik/flow?flow=login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ component: "ak-stage-identification", __proto_evil__: "nope" }),
+      }),
+    );
+    assert.equal(unknownKeyRes.status, 400);
+    assert.deepEqual(await unknownKeyRes.json(), { error: "invalid_input" });
+
+    const oversizedRes = await postFlow(
+      new Request("https://office.invalid/api/auth/authentik/flow?flow=login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ component: "ak-stage-password", password: "a".repeat(33_000) }),
+      }),
+    );
+    assert.equal(oversizedRes.status, 400);
+    assert.deepEqual(await oversizedRes.json(), { error: "invalid_input" });
+  });
+});
+
 test("Authentik complete route returns 401 when no bridged Authentik session cookie exists", async () => {
   await withEnv({ AUTHENTIK_URL: "https://idp.example.invalid" }, async () => {
     const res = await completeAuth(

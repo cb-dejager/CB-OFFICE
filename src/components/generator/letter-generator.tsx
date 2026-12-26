@@ -39,6 +39,7 @@ import { useAgenda } from "@/components/agenda/agenda-provider";
 import type { DeadlineHint } from "@/lib/agenda/types";
 import type { NewLetter } from "@/lib/validation";
 import { LetterFields } from "@/components/letters/letter-fields";
+import { RdwVehicleAutofill } from "@/components/rdw/vehicle-autofill";
 import { SenderSelect } from "@/components/profiles/sender-select";
 import { useCollection } from "@/hooks/use-collection";
 import { useLetterLink } from "@/hooks/use-letter-link";
@@ -702,6 +703,15 @@ export function LetterGenerator({
                   <h2 className="text-base font-semibold text-slate-950">{t("letters.reviewTitle")}</h2>
                   <p className="mt-1 text-sm text-slate-600">{t("letters.reviewText")}</p>
                 </div>
+                <RdwVehicleAutofill
+                  disabled={busy !== null}
+                  onInsert={(line) =>
+                    setContent((prev) => ({
+                      ...prev,
+                      reference: prev.reference.trim() ? `${prev.reference.trim()} · ${line}` : line,
+                    }))
+                  }
+                />
                 <LetterFields value={content} onChange={setContent} disabled={busy !== null} country={senders.activeProfile.country} />
               </Card>
 

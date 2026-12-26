@@ -21,11 +21,13 @@ export function checkAdminPassword(input: string): boolean {
 }
 
 /**
- * Keying material for revocable admin session hashes. Uses `ADMIN_PASSWORD` when
- * configured, or derives a key from `POSTAI_SETTINGS_ENCRYPTION_KEY` when Authentik
- * admin-group login replaces the shared password.
+ * Keying material for revocable admin session hashes. Prefers a dedicated
+ * `ADMIN_SESSION_SECRET`, then falls back to `ADMIN_PASSWORD` or (for Authentik
+ * admin-group login without a shared password) a key derived from
+ * `POSTAI_SETTINGS_ENCRYPTION_KEY`.
  */
 function adminSessionSecret(): string | null {
+  if (process.env.ADMIN_SESSION_SECRET) return process.env.ADMIN_SESSION_SECRET;
   if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
   if (process.env.AUTHENTIK_URL && process.env.AUTHENTIK_ADMIN_GROUP && process.env.POSTAI_SETTINGS_ENCRYPTION_KEY) {
     return `authentik:${process.env.POSTAI_SETTINGS_ENCRYPTION_KEY}`;
