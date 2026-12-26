@@ -35,7 +35,7 @@ export function AdminDashboard({
   authentikEnabled?: boolean;
   passwordEnabled?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
   const [view, setView] = useState<AdminView>({ screen: hasSession ? "checking" : "locked" });
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +123,9 @@ export function AdminDashboard({
               <LanguageSwitcher />
               {view.screen === "open" ? (
                 <>
+                  <Link href="/archief" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
+                    {locale === "de" ? "Archiv" : "Archief"}
+                  </Link>
                   <Link href="/mijn-post" className="hidden rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-ink md:inline-flex">
                     {t("nav.toDashboard")}
                   </Link>
