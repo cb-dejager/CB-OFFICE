@@ -24,7 +24,11 @@ const BENEFITS = ["guest.benefit1", "guest.benefit2", "guest.benefit3"] as const
 
 export default async function FreeToolPage() {
   const user = await getCurrentUser();
-  const { t } = await getServerT();
+  const { t, locale } = await getServerT();
+  const de = locale === "de";
+  const progressSteps = de
+    ? ["Formular wählen oder Foto hochladen", "KI füllt aus & Sie prüfen", "PDF laden oder kostenlos mailen"]
+    : ["Formulier kiezen of foto uploaden", "AI vult in & jij controleert", "PDF downloaden of gratis mailen"];
 
   return (
     <MarketingShell isLoggedIn={Boolean(user)}>
@@ -53,7 +57,24 @@ export default async function FreeToolPage() {
           </div>
         </div>
 
-        <div className="mt-10">
+        <ol
+          aria-label={de ? "Schritte" : "Stappen"}
+          className="mx-auto mt-8 grid max-w-3xl gap-2 sm:grid-cols-3"
+        >
+          {progressSteps.map((label, idx) => (
+            <li
+              key={label}
+              className="flex items-center gap-2.5 rounded-2xl border border-line bg-white px-4 py-3 text-left text-xs font-semibold text-ink-2"
+            >
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[11px] font-bold text-brand-700">
+                {idx + 1}
+              </span>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-8">
           <GuestFormTool />
         </div>
 
