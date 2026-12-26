@@ -33,6 +33,7 @@ export function BrandMark({
         width={130}
         height={52}
         loading="eager"
+        fetchPriority={inverted ? undefined : "high"}
         className={`shrink-0 object-contain ${compact ? "h-[34px] w-[84px] sm:h-[38px] sm:w-[94px]" : "h-[34px] w-[84px] min-[420px]:h-[38px] min-[420px]:w-[94px] lg:h-11 lg:w-[108px]"}`}
       />
       {showProductTag && <span className={`inline-flex items-center rounded-full font-extrabold tracking-[-.025em] ${compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs sm:text-[13px]"}

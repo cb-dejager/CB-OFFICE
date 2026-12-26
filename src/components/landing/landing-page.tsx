@@ -16,6 +16,7 @@ import {
   Printer,
   ScanLine,
   Send,
+  ShieldCheck,
   Truck,
   UserRound,
 } from "lucide-react";
@@ -61,6 +62,7 @@ const faqs = [
   { q: "home.faqQ3", a: "home.faqA3" },
   { q: "home.faqQ4", a: "home.faqA4" },
   { q: "home.faqQ5", a: "home.faqA5" },
+  { q: "home.faqQ6", a: "home.faqA6" },
 ] as const;
 
 export function LandingPage() {
@@ -336,7 +338,73 @@ export function LandingPage() {
           <PriceCalculator />
         </Reveal>
 
-        <div className="mx-auto mt-8 flex max-w-xl flex-col items-center justify-between gap-4 rounded-[1.4rem] border border-brand-200 bg-brand-50 px-6 py-5 sm:flex-row">
+        <div className="mx-auto mt-8 max-w-3xl overflow-x-auto rounded-[1.4rem] border border-line bg-white">
+          <table className="w-full min-w-[540px] border-collapse text-left text-sm">
+            <caption className="sr-only">
+              {isDe ? "Tarifvergleich Standardbrief und Einschreiben" : "Tariefvergelijking standaardbrief en aangetekend"}
+            </caption>
+            <thead>
+              <tr className="border-b border-line bg-paper text-xs font-semibold uppercase tracking-wide text-faint">
+                <th className="px-5 py-3.5">{isDe ? "Versandart" : "Verzendwijze"}</th>
+                <th className="px-4 py-3.5">{isDe ? "Preis" : "Prijs"}</th>
+                <th className="px-4 py-3.5">{isDe ? "Laufzeit*" : "Levertijd*"}</th>
+                <th className="px-4 py-3.5">Track &amp; Trace</th>
+                <th className="px-4 py-3.5">{isDe ? "Ziel" : "Bestemming"}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line text-ink-2">
+              <tr>
+                <td className="px-5 py-4 font-semibold text-ink">
+                  {isDe ? "Standardbrief (A4, Umschlag inkl.)" : "Standaardbrief (A4, envelop incl.)"}
+                </td>
+                <td className="px-4 py-4 font-bold text-ink">{formatMoney(SHIPPING_PRICES_CENTS.standard, locale)}</td>
+                <td className="px-4 py-4">{isDe ? "ca. 1–3 Werktage" : "ca. 1–3 werkdagen"}</td>
+                <td className="px-4 py-4 text-mute">{isDe ? "Nein" : "Nee"}</td>
+                <td className="px-4 py-4">
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-ink">DE</span>
+                    <span className="text-faint" aria-hidden="true">·</span>
+                    <span className="text-mute">NL</span>
+                    <RoadmapBadge status="binnenkort" locale={locale} />
+                  </span>
+                </td>
+              </tr>
+              <tr>
+                <td className="px-5 py-4 font-semibold text-ink">
+                  {isDe ? "Einschreiben (Einwurf/Übergabe)" : "Aangetekend (Einschreiben)"}
+                </td>
+                <td className="px-4 py-4 font-bold text-ink">{formatMoney(SHIPPING_PRICES_CENTS.registered, locale)}</td>
+                <td className="px-4 py-4">{isDe ? "ca. 1–3 Werktage" : "ca. 1–3 werkdagen"}</td>
+                <td className="px-4 py-4 font-semibold text-mint-deep">{isDe ? "Ja (Sendungsnr.)" : "Ja (trackingcode)"}</td>
+                <td className="px-4 py-4">
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-ink">DE</span>
+                    <span className="text-faint" aria-hidden="true">·</span>
+                    <span className="text-mute">NL</span>
+                    <RoadmapBadge status="binnenkort" locale={locale} />
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="border-t border-line bg-paper/60 px-5 py-2.5 text-[11.5px] text-faint">
+            {isDe
+              ? "*Übliche Inlands-Laufzeit der Deutschen Post ab Abholung (Mo–Fr, 10:00 Uhr). Inkl. Druck (DIN 5008) & Fensterumschlag (DL bis 5 Seiten, C4 ab 6 Seiten)."
+              : "*Gebruikelijke binnenlandse looptijd van Deutsche Post vanaf ophaling (ma–vr, 10:00 uur). Incl. print (DIN 5008) & vensterenvelop (DL t/m 5 pag., C4 vanaf 6 pag.)."}
+          </p>
+        </div>
+
+        <div className="mx-auto mt-6 flex max-w-3xl items-start gap-3 rounded-[1.4rem] border border-mint/70 bg-mint/25 px-5 py-4">
+          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-white text-mint-deep ring-1 ring-mint/60">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-ink">{t("home.noSubTitle")}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">{t("home.noSubText")}</p>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-6 flex max-w-3xl flex-col items-center justify-between gap-4 rounded-[1.4rem] border border-brand-200 bg-brand-50 px-6 py-5 sm:flex-row">
           <div>
             <p className="text-sm font-bold text-ink">{t("home.proTitle")}</p>
             <p className="mt-1 text-[13px] leading-relaxed text-mute">{t("landing.planProDesc")}</p>
