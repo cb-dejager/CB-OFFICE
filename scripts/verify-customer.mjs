@@ -49,8 +49,15 @@ try {
   const sitemap = await (await desktop.request.get(`${root}/sitemap.xml`)).text();
   assert.equal((sitemap.match(/<loc>/g) || []).length, 12);
   assert.doesNotMatch(sitemap, /login|dashboard|admin|checkout/);
-  for (const lang of ['nl', 'de'])
-    assert.ok((await desktop.request.get(`${root}/brand/office-${lang}.jpg`)).ok());
+  // The 1200x630 share cards are referenced by src/lib/seo.ts but are generated
+  // assets (scripts/build-social.mjs), not source files.
+  for (const lang of ['nl', 'de']) {
+    const share = await desktop.request.get(`${root}/brand/office-${lang}.jpg`);
+    assert.ok(
+      share.ok(),
+      `Missing og:image /brand/office-${lang}.jpg (${share.status()}) — run scripts/build-social.mjs against a local preview and commit both cards`,
+    );
+  }
   await desktop.locator('.braini-hello').click();
   const chat = desktop.getByRole('dialog');
   await access(desktop, 'chat');
