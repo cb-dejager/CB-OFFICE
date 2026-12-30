@@ -313,12 +313,40 @@ function uniqueIds(ids: (number | null)[]): number[] {
  */
 async function ownedDocument(
   cfg: { base: string; token: string },
-  userId: string,
+  tagId: number,
   documentId: number,
 ): Promise<{ tags: number[] } | null> {
-  const { tagId } = await ensurePaperlessTag(userId);
   const doc = await api<{ tags?: number[] }>(cfg, `/api/documents/${documentId}/`);
   return Array.isArray(doc.tags) && doc.tags.includes(tagId) ? { tags: doc.tags } : null;
+}
+
+/**
+ * Alle document-id's in het archief van deze tag, ook voorbij de eerste pagina.
+ * Wordt gebruikt bij het wissen van een account: de tag-koppeling in de database
+ * is dan al weg, dus de tag-id moet van buiten komen.
+ */
+export async function listArchivedDocumentIds(
+  tagId: number,
+  maxPages = 20,
+): Promise<{ ok: boolean; ids: number[] }> {
+  const cfg = config();
+  if (!cfg) return { ok: false, ids: [] };
+  const ids: number[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    try {
+      const result = await api<{ results?: { id: number }[] }>(
+        cfg,
+        `/api/documents/?page_size=100&page=${page}&tags__id__in=${tagId}`,
+      );
+      const rows = result.results ?? [];
+      ids.push(...rows.map((row) => row.id));
+      if (rows.length < 100) return { ok: true, ids };
+    } catch {
+      return { ok: false, ids };
+    }
+  }
+  // Meer dan `maxPages` pagina's: wat we hebben wissen we, de rest staat in de log.
+  return { ok: false, ids };
 }
 
 export type DocumentBatchResult = {
@@ -340,11 +368,12 @@ export async function keepArchivedDocuments(
   const cfg = config();
   if (!cfg) return { done: [], skipped: uniqueIds(documentIds) };
   const tempTagId = await temporaryTagId();
+  const { tagId } = await ensurePaperlessTag(userId);
   const done: number[] = [];
   const skipped: number[] = [];
   for (const documentId of uniqueIds(documentIds)) {
     try {
-      const doc = await ownedDocument(cfg, userId, documentId);
+      const doc = await ownedDocument(cfg, tagId, documentId);
       if (!doc) {
         skipped.push(documentId);
         continue;
@@ -371,15 +400,26 @@ export async function keepArchivedDocuments(
 export async function deleteArchivedDocuments(
   userId: string,
   documentIds: number[],
+  options: { tagId?: number } = {},
 ): Promise<DocumentBatchResult> {
   const cfg = config();
   if (!cfg) return { done: [], skipped: uniqueIds(documentIds) };
   const done: number[] = [];
   const skipped: number[] = [];
+  // Bij het wissen van een account is de tag-koppeling in de database al weg;
+  // dan komt de tag-id van de aanroeper, zodat de eigendomscontrole blijft werken.
+  let tagId = options.tagId;
+  if (!tagId) {
+    try {
+      tagId = (await ensurePaperlessTag(userId)).tagId;
+    } catch {
+      return { done: [], skipped: uniqueIds(documentIds) };
+    }
+  }
   for (const documentId of uniqueIds(documentIds)) {
     let owned: { tags: number[] } | null;
     try {
-      owned = await ownedDocument(cfg, userId, documentId);
+      owned = await ownedDocument(cfg, tagId, documentId);
     } catch (error) {
       // Bestaat het document niet meer, dan valt er niets op te ruimen.
       if (/Paperless 404/.test(String(error))) {

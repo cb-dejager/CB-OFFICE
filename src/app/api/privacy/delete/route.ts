@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
-import { and, eq, inArray } from 'drizzle-orm';
-import { db } from '@/db';
-import { orders, users } from '@/db/schema';
 import { cookieOptions, getCurrentUser } from '@/lib/auth';
+import { eraseAccount } from '@/lib/account-erasure';
 
+/**
+ * Account verwijderen. Wat blijft, staat in `src/lib/account-erasure.ts`:
+ * betaalde/verzonden orders blijven als financiële regel bestaan (zonder naam,
+ * adres of brieftekst), al het andere verdwijnt — inclusief het Paperless-archief.
+ */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -11,26 +14,21 @@ export async function POST(req: Request) {
   const data = await req.json().catch(() => null);
   if (!['VERWIJDEREN', 'LÖSCHEN'].includes(data?.confirm))
     return NextResponse.json({ error: 'Ongeldige bevestiging' }, { status: 400 });
-  const removed = await db.transaction(async (tx) => {
-    await tx.select({ id: users.id }).from(users).where(eq(users.id, user.id)).for('update');
-    const [open] = await tx
-      .select({ id: orders.id })
-      .from(orders)
-      .where(
-        and(
-          eq(orders.userId, user.id),
-          eq(orders.checkoutMode, 'live'),
-          inArray(orders.status, ['pending', 'processing', 'paid', 'printed']),
-        ),
-      )
-      .limit(1);
-    if (open) return false;
-    await tx.delete(orders).where(eq(orders.userId, user.id));
-    await tx.delete(users).where(eq(users.id, user.id));
-    return true;
+
+  const result = await eraseAccount(user.id);
+  if (!result.ok) return NextResponse.json({ error: 'Pending fulfilment' }, { status: 409 });
+
+  const response = NextResponse.json({
+    ok: true,
+    retainedOrders: result.retainedOrders,
+    deletedOrders: result.deletedOrders,
+    documents: result.documents,
   });
-  if (!removed) return NextResponse.json({ error: 'Pending fulfilment' }, { status: 409 });
-  const response = NextResponse.json({ ok: true });
+  // Een half opgeruimd archief is geen reden om het account te laten bestaan,
+  // maar het mag ook niet stil gebeuren: de beheerder ziet het in de log.
+  if (result.leftovers.length > 0) {
+    console.warn(`[privacy] ${result.leftovers.length} document(en) niet verwijderd uit ${result.leftoverTag}`);
+  }
   response.cookies.set('cbo_session', '', cookieOptions(req, 0));
   return response;
 }

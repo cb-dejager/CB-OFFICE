@@ -236,6 +236,45 @@ als voorbeeldmodus; het geheugen beïnvloedt dan alleen de weergave-velden,
 niet echt output. Zet de AI-sleutel in het project-env (`AI_*`) om echte
 generatie aan te zetten.
 
+## Account verwijderen en exporteren (AVG)
+
+**Exporteren** (`GET /api/privacy/export`, knop onder *Mijn gegevens*) geeft één
+JSON-bestand met alles wat een `userId` draagt: account, brieven en versies,
+contacten, profielen, deadlines, bestellingen met hun berichten, passkey-metadata
+(naam, toestel, laatste gebruik — niet de publieke sleutel), inbox, Braini-geheugen,
+kennisgevingen, archiefdocumenten en de archieftag. Komt er een tabel met een
+`userId` bij, zet hem daar ook in; de test `tests/db/account-erasure.test.ts` en
+de export horen dezelfde lijst te dekken.
+
+**Verwijderen** (`POST /api/privacy/delete`) doet twee dingen:
+
+1. **Boekhouding blijft.** Betaalde, gedrukte en verzonden live-bestellingen
+   blijven als financiële regel staan (ordernummer, bedrag, datums, status,
+   betaalreferentie) omdat de boekhouding die zeven jaar moet kunnen aantonen.
+   Alle persoonsgegevens eromheen worden gewist: ontvanger, afzender, onderwerp,
+   brieftekst, formuliervelden, snapshot, trackingcode, gastmail en de koppeling
+   naar de brief. De order hangt daarna aan geen enkel account meer.
+2. **Al het andere verdwijnt**: brieven, versies, contacten, profielen, inbox,
+   passkeys, Braini-geheugen, deadlines, kennisgevingen, scanopdrachten, lopende
+   proef-/testbestellingen en — via de tag — het hele Paperless-archief.
+
+Een live-bestelling die nog niet betaald of verzonden is (`pending`,
+`processing`) blokkeert het verwijderen met een 409; dat is dezelfde regel als in
+de beheerroute die financiële records beschermt.
+
+**Als Paperless niet bereikbaar is** tijdens het verwijderen gaat het account
+gewoon weg (de klant vroeg erom), maar de documenten blijven liggen. De server
+schrijft dan een regel in de log:
+
+```
+[privacy] Paperless-restanten voor verwijderd account: tag office-<prefix> (N document(en), lijst compleet: false)
+```
+
+Ruim dat met de hand op: open Paperless → *Tags* → `office-<prefix>` → alles
+selecteren → verwijderen, of `DELETE /api/documents/?id__in=<ids>` met de
+API-token. Die tag is uniek per gebruiker en wordt niet hergebruikt zolang de
+prefix (8 tekens van het user-id) niet opnieuw voorkomt.
+
 ## Lokaal ontwikkelen
 
 ```bash

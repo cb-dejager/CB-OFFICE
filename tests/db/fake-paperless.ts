@@ -192,8 +192,16 @@ export async function startFakePaperless(
       req.on('end', () => {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as { name?: string };
         const name = body.name ?? 'tag';
-        // The user tag and the temporary tag get the ids the tests expect.
-        const id = name === TEMPORARY_TAG ? FAKE_TEMP_TAG_ID : FAKE_USER_TAG_ID;
+        const existing = [...state.tags.entries()].find(([, known]) => known === name);
+        if (existing) return json({ id: existing[0], name });
+        // The temporary tag has a fixed id so tests can name it; every user tag
+        // gets its own, like the real Paperless does.
+        let id = FAKE_TEMP_TAG_ID;
+        if (name !== TEMPORARY_TAG) {
+          id = FAKE_USER_TAG_ID;
+          while (state.tags.has(id)) id += 1;
+          if (id === FAKE_TEMP_TAG_ID) id += 1;
+        }
         state.tags.set(id, name);
         json({ id, name });
       });

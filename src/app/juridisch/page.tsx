@@ -44,8 +44,8 @@ export default function LegalPage() {
           </p>
           <p>
             {t(
-              'Je kunt je accountgegevens en documenten exporteren of je account verwijderen via Mijn gegevens. Voor vragen over inzage, correctie of verwijdering kun je contact opnemen via ',
-              'Unter „Meine Daten“ kannst du deine Daten exportieren oder dein Konto löschen. Bei Fragen zu Auskunft, Berichtigung oder Löschung erreichst du uns unter ',
+              'Je kunt je accountgegevens en documenten exporteren of je account verwijderen via Mijn gegevens. Bij het verwijderen verdwijnt je account met brieven, contacten, inbox, passkeys, Braini-geheugen en je archiefdocumenten. Betaalde en verzonden bestellingen blijven als financiële regel bewaard — ordernummer, bedrag, datum en betaalreferentie, zonder naam, adres of brieftekst — omdat de boekhouding die zeven jaar moet kunnen aantonen. Voor vragen over inzage, correctie of verwijdering kun je contact opnemen via ',
+              'Unter „Meine Daten“ kannst du deine Daten exportieren oder dein Konto löschen. Beim Löschen verschwinden Konto, Briefe, Kontakte, Postfach, Passkeys, Braini-Gedächtnis und deine Archivdokumente. Bezahlte und versendete Bestellungen bleiben als Finanzbeleg erhalten — Bestellnummer, Betrag, Datum und Zahlungsreferenz, ohne Name, Adresse oder Brieftext —, weil die Buchhaltung sie sieben Jahre nachweisen muss. Bei Fragen zu Auskunft, Berichtigung oder Löschung erreichst du uns unter ',
             )}
             <a href="mailto:privacy@collabrains.nl" className="text-brand">
               privacy@collabrains.nl
