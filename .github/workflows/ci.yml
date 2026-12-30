@@ -39,8 +39,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/office_test
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -54,15 +54,37 @@ jobs:
       - run: npx tsx scripts/verify-mails.ts
       - run: npx tsx scripts/verify-shipping.ts
       - run: npx playwright install --with-deps chromium --only-shell
-      - name: Browser tests on isolated standalone app
+      - name: Start standalone app for browser tests
         run: |
           set -euo pipefail
           cp -r public/. .next/standalone/public/
           cp -r .next/static .next/standalone/.next/static
-          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
-          server=$!
-          trap 'kill "$server" || true' EXIT
-          curl -fsS --retry 12 --retry-all-errors --retry-delay 1 http://localhost:3000/api/health
-          node scripts/verify-customer.mjs
-          node scripts/verify-scanner.mjs
-          node scripts/verify-preview.mjs
+          nohup env HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js > server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health; then exit 0; fi
+            sleep 1
+          done
+          echo 'The app never reported healthy; server log:' >&2
+          cat server.log >&2
+          exit 1
+
+      # One step per suite: the job summary then names the failing suite even
+      # when the log is not available. Screenshots/artifacts land in test-results/.
+      - name: Browser · customer journey
+        run: node scripts/verify-customer.mjs
+
+      - name: Browser · scanner
+        run: node scripts/verify-scanner.mjs
+
+      - name: Browser · preview
+        run: node scripts/verify-preview.mjs
+
+      - name: Upload browser test artefacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: |
+            test-results/
+            server.log
+          if-no-files-found: ignore
