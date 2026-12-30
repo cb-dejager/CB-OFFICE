@@ -217,6 +217,49 @@ docker compose --profile local --profile ai up --build   # + Ollama
 node scripts/preflight.mjs
 ```
 
+## Standalone: alles op één host (geen Dokploy)
+
+`compose.standalone.yml` draait de **complete stack zelfstandig** op één host:
+Office-app + PostgreSQL 17 (migraties lopen automatisch bij het opstarten via
+`src/instrumentation.ts`) + optioneel Paperless-OCR en Ollama. Voor eigen
+(test)servers of om de preview 1-op-1 in Docker te draaien. Niet bedoeld voor
+de Dokploy-productie (gebruik daarvoor `compose.yaml`).
+
+```bash
+./install.sh        # installeert ALLES: .env met random secrets, build, start,
+                    # health-check, Paperless admin + API-token automatisch
+# → http://localhost:3000  (db migreert automatisch bij eerste start)
+```
+
+Of handmatig:
+
+```bash
+cp .env.standalone.example .env   # vul POSTGRES_PASSWORD in (openssl rand -hex 24)
+docker compose -f compose.standalone.yml --profile paperless up --build -d
+# → http://localhost:3000  (db migreert automatisch bij eerste start)
+```
+
+Met Paperless-OCR (echte server-side herkenning i.p.v. browser-tesseract):
+
+```bash
+docker compose -f compose.standalone.yml --profile paperless up --build -d
+docker compose -f compose.standalone.yml --profile paperless exec paperless \
+  python manage.py createsupertoken      # maakt het admin-account + API-token
+# zet PAPERLESS_TOKEN=<token> in .env, daarna:
+docker compose -f compose.standalone.yml up -d office
+```
+
+- De Paperless web-UI draait alleen op `127.0.0.1:8000` (`PAPERLESS_PORT`);
+  publiek bereikbaar ⇒ eigen reverse proxy + domein + TLS.
+- `PAPERLESS_OCR_LANGUAGE=nld+deu` staat standaard aan (NL- en DE-brieven);
+  slechte OCR? Controleer de logs van de `paperless`-service (tesseract-taaldata).
+- **Let op:** elke herkende scan-pagina wordt in Paperless gearchiveerd en
+  blijft daar permanent staan.
+- Office-DB en Paperless-DB zijn aparte volumes; back-ups = `pg_dump` van beide
+  plus `paperless_media` (de gearchiveerde documenten).
+- Web/checkout blijft `OFFICE_CHECKOUT=preview` totdat je `live` + Stripe-keys zet.
+- Poorten: `APP_PORT` (app), `OFFICE_DB_PORT`/`PAPERLESS_PORT` alleen localhost.
+
 ## Uitrollen naar next.collabrains.nl
 
 De nieuwe app draait op **next.collabrains.nl** (oude live-omgeving

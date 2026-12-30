@@ -28,6 +28,10 @@ Tweetalige (NL/DE) fullstack briefstudio voor Nederland en Duitsland. Next.js Ap
 docker compose --profile local up --build
 ```
 
+Alles-in-één op één host (app + db + Paperless-OCR, automatisch token):
+`./install.sh` — of handmatig: `cp .env.standalone.example .env && docker compose -f compose.standalone.yml up --build -d`
+(zie [docs/DEPLOY.md](docs/DEPLOY.md#standalone-alles-op-één-host-geen-dokploy)).
+
 Controleer de instellingen en database vóór elke deploy:
 
 ```bash

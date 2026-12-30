@@ -1,0 +1,227 @@
+# CollaBrains Office — alles-in-één standalone Compose (één host, geen Dokploy)
+#
+# Draait de COMPLETE stack zelfstandig: Office-app + PostgreSQL met automatische
+# migraties bij het opstarten + optioneel Paperless-OCR en Ollama (profielen).
+# Gebruik dit bestand alleen voor een eigen (test)server of lokaal draaien.
+# Productie op Dokploy met gescheiden core/office-projecten? Gebruik compose.yaml
+# + docs/DEPLOY.md — niet dit bestand.
+#
+# Snelstart:
+#   cp .env.standalone.example .env       # vul POSTGRES_PASSWORD in
+#   docker compose -f compose.standalone.yml up --build -d
+#   → http://localhost:3000
+#
+# Met Paperless-OCR (echte server-side herkenning i.p.v. browser-tesseract):
+#   1) docker compose -f compose.standalone.yml --profile paperless up --build -d
+#   2) docker compose -f compose.standalone.yml --profile paperless exec paperless \
+#        python manage.py createsupertoken
+#   3) Zet PAPERLESS_TOKEN=<token> in .env, daarna:  up --build -d office
+#   Zonder token/configuratie valt de scanner automatisch terug op browser-tesseract.
+#
+# Let op: de Office-app archiveert elke herkende scan-pagina in Paperless (nodig
+# voor ICT-OCR). Die documenten blijven permanent staan.
+#
+# Migratie: `src/instrumentation.ts` draait drizzle-migraties automatisch bij de
+# serverstart (SKIP_DB_MIGRATIONS=0 hieronder). Het schema moet een lege of
+# eigen Office-database zijn — géén PostAI/live-schema.
+#
+# Poorten: app 3000 · Paperless 8000 (alleen localhost) · DB alleen localhost.
+# Publiekelijk bereikbaar? Zet APP_ORIGIN/WEBAUTHN_RP_ID op de publieke URL en
+# terminate TLS in je eigen reverse proxy.
+
+name: collabrains-office-standalone
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ── Officedatabase (verplicht) ──────────────────────────────────────────────
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-collabrains_office}
+      POSTGRES_USER: ${POSTGRES_USER:-office}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in .env (openssl rand -hex 24)}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - office_pg:/var/lib/postgresql/data
+    networks:
+      - standalone
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    ports:
+      # Alleen voor backups/tooling; niet publiek.
+      - "127.0.0.1:${OFFICE_DB_PORT:-5432}:5432"
+
+  # ── Office-app (verplicht) ─────────────────────────────────────────────────
+  office:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Office-kern
+      DATABASE_URL: postgresql://${POSTGRES_USER:-office}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-collabrains_office}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+      SKIP_DB_MIGRATIONS: "0"   # migratie loopt bij serverstart
+      OFFICE_CHECKOUT: ${OFFICE_CHECKOUT:-preview}  # zet op 'live' voor échte Stripe-betalingen
+      # AI — leeg = uit; AI_PROVIDER=ollama + OLLAMA_HOST (profiel ai) werkt out-of-the-box
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-${AI_API_KEY:-}}
+      OPENAI_MODEL: ${OPENAI_MODEL:-${AI_MODEL:-gpt-4o}}
+      # Betaling (leeg = checkout uit; OFFICE_CHECKOUT blijft preview)
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # Beheer & planning
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      # Kanalen & merk
+      OFFICE_PHONE: ${OFFICE_PHONE:-}
+      OFFICE_WHATSAPP: ${OFFICE_WHATSAPP:-}
+      BRAINI_RELAY_TOKEN: ${BRAINI_RELAY_TOKEN:-}
+      DEUTSCHE_POST_PARTNERSHIP_CONFIRMED: ${DEUTSCHE_POST_PARTNERSHIP_CONFIRMED:-false}
+      # Mail (alleen uitgaand nodig; klant-inboxen volgen later via Stalwart/DEPLOY.md)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      STALWART_URL: ${STALWART_URL:-}
+      STALWART_INBOX_DOMAIN: ${STALWART_INBOX_DOMAIN:-}
+      STALWART_ADMIN_TOKEN: ${STALWART_ADMIN_TOKEN:-}
+      # Paperless-OCR (profiel paperless; leeg = scanner gebruikt browser-tesseract)
+      PAPERLESS_URL: ${PAPERLESS_URL:-http://paperless:8000}
+      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    networks:
+      - standalone
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s   # migratie bij eerste start kost even
+
+  # ── Paperless-ngx + eigen Postgres + Redis (profiel `paperless`) ────────────
+  paperless-db:
+    image: postgres:17-alpine
+    profiles: ["paperless"]
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${PAPERLESS_DB_NAME:-paperless}
+      POSTGRES_USER: ${PAPERLESS_DB_USER:-paperless}
+      POSTGRES_PASSWORD: ${PAPERLESS_DB_PASSWORD:?Zet PAPERLESS_DB_PASSWORD in .env (openssl rand -hex 24)}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - paperless_pg:/var/lib/postgresql/data
+    networks:
+      - standalone
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["paperless"]
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - standalone
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  paperless:
+    # Pin voor productie op een geverifieerde tag/digest i.p.v. latest.
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    profiles: ["paperless"]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *logging
+    depends_on:
+      paperless-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PAPERLESS_REDIS: redis://redis:6379
+      PAPERLESS_DBENGINE: postgresql
+      PAPERLESS_DBHOST: paperless-db
+      PAPERLESS_DBNAME: ${PAPERLESS_DB_NAME:-paperless}
+      PAPERLESS_DBUSER: ${PAPERLESS_DB_USER:-paperless}
+      PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD:?Zet PAPERLESS_DB_PASSWORD in .env}
+      PAPERLESS_TIME_ZONE: ${TZ:-Europe/Amsterdam}
+      PAPERLESS_OCR_LANGUAGE: ${PAPERLESS_OCR_LANGUAGE:-nld+deu}
+      # Alleen bij de allereerste start: maakt automatisch een admin-account aan.
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER:-}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD:-}
+      # Web-UI alleen via localhost/ssh-tunnel; publiek = reverse proxy + domein.
+    volumes:
+      - paperless_media:/usr/src/paperless/media
+      - paperless_data:/usr/src/paperless/data
+    ports:
+      - "127.0.0.1:${PAPERLESS_PORT:-8000}:8000"
+    networks:
+      - standalone
+
+  # ── Lokale AI (profiel `ai`) ────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - standalone
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+networks:
+  standalone:
+    driver: bridge
+    name: collabrains-office-standalone-net
+
+volumes:
+  office_pg:
+    name: collabrains-office-standalone-pg
+  paperless_pg:
+    name: collabrains-office-standalone-paperless-pg
+  paperless_media:
+    name: collabrains-office-standalone-paperless-media
+  paperless_data:
+    name: collabrains-office-standalone-paperless-data
+  ollama_data:
+    name: collabrains-office-standalone-ollama
