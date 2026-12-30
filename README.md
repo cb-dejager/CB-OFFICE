@@ -57,10 +57,13 @@ Controle voor een pull request (dezelfde volgorde als `.github/workflows/ci.yml`
 npm run lint
 npx next typegen
 npm exec tsc -- --noEmit --pretty false
+npm test
 npm run build
 ```
 
-`npm run check` voert alleen lint en typecontrole uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping` en de drie browserscripts.
+`npm run check` voert lint, typecontrole en de unittests uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping` en de drie browserscripts.
+
+De unittests staan in `tests/` (vitest, geen database nodig) en dekken de regels die geld, post en AI-uitvoer bepalen: `checkoutMode`/`providerFlags`, `customerOrder` (het weghalen van sessie en requestKey), `printWarnings`/`postcode`/`trackingLink`, de AI-sanitizer, passthrough van passkey- en inboxvalidatie, de tarief-/datalimieten en de veldplaceholders. `npm run test:watch` houdt ze tijdens het werk groen.
 
 Na de build, op een **lege lokale testdatabase** waarvan de naam eindigt op `_test`, test `DATABASE_URL=<lokale_test_url> npx tsx scripts/verify-shipping.ts` de migraties, teller, beoordelingen, autorisatie en optionele Braini-relay met een tijdelijke standalone server. `npx tsx scripts/verify-mails.ts` controleert vier mails zonder SMTP.
 

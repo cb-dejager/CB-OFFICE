@@ -7,7 +7,9 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && tsc --noEmit"
+    "check": "npm run lint && tsc --noEmit && npm test",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.2.8",
@@ -50,7 +52,8 @@
     "prettier": "^3.10.3",
     "tailwindcss": "4.1.17",
     "tsx": "^4.23.16",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": ">=22"
