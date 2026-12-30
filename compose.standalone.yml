@@ -115,6 +115,8 @@ services:
       # Paperless-OCR (profiel paperless; leeg = scanner gebruikt browser-tesseract)
       PAPERLESS_URL: ${PAPERLESS_URL:-http://paperless:8000}
       PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+      PAPERLESS_OCR_CONCURRENCY: ${PAPERLESS_OCR_CONCURRENCY:-2}
+      PAPERLESS_OCR_BUDGET_MS: ${PAPERLESS_OCR_BUDGET_MS:-180000}
     ports:
       - "${APP_PORT:-3000}:3000"
     networks:

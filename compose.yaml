@@ -57,6 +57,8 @@ x-shared-env: &shared-env
   # ── Archief (Paperless-ngx draait op een andere Dokploy-host) ──
   PAPERLESS_URL: ${PAPERLESS_URL:-}
   PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+  PAPERLESS_OCR_CONCURRENCY: ${PAPERLESS_OCR_CONCURRENCY:-}
+  PAPERLESS_OCR_BUDGET_MS: ${PAPERLESS_OCR_BUDGET_MS:-}
   # ── AI (OpenAI óf Ollama op een andere host / NetBird) ──
   AI_PROVIDER: ${AI_PROVIDER:-}
   AI_BASE_URL: ${AI_BASE_URL:-}

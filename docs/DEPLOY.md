@@ -180,9 +180,16 @@ bijsneden hoeven dus niet meer door tesseract.js in de browser.
 - Pagina's van een originele PDF met tekstlaag blijven direct herbruikbaar
   (geen upload, geen OCR, geen kosten).
 - Demo-accounts krijgen 403 en vallen automatisch terug op lokale tesseract.
-- Faalt Paperless (geen config, timeout >75 s per pagina, OCR-fout)? De
-  scanner valt terug op lokale tesseract — de gebruiker merkt er niets van,
-  behalve dat herkenning dan lokaler/trager is.
+- Pagina's worden **parallel** verwerkt: `PAPERLESS_OCR_CONCURRENCY` pagina's
+  tegelijk (standaard 2, max 6). Zet dit lager als Paperless op een kleine host
+  draait; elke pagina kost daar OCR-CPU. Het tijdbudget per aanvraag is
+  `PAPERLESS_OCR_BUDGET_MS` (standaard 180000 ms); daarna starten geen nieuwe
+  pagina's meer.
+- Faalt een pagina of valt hij buiten het budget, dan krijgt de client de tekst van
+  de pagina's die wél lukten plus de lijst met mislukte paginanummers; alleen die
+  pagina's herkent hij lokaal met tesseract. Valt *alles* weg (geen config,
+  timeout, OCR-fout), dan valt de scanner volledig terug op lokale tesseract — de
+  gebruiker merkt daar niets van, behalve dat herkenning dan lokaal/trager is.
 - **Let op:** scans die via deze route verwerkt worden, worden blijvend
   opgeslagen in het persoonlijke Paperless-archief van de gebruiker
   (inclusief de gegenereerde tekst). Dat is bewust — het archief is de

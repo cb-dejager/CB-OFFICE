@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { recognizeArchivedPage } from '@/lib/archive';
+import { recognizeScanPages } from '@/lib/scan-ocr';
 import { allowCall } from '@/lib/limits';
 
 export const dynamic = 'force-dynamic';
@@ -48,25 +48,37 @@ export async function POST(req: Request) {
     }
   }
 
-  const pages: { text: string; documentId: number | null }[] = [];
-  for (const file of files) {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await recognizeArchivedPage(user.id, { name: file.name || 'scan.jpg', type: file.type, buffer });
-    if (!result.ok) {
-      const status = result.reason === 'unconfigured' ? 503 : result.reason === 'timeout' ? 504 : 502;
-      return NextResponse.json({ error: 'Herkenning via Paperless is niet gelukt', reason: result.reason }, { status });
-    }
-    pages.push({ text: result.text, documentId: result.documentId });
-  }
+  const inputs = await Promise.all(
+    files.map(async (file) => ({
+      name: file.name || 'scan.jpg',
+      type: file.type,
+      buffer: Buffer.from(await file.arrayBuffer()),
+    })),
+  );
 
-  const text = pages.map((p) => p.text).join('\n\n').trim().slice(0, 30000);
+  // Pagina's lopen met een kleine mate van parallelisme; een pagina die faalt
+  // levert geen tekst maar houdt de andere niet tegen. De client herkent zulke
+  // pagina's lokaal via tesseract.
+  const result = await recognizeScanPages(user.id, inputs);
+
+  const text = result.pages
+    .map((page) => (page.ok ? page.text : ''))
+    .join('\n\n')
+    .trim()
+    .slice(0, 30000);
   if (!text) {
-    return NextResponse.json({ error: 'Paperless leverde geen tekst terug', reason: 'empty' }, { status: 502 });
+    // Niets herkend: dit blijft de oude, volledige foutstatus, zodat de client
+    // zijn lokale terugval gebruikt zoals voorheen.
+    const first = result.pages.find((page) => !page.ok);
+    const reason = first && !first.ok ? first.reason : 'empty';
+    const status = reason === 'unconfigured' ? 503 : reason === 'timeout' ? 504 : 502;
+    return NextResponse.json({ error: 'Herkenning via Paperless is niet gelukt', reason }, { status });
   }
   return NextResponse.json({
     text,
-    pages: pages.map((p) => ({ text: p.text })),
-    documentIds: pages.map((p) => p.documentId),
+    pages: result.pages.map((page) => ({ text: page.ok ? page.text : '' })),
+    documentIds: result.pages.map((page) => (page.ok ? page.documentId : null)),
+    failed: result.failed,
     archived: true,
     engine: 'paperless',
   });
