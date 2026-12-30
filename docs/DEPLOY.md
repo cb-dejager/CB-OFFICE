@@ -177,6 +177,15 @@ document naar Paperless (getagd met de persoonlijke tag) en leest na OCR de
 volledige tekst uit (`/api/documents/<id>/` → `content`). Foto's en
 bijsneden hoeven dus niet meer door tesseract.js in de browser.
 
+De route blokkeert daar niet meer op: `POST` zet een rij in `scan_tasks` en
+antwoordt met **202** en een `taskId`; het OCR-werk loopt daarna door via
+`after()` van Next. De client pollt `GET /api/scan/recognize?taskId=…` elke
+1,5 s (±3 minuten totaal) en herkent wat dan nog ontbreekt lokaal. Zo kan een
+scan van tien pagina's geen ingress-timeout van 60 s meer veroorzaken, en werkt
+pollen ook als de volgende aanvraag bij een andere replica binnenkomt. Taken
+worden na een kwartier opgeruimd — de rij bevat de herkende tekst, dus die
+bewaren we niet langer dan nodig.
+
 - Pagina's van een originele PDF met tekstlaag blijven direct herbruikbaar
   (geen upload, geen OCR, geen kosten).
 - Demo-accounts krijgen 403 en vallen automatisch terug op lokale tesseract.

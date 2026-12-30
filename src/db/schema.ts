@@ -149,6 +149,29 @@ export const archiveUploads = pgTable(
   ],
 );
 
+// Eén rij per scanaanvraag die op de achtergrond bij Paperless loopt. De status
+// staat in PostgreSQL en niet in geheugen, zodat een poll bij een andere replica
+// hetzelfde antwoord geeft. Rijen ouder dan een kwartier worden opgeruimd.
+export const scanTasks = pgTable(
+  'scan_tasks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 12 })
+      .$type<'pending' | 'done' | 'failed'>()
+      .notNull()
+      .default('pending'),
+    pageCount: integer('page_count').notNull(),
+    result: jsonb('result').$type<unknown>(),
+    error: varchar('error', { length: 120 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('scan_tasks_created_idx').on(t.createdAt), index('scan_tasks_user_idx').on(t.userId)],
+);
+
 // Challenges live in PostgreSQL rather than a client cookie: every ceremony is
 // single-use, expires quickly and remains valid across Dokploy replicas.
 export const webauthnChallenges = pgTable(
