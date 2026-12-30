@@ -65,6 +65,14 @@ npm run build
 
 De unittests staan in `tests/` (vitest, geen database nodig) en dekken de regels die geld, post en AI-uitvoer bepalen: `checkoutMode`/`providerFlags`, `customerOrder` (het weghalen van sessie en requestKey), `printWarnings`/`postcode`/`trackingLink`, de AI-sanitizer, passthrough van passkey- en inboxvalidatie, de tarief-/datalimieten en de veldplaceholders. `npm run test:watch` houdt ze tijdens het werk groen.
 
+Dezelfde regels, maar dan tegen een echte database, staan in `tests/db/` (bestelreservering, betaalreconciliatie, WebAuthn-challenges). Die tests migreren en legen tabellen, dus ze weigeren te draaien tegen alles wat geen lokale database is met een naam die eindigt op `_test`:
+
+```bash
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/office_it_test npm run test:db
+```
+
+Bestaat die database nog niet, dan maakt de harness hem aan en past hij de migraties toe. `npm test` slaat `tests/db/` bewust over, zodat de snelle suite geen database nodig heeft; in CI draait `npm run test:db` als aparte stap tegen `office_it_test`.
+
 Na de build, op een **lege lokale testdatabase** waarvan de naam eindigt op `_test`, test `DATABASE_URL=<lokale_test_url> npx tsx scripts/verify-shipping.ts` de migraties, teller, beoordelingen, autorisatie en optionele Braini-relay met een tijdelijke standalone server. `npx tsx scripts/verify-mails.ts` controleert vier mails zonder SMTP.
 
 Met een draaiende lokale test-app kun je de klantreis, toegankelijkheid, scan en WebAuthn-flow testen:

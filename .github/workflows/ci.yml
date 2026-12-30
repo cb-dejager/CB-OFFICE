@@ -49,6 +49,16 @@ jobs:
       - run: npx next typegen
       - run: npm exec tsc -- --noEmit --pretty false
       - run: npm test
+
+      # The money path, WebAuthn and the order store cannot be tested without a
+      # real database. They run against their own disposable *_test database so
+      # the app database used by the steps below stays untouched; the harness
+      # creates and migrates it.
+      - name: Database tests
+        run: npm run test:db
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/office_it_test
+
       - run: npm run build
         env:
           SKIP_DB_MIGRATIONS: '1'
