@@ -26,22 +26,18 @@ access_control:
   # Default-deny; per route toestaan. Voorbeeld voor webmail en printruimte:
   default_policy: deny
   rules:
-    - domain: mail.collabrains.nl
-      policy: one_factor
-      subject:
-        - "group:mail"
     - domain: print.collabrains.nl
       policy: one_factor
       subject:
         - "group:printroom"
-    - domain: authelia.collabrains.nl
-      policy: one_factor
+    # NB: rules werken pas zodra een dienst via Authelia forward-auth loopt.
+    # De Office-app is passkey-only en zit NIET achter Authelia.
 
 session:
   secret: "PLAK_HIER_openssl_rand_hex_48"
   cookies:
     - domain: collabrains.nl       # hoofdomein waar subdomeinen onder vallen
-      authelia_url: https://authelia.collabrains.nl/
+      authelia_url: https://auth.collabrains.nl/
       default_redirection_url: https://next.collabrains.nl/
 
 storage:
