@@ -13,7 +13,7 @@ export async function GET() {
       .from(letters)
       .where(eq(letters.userId, user.id))
       .orderBy(desc(letters.updatedAt)),
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(req: Request) {
   return saveLetter(req);

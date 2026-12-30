@@ -4,6 +4,7 @@ import { allowCall } from '@/lib/limits';
 import { aiConfig } from '@/lib/ai';
 import { getBrainiMemory, memoryContext, EMPTY_MEMORY, type BrainiMemory } from '@/lib/braini-memory';
 import { sanitizeAiDraft } from '@/lib/letter-guards';
+import { readJsonBody } from '@/lib/request-body';
 
 type PersonalDraftInput = DraftInput & { memory?: BrainiMemory };
 
@@ -72,7 +73,7 @@ async function draftWithOllama(cfg: ReturnType<typeof aiConfig>, input: Personal
 }
 
 export async function POST(req: Request) {
-  const data = await req.json().catch(() => null);
+  const data = await readJsonBody(req, 64_000);
   const input: DraftInput = {
     instruction: typeof data?.instruction === 'string' ? data.instruction.trim() : '',
     source: typeof data?.source === 'string' ? data.source.trim() : '',

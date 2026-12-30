@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { profiles, letters, deadlines } from '@/db/schema';
 import { getCurrentUser } from './auth';
 import { isDay, isId } from './office';
+import { readJsonBody } from './request-body';
 
 export async function writeTask(req: Request, id?: string) {
   const user = await getCurrentUser();
@@ -13,7 +14,7 @@ export async function writeTask(req: Request, id?: string) {
   const own = id ? and(eq(deadlines.id, id), eq(deadlines.userId, userId)) : undefined;
   const existing = id ? (await db.select().from(deadlines).where(own).limit(1))[0] : null;
   if (id && !existing) return Response.json({ error: 'Not found' }, { status: 404 });
-  const data = await req.json().catch(() => null);
+  const data = await readJsonBody(req, 16_000);
   if (!data) return invalid();
   const { title, actionDate, reminderDays = 7, letterId, profileId, notes, done } = { ...existing, ...data };
   if (

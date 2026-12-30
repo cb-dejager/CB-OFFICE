@@ -413,7 +413,8 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    ```
 
    Eerste start migreert automatisch (advisory lock). Optioneel:
-   `CRON_SECRET`, `ADMIN_PASSWORD` (of `ADMIN_PASSWORD_HASH`;
+   `CRON_SECRET`, `ADMIN_PASSWORD` (of `ADMIN_PASSWORD_HASH`, aan te maken met
+   `npm run admin:hash -- "<wachtwoord>"`;
    `PREVIEW_ADMIN_HASH` geldt alleen buiten `live` en wordt dan genegeerd),
    `STRIPE_*` (blijft preview tot `live`),
    `PAPERLESS_URL`/`PAPERLESS_TOKEN` (ICT), `AI_PROVIDER=ollama` +

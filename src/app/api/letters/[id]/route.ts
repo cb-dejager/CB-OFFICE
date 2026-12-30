@@ -18,7 +18,7 @@ export async function GET(_: Request, { params }: Context) {
         .limit(1)
     : [];
   if (!letter) return Response.json({ error: 'Not found' }, { status: 404 });
-  return Response.json({ letter });
+  return Response.json({ letter }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function PUT(req: Request, { params }: Context) {
   return saveLetter(req, (await params).id);

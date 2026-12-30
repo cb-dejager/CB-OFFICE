@@ -6,6 +6,7 @@ import { customerOrder, OrderProblem, reserveOrder } from '@/lib/order-store';
 import { hostedPayment } from '@/lib/payments';
 import { scheduleEmails } from '@/lib/order-emails';
 import { allowCall } from '@/lib/limits';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function GET(req: Request) {
   const admin = new URL(req.url).searchParams.get('scope') === 'admin';
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (!allowCall('checkout', user.id)) return Response.json({ error: 'limit' }, { status: 429 });
-  const payload = await req.json().catch(() => null);
+  const payload = await readJsonBody(req, 8_000);
   let orderId: string | undefined;
   try {
     const saved = await reserveOrder(user, payload);

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookieOptions, getCurrentUser } from '@/lib/auth';
 import { eraseAccount } from '@/lib/account-erasure';
+import { readJsonBody } from '@/lib/request-body';
 
 /**
  * Account verwijderen. Wat blijft, staat in `src/lib/account-erasure.ts`:
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (user.isDemo) return NextResponse.json({ error: 'Demo-account is beschermd' }, { status: 409 });
-  const data = await req.json().catch(() => null);
+  const data = await readJsonBody(req, 2_000);
   if (!['VERWIJDEREN', 'LÖSCHEN'].includes(data?.confirm))
     return NextResponse.json({ error: 'Ongeldige bevestiging' }, { status: 400 });
 

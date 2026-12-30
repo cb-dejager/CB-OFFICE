@@ -4,9 +4,10 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { newUserHandle, storeChallenge, validEmail, webAuthnConfig, PASSKEY_CHALLENGE_MS } from '@/lib/webauthn';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function POST(request: Request) {
-  const data = await request.json().catch(() => null) as { name?: unknown; email?: unknown; locale?: unknown } | null;
+  const data = await readJsonBody(request, 4_000) as { name?: unknown; email?: unknown; locale?: unknown } | null;
   const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : '';
   const name = typeof data?.name === 'string' ? data.name.trim() : '';
   if (!validEmail(email) || !name || name.length > 180) {

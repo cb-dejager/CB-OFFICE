@@ -6,6 +6,7 @@ import { normalizeDraft, type Draft } from './drafts';
 import { isDay, isId } from './office';
 import { decodeMark, encodeMark, sampleMark } from './signature';
 import { changesPrint } from './document-fields';
+import { readJsonBody } from './request-body';
 
 const bad = () => Response.json({ error: 'Invalid document' }, { status: 422 });
 const sameData = (a: Draft, b: Draft) =>
@@ -15,8 +16,7 @@ export async function saveLetter(req: Request, id?: string) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   if (id !== undefined && !isId(id)) return bad();
-  if (Number(req.headers.get('content-length')) > 480000) return bad();
-  const payload = await req.json().catch(() => null);
+  const payload = await readJsonBody(req, 480_000);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return bad();
   if (
     (payload.privateOwner !== undefined && (payload.privateOwner !== user.id || user.isDemo)) ||

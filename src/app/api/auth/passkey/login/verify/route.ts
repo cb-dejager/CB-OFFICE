@@ -7,9 +7,10 @@ import { db } from '@/db';
 import { passkeys, users } from '@/db/schema';
 import { consumeChallenge, publicUser, webAuthnConfig } from '@/lib/webauthn';
 import { cookieOptions, createSession } from '@/lib/auth';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function POST(request: Request) {
-  const data = await request.json().catch(() => null) as { response?: AuthenticationResponseJSON; challenge?: unknown } | null;
+  const data = await readJsonBody(request, 16_000) as { response?: AuthenticationResponseJSON; challenge?: unknown } | null;
   const response = data?.response;
   const challenge = typeof data?.challenge === 'string' ? data.challenge : '';
   if (!response?.id || !challenge) return NextResponse.json({ error: 'Ongeldige passkey-reactie.' }, { status: 400 });

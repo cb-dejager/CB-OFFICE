@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { notifications } from '@/db/schema';
 import { eq, desc, and } from 'drizzle-orm';
 import { getCurrentUser } from '@/lib/auth';
+import { readJsonBody } from '@/lib/request-body';
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 });
@@ -13,12 +14,12 @@ export async function GET() {
     .orderBy(desc(notifications.createdAt))
     .limit(30);
   const unread = rows.filter((r) => !r.isRead).length;
-  return NextResponse.json({ notifications: rows, unread });
+  return NextResponse.json({ notifications: rows, unread }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 });
-  const b = await req.json().catch(() => null);
+  const b = await readJsonBody(req, 2_000);
   if (!b) return NextResponse.json({ error: 'Ongeldige aanvraag' }, { status: 400 });
   if (b.action === 'mark_all')
     await db.update(notifications).set({ isRead: true }).where(eq(notifications.userId, user.id));

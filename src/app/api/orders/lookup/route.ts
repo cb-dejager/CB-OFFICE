@@ -2,12 +2,13 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
+import { readJsonBody } from '@/lib/request-body';
 
 // Never expose customer details via a public order number lookup.
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  const input = await request.json().catch(() => null);
+  const input = await readJsonBody(request, 2_000);
   const number = typeof input?.number === 'string' ? input.number.trim().toUpperCase() : '';
   if (!/^CBO-[A-Z\d-]{5,24}$/.test(number)) return Response.json({ error: 'Invalid' }, { status: 400 });
   const [row] = await db

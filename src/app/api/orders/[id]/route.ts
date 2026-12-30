@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { getCurrentUser, verifyAdmin } from '@/lib/auth';
 import { isId } from '@/lib/office';
+import { readJsonBody } from '@/lib/request-body';
 import { accountOrder, customerOrder, recordMilestone } from '@/lib/order-store';
 import { scheduleEmails } from '@/lib/order-emails';
 
@@ -22,7 +23,7 @@ export async function GET(_: Request, { params }: Context) {
 export async function PUT(req: Request, { params }: Context) {
   const { id } = await params;
   if (!isId(id)) return Response.json({ error: 'Invalid id' }, { status: 400 });
-  const input = await req.json().catch(() => null);
+  const input = await readJsonBody(req, 8_000);
   const status = input?.status;
   if (status === 'cancelled') {
     const user = await getCurrentUser();
