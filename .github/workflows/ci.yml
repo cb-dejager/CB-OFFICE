@@ -1,29 +1,42 @@
 name: Office checks
 on:
+  # The long-lived branches are the two this repository actually deploys from.
+  # Feature and arena branches are covered by pull_request; listing them here
+  # would only duplicate every run.
   push:
-    branches: [main, master, 'feature/**']
+    branches: [CB-LIVE-PRODUCTION, release/next]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     services:
       database:
         image: postgres:17-alpine
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: office_test
         ports:
           - 127.0.0.1:5432:5432
+        # Keep the health check free of quoted arguments: the value is passed
+        # straight to `docker create`, so a quoted --health-cmd makes the
+        # service container report unhealthy before any step runs.
         options: >-
-          --health-cmd 'pg_isready -U postgres -d office_test'
-          --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 10s
     env:
-      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/office_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/office_test
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4

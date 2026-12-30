@@ -326,7 +326,9 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    ```
 
    Eerste start migreert automatisch (advisory lock). Optioneel:
-   `CRON_SECRET`, `ADMIN_PASSWORD`, `STRIPE_*` (blijft preview tot `live`),
+   `CRON_SECRET`, `ADMIN_PASSWORD` (of `ADMIN_PASSWORD_HASH`;
+   `PREVIEW_ADMIN_HASH` geldt alleen buiten `live` en wordt dan genegeerd),
+   `STRIPE_*` (blijft preview tot `live`),
    `PAPERLESS_URL`/`PAPERLESS_TOKEN` (ICT), `AI_PROVIDER=ollama` +
    `OLLAMA_HOST=http://<netbird-ict-host>:11434` (geen sleutel nodig on-prem).
    Gedeelde dienst-URL’s (zonder wachtwoorden) in project → Environment.

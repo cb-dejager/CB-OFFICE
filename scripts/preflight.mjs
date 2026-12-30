@@ -40,9 +40,20 @@ else if (!dbUrl) ok('DATABASE_URL', 'local profile — compose builds it from PO
 else {
   try {
     const parsed = new URL(dbUrl);
+    if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) fail('DATABASE_URL', 'Not a postgresql:// URL');
     const remote = !['127.0.0.1', 'localhost', '::1'].includes(parsed.hostname);
-    if (remote && parsed.protocol === 'http:') warn('DATABASE_URL', 'Remote database over plain TCP; prefer TLS or a private network');
-    ok('DATABASE_URL', `${parsed.hostname}${parsed.pathname}`);
+    // node-postgres only encrypts when the URL asks for it: a remote host
+    // without sslmode=require/verify-* sends credentials and PII in the clear.
+    const sslmode = (parsed.searchParams.get('sslmode') || '').toLowerCase();
+    const encrypted = ['require', 'verify-ca', 'verify-full'].includes(sslmode);
+    if (remote && !encrypted)
+      warn(
+        'DATABASE_URL',
+        sslmode
+          ? `sslmode=${sslmode} does not guarantee encryption; use require/verify-full or a private network (NetBird)`
+          : 'No sslmode on a remote host — node-postgres then connects without TLS; add ?sslmode=require or use a private network',
+      );
+    ok('DATABASE_URL', `${parsed.hostname}${parsed.pathname}${encrypted ? ' · TLS' : ''}`);
   } catch {
     fail('DATABASE_URL', 'Not a valid PostgreSQL URL');
   }
@@ -64,7 +75,12 @@ if (checkout === 'live') {
   if (!/^https:\/\//.test(origin)) fail('live checkout', 'APP_ORIGIN must be HTTPS');
   if (!/^s?k_(test|live)_/.test(env('STRIPE_SECRET_KEY'))) fail('live checkout', 'STRIPE_SECRET_KEY missing or not a Stripe key');
   if (!/^whsec_\S+$/.test(env('STRIPE_WEBHOOK_SECRET'))) fail('live checkout', 'STRIPE_WEBHOOK_SECRET missing — payments cannot be confirmed');
-  if (!env('ADMIN_PASSWORD') && !env('ADMIN_PASSWORD_HASH') && !env('PREVIEW_ADMIN_HASH')) fail('live checkout', 'No print-room credential configured');
+  // PREVIEW_ADMIN_HASH is ignored once OFFICE_CHECKOUT=live (see src/lib/auth.ts),
+  // so it must not count as a live print-room credential here.
+  if (!env('ADMIN_PASSWORD') && !env('ADMIN_PASSWORD_HASH'))
+    fail('live checkout', 'No print-room credential configured — set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (PREVIEW_ADMIN_HASH is ignored on live)');
+  else if (env('PREVIEW_ADMIN_HASH'))
+    warn('PREVIEW_ADMIN_HASH', 'Set but ignored while OFFICE_CHECKOUT=live — remove it from the live environment');
 }
 const smtpHost = env('SMTP_HOST'), smtpUser = env('SMTP_USER'), smtpPass = env('SMTP_PASS');
 if (!smtpHost && (smtpUser || smtpPass)) fail('SMTP', 'SMTP_USER/SMTP_PASS set without SMTP_HOST');
@@ -134,6 +150,21 @@ if (existsSync('Dockerfile') && readFileSync('Dockerfile', 'utf8').includes('HEA
 else fail('Dockerfile', 'Missing or without HEALTHCHECK');
 if (existsSync('compose.yaml') && readFileSync('compose.yaml', 'utf8').includes('x-shared-env')) ok('compose.yaml', 'shared project environment present');
 else fail('compose.yaml', 'Missing or without x-shared-env anchors');
+
+// A key that .env.example documents but compose.yaml never interpolates is a
+// silent no-op in every deployment (PREVIEW_ADMIN_HASH shipped that way).
+if (existsSync('.env.example') && existsSync('compose.yaml')) {
+  const documented = [
+    ...new Set([...readFileSync('.env.example', 'utf8').matchAll(/^([A-Z0-9_]+)=/gm)].map((m) => m[1])),
+  ];
+  const consumed = new Set(
+    [...readFileSync('compose.yaml', 'utf8').matchAll(/\$\{([A-Z0-9_]+)/g)].map((m) => m[1]),
+  );
+  const orphaned = documented.filter((key) => !consumed.has(key));
+  if (orphaned.length)
+    fail('compose.yaml', `documented in .env.example but never passed to the container: ${orphaned.join(', ')}`);
+  else ok('compose.yaml', `${documented.length}/${documented.length} documented variables are wired through`);
+}
 
 // --- Runtime files --------------------------------------------------------------
 for (const file of [

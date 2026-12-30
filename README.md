@@ -38,7 +38,7 @@ Controleer de instellingen en database vóór elke deploy:
 node scripts/preflight.mjs
 ```
 
-Het script meldt ontbrekende of verkeerde `APP_ORIGIN`/`WEBAUTHN_RP_ID`-waarden, Stripe- en SMTP-configuratie, onjuiste telefoonnummers, ontbrekende assets en een database van een andere toepassing. Het geeft exitcode 1 bij echte fouten; waarschuwingen blokkeren een deploy niet. Open daarna `http://localhost:3000`. De app wacht op een gezonde database en voert de Drizzle-migraties uit `drizzle/` automatisch uit. Een PostgreSQL advisory lock voorkomt parallelle migraties bij meerdere replicas.
+Het script meldt ontbrekende of verkeerde `APP_ORIGIN`/`WEBAUTHN_RP_ID`-waarden, Stripe- en SMTP-configuratie, onjuiste telefoonnummers, ontbrekende assets en een database van een andere toepassing. Het controleert ook of een `DATABASE_URL` naar een externe host TLS gebruikt (`sslmode=require|verify-full`) en of elke in `.env.example` gedocumenteerde variabele daadwerkelijk via `compose.yaml` in de container belandt. Het geeft exitcode 1 bij echte fouten; waarschuwingen blokkeren een deploy niet. Open daarna `http://localhost:3000`. De app wacht op een gezonde database en voert de Drizzle-migraties uit `drizzle/` automatisch uit. Een PostgreSQL advisory lock voorkomt parallelle migraties bij meerdere replicas.
 
 ## Lokaal ontwikkelen
 
@@ -51,13 +51,16 @@ npx drizzle-kit migrate --config drizzle.config.json
 npm run dev
 ```
 
-Controle voor een pull request:
+Controle voor een pull request (dezelfde volgorde als `.github/workflows/ci.yml`):
 
 ```bash
+npm run lint
 npx next typegen
 npm exec tsc -- --noEmit --pretty false
 npm run build
 ```
+
+`npm run check` voert alleen lint en typecontrole uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping` en de drie browserscripts.
 
 Na de build, op een **lege lokale testdatabase** waarvan de naam eindigt op `_test`, test `DATABASE_URL=<lokale_test_url> npx tsx scripts/verify-shipping.ts` de migraties, teller, beoordelingen, autorisatie en optionele Braini-relay met een tijdelijke standalone server. `npx tsx scripts/verify-mails.ts` controleert vier mails zonder SMTP.
 
