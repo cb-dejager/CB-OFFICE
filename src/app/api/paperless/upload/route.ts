@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { uploadToArchive, waitForArchiveDocument } from '@/lib/paperless';
+import { archiveDocument } from '@/lib/archive';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,17 +35,15 @@ export async function POST(req: Request) {
   const buffer = Buffer.from(await file.arrayBuffer());
   const rawTitle = form?.get('title');
   const title = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim().slice(0, 255) : undefined;
-  const result = await uploadToArchive(user.id, { name: file.name, type: file.type, buffer }, title);
-  if (!result.ok) {
-    const status = result.reason === 'unconfigured' ? 503 : 502;
-    return NextResponse.json({ error: 'Archiveren is niet gelukt', reason: result.reason }, { status });
-  }
   // Wacht op OCR/consumptie voordat de client het archief ververst. Anders kan het
   // document pas later verschijnen terwijl de upload al als geslaagd lijkt.
-  const completed = await waitForArchiveDocument(user.id, result.taskId);
-  if (!completed.ok) {
-    const status = completed.reason === 'unconfigured' ? 503 : 502;
-    return NextResponse.json({ error: 'Archiveren is niet gelukt', reason: completed.reason }, { status });
+  // Dezelfde bytes van dezelfde gebruiker binnen tien minuten leveren hetzelfde
+  // document op: een retry na een gateway-timeout archiveert niets extra's.
+  const result = await archiveDocument(user.id, { name: file.name, type: file.type, buffer }, title);
+  if (!result.ok) {
+    const status =
+      result.reason === 'unconfigured' ? 503 : result.reason === 'timeout' ? 504 : 502;
+    return NextResponse.json({ error: 'Archiveren is niet gelukt', reason: result.reason }, { status });
   }
-  return NextResponse.json({ ok: true, taskId: result.taskId, documentId: completed.documentId });
+  return NextResponse.json({ ok: true, documentId: result.documentId, deduped: result.deduped });
 }

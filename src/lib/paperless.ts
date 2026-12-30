@@ -210,23 +210,25 @@ export async function waitForArchiveDocument(
   }
 }
 
-/** Uploadt een bestand naar het persoonlijke archief en leest na OCR de volledige tekst uit. */
-export async function ocrViaPaperless(
+/** Volledige OCR-tekst van een document in het archief van deze gebruiker.
+ *  Weigert een document-id dat niet de persoonlijke tag van de gebruiker draagt,
+ *  zodat een verkeerd id nooit andermans brief teruggeeft. */
+export async function archiveText(
   userId: string,
-  file: { name: string; type: string; buffer: Buffer },
-): Promise<{ ok: true; text: string; documentId: number | null } | { ok: false; reason: string }> {
+  documentId: number,
+): Promise<{ ok: true; text: string } | { ok: false; reason: string }> {
   const cfg = config();
   if (!cfg) return { ok: false, reason: 'unconfigured' };
-  const { tagId } = await ensurePaperlessTag(userId);
-  const uploaded = await uploadToArchive(userId, file);
-  if (!uploaded.ok) return uploaded;
-
-  const completed = await waitForPaperlessDocumentId(cfg, uploaded.taskId, tagId);
-  if (!completed.ok) return completed;
-  const doc = await api<{ content?: string }>(cfg, `/api/documents/${completed.documentId}/`);
-  const text = (doc.content ?? '').replace(/\r/g, '').trim();
-  if (!text) return { ok: false, reason: 'paperless-empty-content' };
-  return { ok: true, text, documentId: completed.documentId };
+  try {
+    const { tagId } = await ensurePaperlessTag(userId);
+    const doc = await api<{ content?: string; tags?: number[] }>(cfg, `/api/documents/${documentId}/`);
+    if (Array.isArray(doc.tags) && !doc.tags.includes(tagId)) {
+      return { ok: false, reason: 'paperless-foreign-document' };
+    }
+    return { ok: true, text: (doc.content ?? '').replace(/\r/g, '').trim() };
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : 'onbekende fout' };
+  }
 }
 
 /** Upload een document naar het persoonlijke archief van de gebruiker (komt in de klant-inbox/printruimte gebruikt).
