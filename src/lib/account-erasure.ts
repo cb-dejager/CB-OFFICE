@@ -46,36 +46,32 @@ export type ErasureResult =
 
 /**
  * De velden die een bewaarde order mag houden. Alles wat een persoon of een
- * brief aanwijst gaat eruit; het ordernummer en het bedrag blijven.
+ * brief aanwijst gaat eruit; het ordernummer, het bedrag en de datums blijven.
  */
-function pseudonymisedOrder() {
-  return {
-    recipientName: 'Verwijderd',
-    recipientAddress: '',
-    senderName: 'Verwijderd',
-    senderAddress: '',
-    subject: null,
-    body: '',
-    formFields: null,
-    snapshot: null,
-    trackingCode: null,
-    guestEmail: null,
-    letterId: null,
-  } satisfies Partial<typeof orders.$inferInsert>;
-}
+const PSEUDONYMISED: Partial<typeof orders.$inferInsert> = {
+  recipientName: 'Verwijderd',
+  recipientAddress: '',
+  senderName: 'Verwijderd',
+  senderAddress: '',
+  subject: null,
+  body: '',
+  formFields: null,
+  snapshot: null,
+  trackingCode: null,
+  guestEmail: null,
+  letterId: null,
+};
+
+/** Een live order die nog uitgevoerd moet worden. */
+const openOrder = (userId: string) =>
+  and(
+    eq(orders.userId, userId),
+    eq(orders.checkoutMode, 'live'),
+    inArray(orders.status, [...OPEN_STATUSES]),
+  );
 
 async function hasOpenOrder(userId: string): Promise<boolean> {
-  const [open] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.userId, userId),
-        eq(orders.checkoutMode, 'live'),
-        inArray(orders.status, [...OPEN_STATUSES]),
-      ),
-    )
-    .limit(1);
+  const [open] = await db.select({ id: orders.id }).from(orders).where(openOrder(userId)).limit(1);
   return !!open;
 }
 
@@ -98,17 +94,7 @@ export async function eraseAccount(userId: string): Promise<ErasureResult> {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
     // Opnieuw controleren binnen de transactie: tussen de eerste controle en nu
     // kan er een bestelling bijgekomen zijn.
-    const [open] = await tx
-      .select({ id: orders.id })
-      .from(orders)
-      .where(
-        and(
-          eq(orders.userId, userId),
-          eq(orders.checkoutMode, 'live'),
-          inArray(orders.status, [...OPEN_STATUSES]),
-        ),
-      )
-      .limit(1);
+    const [open] = await tx.select({ id: orders.id }).from(orders).where(openOrder(userId)).limit(1);
     if (open) return null;
 
     const keep = await tx
@@ -125,7 +111,7 @@ export async function eraseAccount(userId: string): Promise<ErasureResult> {
     if (keep.length > 0) {
       await tx
         .update(orders)
-        .set(pseudonymisedOrder())
+        .set(PSEUDONYMISED)
         .where(inArray(orders.id, keep.map((row) => row.id)));
       // De boekhouding houdt de order, niet de klant: geen verwijzing meer naar
       // het account dat op het punt staat te verdwijnen.
