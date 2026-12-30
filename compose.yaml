@@ -126,6 +126,8 @@ services:
       # Beheer & planning
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      # Alleen preview/lokaal; genegeerd zodra OFFICE_CHECKOUT=live.
+      PREVIEW_ADMIN_HASH: ${PREVIEW_ADMIN_HASH:-}
       CRON_SECRET: ${CRON_SECRET:-}
       # Kanalen & merk
       OFFICE_PHONE: ${OFFICE_PHONE:-}

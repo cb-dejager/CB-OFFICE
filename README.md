@@ -38,7 +38,7 @@ Controleer de instellingen en database vóór elke deploy:
 node scripts/preflight.mjs
 ```
 
-Het script meldt ontbrekende of verkeerde `APP_ORIGIN`/`WEBAUTHN_RP_ID`-waarden, Stripe- en SMTP-configuratie, onjuiste telefoonnummers, ontbrekende assets en een database van een andere toepassing. Het geeft exitcode 1 bij echte fouten; waarschuwingen blokkeren een deploy niet. Open daarna `http://localhost:3000`. De app wacht op een gezonde database en voert de Drizzle-migraties uit `drizzle/` automatisch uit. Een PostgreSQL advisory lock voorkomt parallelle migraties bij meerdere replicas.
+Het script meldt ontbrekende of verkeerde `APP_ORIGIN`/`WEBAUTHN_RP_ID`-waarden, Stripe- en SMTP-configuratie, onjuiste telefoonnummers, ontbrekende assets en een database van een andere toepassing. Het controleert ook of een `DATABASE_URL` naar een externe host TLS gebruikt (`sslmode=require|verify-full`) en of elke in `.env.example` gedocumenteerde variabele daadwerkelijk via `compose.yaml` in de container belandt. Het geeft exitcode 1 bij echte fouten; waarschuwingen blokkeren een deploy niet. Open daarna `http://localhost:3000`. De app wacht op een gezonde database en voert de Drizzle-migraties uit `drizzle/` automatisch uit. Een PostgreSQL advisory lock voorkomt parallelle migraties bij meerdere replicas.
 
 ## Lokaal ontwikkelen
 
@@ -51,13 +51,27 @@ npx drizzle-kit migrate --config drizzle.config.json
 npm run dev
 ```
 
-Controle voor een pull request:
+Controle voor een pull request (dezelfde volgorde als `.github/workflows/ci.yml`):
 
 ```bash
+npm run lint
 npx next typegen
 npm exec tsc -- --noEmit --pretty false
+npm test
 npm run build
 ```
+
+`npm run check` voert lint, typecontrole en de unittests uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping`, `npm run test:db` en de browserscripts hieronder. Elk browserscript is één CI-stap, zodat een gebroken sitemap niet verbergt dat de klantreis stuk is.
+
+De unittests staan in `tests/` (vitest, geen database nodig) en dekken de regels die geld, post en AI-uitvoer bepalen: `checkoutMode`/`providerFlags`, `customerOrder` (het weghalen van sessie en requestKey), `printWarnings`/`postcode`/`trackingLink`, de AI-sanitizer, passthrough van passkey- en inboxvalidatie, de tarief-/datalimieten en de veldplaceholders. `npm run test:watch` houdt ze tijdens het werk groen.
+
+Dezelfde regels, maar dan tegen een echte database, staan in `tests/db/` (bestelreservering, betaalreconciliatie, WebAuthn-challenges). Die tests migreren en legen tabellen, dus ze weigeren te draaien tegen alles wat geen lokale database is met een naam die eindigt op `_test`:
+
+```bash
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/office_it_test npm run test:db
+```
+
+Bestaat die database nog niet, dan maakt de harness hem aan en past hij de migraties toe. `npm test` slaat `tests/db/` bewust over, zodat de snelle suite geen database nodig heeft; in CI draait `npm run test:db` als aparte stap tegen `office_it_test`.
 
 Na de build, op een **lege lokale testdatabase** waarvan de naam eindigt op `_test`, test `DATABASE_URL=<lokale_test_url> npx tsx scripts/verify-shipping.ts` de migraties, teller, beoordelingen, autorisatie en optionele Braini-relay met een tijdelijke standalone server. `npx tsx scripts/verify-mails.ts` controleert vier mails zonder SMTP.
 
@@ -65,10 +79,16 @@ Met een draaiende lokale test-app kun je de klantreis, toegankelijkheid, scan en
 
 ```bash
 npx playwright install --with-deps chromium --only-shell
-node scripts/verify-customer.mjs
+node scripts/verify-customer.mjs   # Braini chat -> local draft -> studio
+node scripts/verify-seo.mjs        # hreflang, JSON-LD, sitemap, share cards, language switch
+node scripts/verify-layout.mjs     # 320px to 1440px, nothing spills out of the viewport
+node scripts/verify-a11y.mjs       # axe on home, chat, scanner, login, studio
+node scripts/verify-globe.mjs      # globe poster, 2D fallback, still toggle
 node scripts/verify-scanner.mjs
 node scripts/verify-preview.mjs
 ```
+
+De deelafbeeldingen `public/brand/office-nl.jpg` en `office-de.jpg` (1200×630, gebruikt als `og:image`) zijn gegenereerd met `node scripts/build-social.mjs` tegen een lokale app op `localhost:3000`; draai dat opnieuw na een wijziging in de hero of het merk en commit beide bestanden. Ontbreekt een van de twee, dan waarschuwt `preflight` en faalt `verify-seo`.
 
 Gebruik lokaal `http://localhost:3000` en niet `127.0.0.1`: Chromium accepteert geen IP-adres als WebAuthn RP ID. De scriptresultaten en screenshots komen in `test-results/`.
 

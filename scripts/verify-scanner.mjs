@@ -63,14 +63,29 @@ async function start(width = 1280, height = 850) {
   page.setDefaultTimeout(10000);
   page.on('pageerror', (err) => errors.push(`page: ${err.message}`));
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text().slice(0, 250));
+    const text = msg.text().slice(0, 250);
+    if (msg.type() !== 'error' || text.startsWith('Failed to load resource')) return;
+    errors.push(text);
   });
+  // The privacy contract: a scan never leaves for a third party, and the only
+  // document that may be posted is the page the customer asked to read, to our
+  // own /api/scan/recognize (Paperless OCR). An anonymous or demo account gets
+  // 401/403 there and the client falls back to local tesseract — that fallback is
+  // expected, so only that endpoint and that status are tolerated.
+  const origin = new URL(base).origin;
+  const OCR_PATH = new URL('/api/scan/recognize', base).pathname;
   page.on('request', (req) => {
-    if (
-      req.method() === 'POST' ||
-      (req.url().startsWith('http') && new URL(req.url()).origin !== new URL(base).origin)
-    )
+    const url = new URL(req.url());
+    if (url.origin !== origin) {
+      errors.push(`Third-party request ${req.method()} ${req.url().slice(0, 80)}`);
+    } else if (req.method() === 'POST' && url.pathname !== OCR_PATH) {
       errors.push(`Unexpected scanner request ${req.method()} ${req.url().slice(0, 80)}`);
+    }
+  });
+  page.on('response', (res) => {
+    const url = new URL(res.url());
+    if (res.status() >= 400 && !(url.pathname === OCR_PATH && [401, 403].includes(res.status())))
+      errors.push(`${res.status()}: ${res.url().slice(0, 80)}`);
   });
 }
 try {
@@ -214,7 +229,7 @@ try {
   assert.equal(await page.locator('.scan-strip img').count(), 2);
   console.log('OK: camera, automatic track release, multi-input, page limit');
   assert.deepEqual(errors, []);
-  console.log('OK: no console errors, document POSTs or remote resources');
+  console.log('OK: no console errors, no third-party requests, no unexpected document posts');
 } catch (e) {
   if (page && !page.isClosed()) {
     console.error(

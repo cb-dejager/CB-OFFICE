@@ -1,33 +1,46 @@
 name: Office checks
 on:
+  # The long-lived branches are the two this repository actually deploys from.
+  # Feature and arena branches are covered by pull_request; listing them here
+  # would only duplicate every run.
   push:
-    branches: [main, master, 'feature/**']
+    branches: [CB-LIVE-PRODUCTION, release/next]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     services:
       database:
         image: postgres:17-alpine
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: office_test
         ports:
           - 127.0.0.1:5432:5432
+        # Keep the health check free of quoted arguments: the value is passed
+        # straight to `docker create`, so a quoted --health-cmd makes the
+        # service container report unhealthy before any step runs.
         options: >-
-          --health-cmd 'pg_isready -U postgres -d office_test'
-          --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 10s
     env:
-      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/office_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/office_test
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -35,21 +48,66 @@ jobs:
       - run: npm run lint
       - run: npx next typegen
       - run: npm exec tsc -- --noEmit --pretty false
+      - run: npm test
+
+      # The money path, WebAuthn and the order store cannot be tested without a
+      # real database. They run against their own disposable *_test database so
+      # the app database used by the steps below stays untouched; the harness
+      # creates and migrates it.
+      - name: Database tests
+        run: npm run test:db
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/office_it_test
+
       - run: npm run build
         env:
           SKIP_DB_MIGRATIONS: '1'
       - run: npx tsx scripts/verify-mails.ts
       - run: npx tsx scripts/verify-shipping.ts
       - run: npx playwright install --with-deps chromium --only-shell
-      - name: Browser tests on isolated standalone app
+      - name: Start standalone app for browser tests
         run: |
           set -euo pipefail
           cp -r public/. .next/standalone/public/
           cp -r .next/static .next/standalone/.next/static
-          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js &
-          server=$!
-          trap 'kill "$server" || true' EXIT
-          curl -fsS --retry 12 --retry-all-errors --retry-delay 1 http://localhost:3000/api/health
-          node scripts/verify-customer.mjs
-          node scripts/verify-scanner.mjs
-          node scripts/verify-preview.mjs
+          nohup env HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js > server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health; then exit 0; fi
+            sleep 1
+          done
+          echo 'The app never reported healthy; server log:' >&2
+          cat server.log >&2
+          exit 1
+
+      # One step per suite: the job summary then names the failing suite even
+      # when the log is not available. Screenshots/artifacts land in test-results/.
+      - name: Browser · customer journey
+        run: node scripts/verify-customer.mjs
+
+      - name: Browser · SEO
+        run: node scripts/verify-seo.mjs
+
+      - name: Browser · layout
+        run: node scripts/verify-layout.mjs
+
+      - name: Browser · accessibility
+        run: node scripts/verify-a11y.mjs
+
+      - name: Browser · globe
+        run: node scripts/verify-globe.mjs
+
+      - name: Browser · scanner
+        run: node scripts/verify-scanner.mjs
+
+      - name: Browser · preview
+        run: node scripts/verify-preview.mjs
+
+      - name: Upload browser test artefacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: |
+            test-results/
+            server.log
+          if-no-files-found: ignore

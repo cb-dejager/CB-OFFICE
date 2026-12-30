@@ -14,13 +14,17 @@ try {
       .office-wordmark { font-size:27px; }
       .main-links,.office-nav-end,.app-dock,.explore-cue,.hero-actions,.assurances,.post-carriers,.globe-motion,.braini-bubble { display:none !important; }
       .first-scene { --stage:410px; }
-      .hero-stage { padding:0; } .hero-copy { width:56%; }
+      .hero-stage { padding:0; } .hero-copy { width:59%; }
+      .trust-bar { font-size:11.5px; gap:6px 9px; padding:7px 11px; }
       .hero-copy h1 { font-size:69px; margin-block:24px 38px; }
       .hero-copy > p { font-size:19px; max-width:25em; }
       .post-route { font-size:15px; padding:9px 17px; }
       .hero-visual { width:548px; right:21.6%; top:43%; }
       .braini-hello { --portrait:152px; right:0; bottom:4%; }
       .hero-sky { height:700px; }
+      /* The card is a still: never capture a reveal animation mid-flight, or the
+         headline lands half transparent depending on how fast the machine is. */
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     `,
     });
     await page.evaluate(async () => {
