@@ -1,0 +1,257 @@
+# Deploy & centrale project-omgeving
+
+Eén bron van waarheid voor de hele stack — lokaal én in Dokploy.
+
+## Doel-architectuur (Dokploy)
+
+Drie projecten, netjes gescheiden: **apps waar ze horen, data in één core.**
+
+```
+Dokploy project: collabrains-core            ← ALLE databases + gedeelde kernservices
+│
+├── postgres-office      PostgreSQL 17 · db voor Office
+├── postgres-paperless   PostgreSQL 17 · db voor Paperless-ngx
+├── postgres-stalwart    PostgreSQL 17 · db voor Stalwart (mail)
+├── authelia             Authelia · lichte SSO / forward-auth / OIDC
+└── stalwart             Stalwart · mailserver (klant-inboxen + printruimte)
+
+Dokploy project: collabrains-office          ← déze repository
+└── office               Compose → Dockerfile (Next.js, poort 3000)
+     └─ DATABASE_URL          → postgres-office (via host/NetBird-IP:poort)
+
+Dokploy project: collabrains-infra (of aparte host)   ← de diensten
+└── paperless · ollama · (webmail)
+```
+
+**Waarom dit werkt:** Dokploy-projecten delen geen netwerk; bereikbaarheid
+loopt via de gepubliceerde hostpoort of via NetBird. Daarom krijgt elke
+database in de core een eigen gepubliceerde poort (of je gebruikt één
+zelf-beheerde Postgres met meerdere databases — zie “Variant” hieronder).
+
+## Wat staat waar in Dokploy
+
+| Plek | Wat | Voorbeeld |
+|---|---|---|
+| **Collabrains-core → Environment** | Config voor de kernservices (eigen stack, eigen tabblad) | Authelia-secrets, Stalwart-keys — NIET in Office |
+| **collabrains-office → Project → Environment** | Gedeelde **dienst**-URL’s (geen wachtwoorden) | `AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_URL`, `AI_*`, `SMTP_*`, `MAIL_FROM`, `NETBIRD_*` |
+| **App → Environment** (office) | Office-specifiek | `DATABASE_URL`, `STALWART_ADMIN_TOKEN`, `APP_ORIGIN`, `WEBAUTHN_RP_ID`, `STRIPE_*`, `ADMIN_*`, `CRON_SECRET` |
+
+Eén bronregel: **data → core; dienst-URL’s → project-env of app-env; niets
+met wachtwoorden in project-env tenzij het een wachtwoord is voor een
+gedeelde dienst.** DB-credentials horen niet in het project-env, zodat
+nieuwe apps het nooit “per ongeluk” meekrijgen.
+
+## Stap voor stap
+
+### 1 · Core-project + databases + Authelia/Stalwart
+
+> **Raw-compose pakket:** `docs/core/` bevat een kant-en-klare raw
+> Dokploy-Compose (`docker-compose.core.yml`, alleen publieke images — raw
+> heeft geen build-context, dus de Office-app zit er bewust niet in), plus
+> voorbeeldconfiguraties voor Authelia en stap-voor-stap host-/Dokploy-stappen
+> in `docs/core/README.md`. De procedure hieronder beschrijft dezelfde route
+> in uitgeschreven vorm.
+
+1. **Create Project → `collabrains-core`**.
+2. Per dienst: **Create Service → Database → PostgreSQL 17**
+   (`postgres-office`, `postgres-paperless`, `postgres-stalwart`).
+   - Noteer host:poort per database (Dokploy publiceert elke DB op een eigen poort).
+   - Zet backups aan (of een eigen restic/pg_dump-job naar object storage) en **test een restore**.
+3. Maak in hetzelfde core-project de **Authelia**-app: Docker Image `authelia/authelia:4.38` (of de raw-variant `docs/core/docker-compose.core.yml` + `docs/core/`-voorbeeldconfigs), config via volume (users-file met Argon2id-hashes of LDAP-backend; sessie- en encryptie-secrets random). Poort 9091.
+4. Maak de **Stalwart**-app: Docker Image `stalwartlabs/stalwart:latest` (controleer de image-tag bij deploy), `/opt/stalwart-mail/etc` op een volume, DB = `postgres-stalwart`. Poorten 25/465/587 (inbound/relay), 993 (IMAP), 443/8080 (JMAP/web/admin). Zet bij voorkeur alleen IMAP/JMAP + webmail achter Authelia/Traefik; MX-poorten publiek bereikbaar met SPF/DKIM/DMARC op het maildomein.
+5. **Webmail** (optioneel, eigen app in core of infra): SnappyMail of SOGo — dé interface voor klanten op hun eigen inbox en voor de printruimte. Achter Authelia met groep/`access_control`-regel, of met OIDC tegen Authelia.
+
+> **Variant — één Postgres voor alles:** één zelf-beheerde PostgreSQL-17 in de
+> core met aparte databases en rollen. Voordeliger, maar één storing = alles
+> down en restore is grover. Prima voor kleine opstellingen.
+
+### 2 · Office koppelen aan de core
+
+In het **app**-tabblad van `office`:
+
+```
+DATABASE_URL=postgresql://postgres:GEHEIM@100.64.0.10:5432/office
+#    host = NetBird-IP van de Dokploy-host (of 127.0.0.1 als Office en core op
+#    dezelfde host draaien en 5432 vrij is)
+APP_ORIGIN=https://next.collabrains.nl
+WEBAUTHN_RP_ID=next.collabrains.nl
+OFFICE_CHECKOUT=test
+```
+
+Geen `POSTGRES_PASSWORD` meer nodig in de app; de bundled `database` in
+`compose.yaml` bestaat alleen nog als `local`-profiel voor ontwikkelaars.
+
+### 3 · De andere diensten koppelen aan de core
+
+- **Paperless-ngx** (in infra): `PAPERLESS_DBHOST=<core-host>` /
+  `PAPERLESS_DBPORT=5433` (of de desbetreffende env-namen van Paperless) +
+  credentials.
+- **Stalwart** (in core): wijst met zijn DB-config naar `postgres-stalwart`.
+- **Authelia** (in core): geen database nodig in de standaard-opzet (users-file/LDAP).
+- Bereikbaarheid cross-host: **NetBird** op beide hosts; `ping` de core-host
+  vanaf de infra-host. Zelfde host: `127.0.0.1` + verschillende poorten.
+
+## Authelia: wat het wel en niet is
+
+- **Wel:** lichte, snelle forward-auth-gateway voor diensten zónder eigen
+  OIDC (webmail, printruimte, Paperless) én een OIDC-provider voor interne
+  apps. Eén users-file of LDAP, groepen, access-control-regels per route.
+- **Niet:** een passkey-first IdP zoals PocketID. Authelia ondersteunt
+  WebAuthn als **tweede** factor; de primaire login is wachtwoord/LDAP/file.
+  Wil je passkey-only, voeg PocketID toe als aparte app (of gebruik PocketID
+  i.p.v. Authelia en zet oauth2-proxy voor niet-OIDC-diensten).
+- **Office-login blijft passkey-only** — Authelia komt daar niet aan; het
+  beschermt de omliggende diensten en eventueel het kantoorpaneel.
+
+### 4 · Office-app aanmaken (als je dat nog niet deed)
+
+1. **Create Service → Application** → repo `cb-dejager/CB-OFFICE`, branch `release/next`, build-type **Docker Compose**, bestand `compose.yaml`.
+2. Domein → service `office`, poort `3000`, HTTPS aan (Traefik).
+3. Project-env (projectbreed, zie `.env.example` sectie 2 & 3): alleen gedeelde **dienst**-URL’s (`AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_*`, `AI_*`, `SMTP_*`, `NETBIRD_*`) — geen wachtwoorden.
+4. App-env: `DATABASE_URL` (→ core-DB), `STALWART_ADMIN_TOKEN` (mail-admin), `APP_ORIGIN`, `WEBAUTHN_RP_ID`, `STRIPE_*`, `OFFICE_CHECKOUT=test`.
+5. Deploy. Migraties draaien bij start; check `/api/health` en `/admin`.
+
+## Klant-inboxen via Stripe + Stalwart (inbox creation)
+
+Zo werkt de flow die je voor ogen hebt:
+
+1. Klant kiest een abonnement → Stripe Checkout (`OFFICE_CHECKOUT=test|live`).
+2. Stripe-webhook `checkout.session.completed` / `customer.subscription.created`
+   → Office markeert het abonnement (Stripe = bron van waarheid).
+3. Office vraagt de klant een **handle** te kiezen: `^[a-z0-9]{1,6}$`
+   (bijv. `jank`, `b2026`, `mail` + 1 teken). Uniqueness bewaakt Office in
+   zijn eigen tabel + Stalwart dwingt uniciteit af.
+4. Office roept de **Stalwart admin-API** aan met `STALWART_ADMIN_TOKEN`:
+   maak mailbox `<handle>@in.jouwdomein.nl`, gegenereerd wachtwoord (of
+   OIDC-only toegang via Authelia).
+5. `customer.subscription.deleted` → mailbox opschorten of verwijderen
+   (bewaarbeleid vastleggen i.v.m. AVG).
+6. **Printruimte-inbox** `post@…`/`wachtkamer@…`: één mailbox, toegang voor
+   medewerkers via Authelia-access-regel op de webmail (groep `printroom`).
+
+Office toont dit onder **Mijn gegevens → Mijn inbox**. Geïmplementeerd:
+webhook-sync (`customer.subscription.*` → entitlement), `POST /api/inbox`
+met handle-validatie (gereserveerde namen blokkeren), Stalwart-aanmaak via
+`POST /api/principal` (geverifieerde REST-vorm uit de officiële webadmin).
+Migratie `drizzle/0002_inboxes.sql` draait automatisch bij de start.
+**Vergrendeling:** opzeggen → status `suspended` (mailbox blijft staan,
+AVG-vriendelijk bewaarbeleid is een keuze; er is bewust GEEN auto-delete).
+**Nog te doen:** Stripe-abonnement-checkout zelf (vandaag bestaan alleen
+one-time letter-orders); maak in Stripe een subscription-price met
+`metadata.office_user_id` (of match op customer-email) en zet de webhook ook
+op `customer.subscription.created/updated/deleted`.
+
+## Persoonlijk Paperless-archief (tag per gebruiker)
+
+Elke ingelogde gebruiker krijgt **één eigen afgeschermd archief**; Office toont
+alleen diens documenten. De isolatie zit in Paperless zelf, niet in Office:
+
+1. Eerste keer `/archief` bezoekt de gebruiker (of eerste upload), maakt Office
+   (lui) een Paperless-tag `office-<user-id-prefix>` aan (bijv.
+   `office-3f9a1c2b`) en bewaart de koppeling in tabel `paperless_tags`
+   (migratie `drizzle/0003_personal.sql`).
+2. Alle lees-requests gaan server-side door met `tags__id__in=<tagId>` en
+   alle uploads krijgen die tag mee (`POST /api/documents/post_document/`).
+   Een gebruiker kan dus nooit documenten van iemand anders zien of raken.
+3. **Scans archiveren:** de klant (of de printruimte namens de klant) gebruikt
+   **“Scan archiveren”** op `/archief` (PDF/PNG/JPEG/TIFF, max 16 MB), of —
+   nog mooier, zonder Office-code — een **Paperless mail-rule** op de
+   klant-inbox/printruimte-mailbox die bijlagen automatisch met de
+   klant-tag archiveert. Maak zo’n mail-rule in Paperless (Mail accounts →
+   mailbox → rule → bestaande tag `office-<prefix>`); de tag bestaat zodra
+   de klant ooit `/archief` bekeek of uploade.
+4. **Printruimte namens klant:** de printruimte logt in als zichzelf en
+   kan alleen haar eigen archief zien. Wil je dat medewerkers álle klanten
+   kunnen zien, dan moet daarvoor een aparte staff-rol komen — die bestaat
+   nu bewust niet.
+
+`PAPERLESS_URL`/`PAPERLESS_TOKEN` blijven in het project-env. De token is
+een Paperless-API-key; kies de rechten zo klein mogelijk.
+
+## Tekstherkenning (scanner) via Paperless-OCR
+
+De knop **Tekst herkennen** in de scanner gebruikt nu server-side OCR op
+jullie eigen ICT: `POST /api/scan/recognize` uploadt elke foto/scanpagina als
+document naar Paperless (getagd met de persoonlijke tag) en leest na OCR de
+volledige tekst uit (`/api/documents/<id>/` → `content`). Foto's en
+bijsneden hoeven dus niet meer door tesseract.js in de browser.
+
+- Pagina's van een originele PDF met tekstlaag blijven direct herbruikbaar
+  (geen upload, geen OCR, geen kosten).
+- Demo-accounts krijgen 403 en vallen automatisch terug op lokale tesseract.
+- Faalt Paperless (geen config, timeout >75 s per pagina, OCR-fout)? De
+  scanner valt terug op lokale tesseract — de gebruiker merkt er niets van,
+  behalve dat herkenning dan lokaler/trager is.
+- **Let op:** scans die via deze route verwerkt worden, worden blijvend
+  opgeslagen in het persoonlijke Paperless-archief van de gebruiker
+  (inclusief de gegenereerde tekst). Dat is bewust — het archief is de
+  dossieropslag. Wil je OCR zonder opslag, zeg het dan; dan komt er een
+  aparte throwaway-consumer voor.
+- Zet op de Paperless-server `PAPERLESS_OCR_LANGUAGE=nld+deu` (standaard is
+  alleen Engels) — anders herkent OCRmyPDF Nederlandse/Duitse regels slecht.
+- `/api/scan/recognize` is per gebruiker begrensd (`scan` in
+  `src/lib/limits.ts`, 20/uur).
+
+## Braini-geheugen per gebruiker
+
+Onder **Mijn gegevens → Braini-geheugen** stelt elke gebruiker afzendernaam,
+toon (formeel/vriendelijk), afsluiting en een over-mij-tekst (max 500 tekens)
+in. Deze voorkeuren worden **server-side** in de system-prompt van de
+AI-brief geïnjecteerd (`/api/generate`) — niet in de bron-tekst en niet
+mensen-gedeeld. Table `braini_memory` (migratie 0003). De hulpchat en de
+relay (`/api/braini/help`) gebruiken het geheugen bewust niet (die zijn
+publiek/extern zonder accountgegevens).
+
+**Wel/geen AI:** zonder `AI_PROVIDER`/`AI_API_KEY` (of Ollama) werkt Braini
+als voorbeeldmodus; het geheugen beïnvloedt dan alleen de weergave-velden,
+niet echt output. Zet de AI-sleutel in het project-env (`AI_*`) om echte
+generatie aan te zetten.
+
+## Lokaal ontwikkelen
+
+```bash
+cp .env.example .env          # DATABASE_URL niet nodig lokaal
+# vul APP_ORIGIN=http://localhost:3000, WEBAUTHN_RP_ID=localhost, POSTGRES_PASSWORD in
+docker compose --profile local up --build
+docker compose --profile local --profile ai up --build   # + Ollama
+node scripts/preflight.mjs
+```
+
+## Uitrollen naar next.collabrains.nl
+
+De nieuwe app draait op **next.collabrains.nl** (oude live-omgeving
+`office.collabrains.nl` blijft ongemoeid/wordt gefaseerd uitgezet). Concrete
+punten:
+
+1. **DNS:** `A`/`AAAA` (of `CNAME`) `next.collabrains.nl` → de Dokploy-host.
+2. **Dokploy** (project `collabrains-office`, service `office`): voeg het
+   domein toe via **Domains** (Traefik + automatisch Let's Encrypt-cert),
+   gericht op poort 3000.
+3. **App-env:** `APP_ORIGIN=https://next.collabrains.nl` en
+   `WEBAUTHN_RP_ID=next.collabrains.nl`.
+   NB: passkeys zijn gebonden aan het rpId. Gebruikers registreren op
+   `next.collabrains.nl` opnieuw; passkeys van `office.collabrains.nl`
+   blijven daar geldig en zijn hier onbruikbaar (by design).
+4. **Stripe-webhook** (zodra Stripe live gaat):
+   `https://next.collabrains.nl/api/stripe/webhook`.
+5. **AI via jullie ICT:** zet in het **project-env** `AI_PROVIDER=ollama`,
+   `OLLAMA_HOST=http://<netbird-ip-ict-host>:11434` (+ eventueel
+   `AI_BASE_URL=http://<netbird-ip-ict-host>:11434/v1` en `OLLAMA_MODEL`).
+   Geen AI-sleutel nodig voor on-prem Ollama; OpenAI is alleen de fallback.
+6. **Canonical/SEO:** `siteOrigin()` valt terug op `https://next.collabrains.nl`;
+   in productie stuur je hem via `APP_ORIGIN`. Alleen publieke routes staan
+   in `/sitemap.xml`.
+7. **Preflight:** `node scripts/preflight.mjs` → `READY`, daarna deployen
+   en `/api/health` en `/admin` controleren.
+8. **Paperless-OCR** (Tekst herkennen): vereist zoals hierboven beschreven
+   `PAPERLESS_URL`/`PAPERLESS_TOKEN` in project-env en
+   `PAPERLESS_OCR_LANGUAGE=nld+deu` op de Paperless-host.
+
+## Checklist livegang
+
+1. Core-project staat; alle DB’s hebben backups + geteste restore.
+2. `DATABASE_URL` in office-app wijst naar de core-DB (niet localhost).
+3. Project-env bevat gedeelde dienst-URL’s met NetBird-IP’s (geen wachtwoorden).
+4. `node scripts/preflight.mjs` → `READY` (of bewust geaccepteerde waarschuwingen).
+5. Domein → office:3000, HTTPS, Stripe-webhook, `OFFICE_CHECKOUT=test` eerst.
+6. Rollback-pad: vorige commit redeployen; migraties additive.

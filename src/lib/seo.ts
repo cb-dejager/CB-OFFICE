@@ -4,7 +4,7 @@ import { officeOrigin } from './configuration';
 import { publicPages, publicTitle, type PublicPage } from './public-pages';
 
 // Never use a request's arbitrary Host header in public links or structured data.
-export const siteOrigin = () => officeOrigin() ?? 'https://office.collabrains.nl';
+export const siteOrigin = () => officeOrigin() ?? 'https://next.collabrains.nl';
 export function pageUrls(path: PublicPage) {
   const url = siteOrigin() + path;
   return { nl: url, de: `${url}?taal=de`, 'x-default': url };

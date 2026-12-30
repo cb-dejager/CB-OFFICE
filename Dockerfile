@@ -14,6 +14,10 @@ RUN npm run build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
+LABEL org.opencontainers.image.title="CollaBrains Office" \
+      org.opencontainers.image.description="Tweetalige (NL/DE) briefstudio: scannen, opstellen, pdf en verzendklaar maken" \
+      org.opencontainers.image.vendor="CollaBrains" \
+      org.opencontainers.image.licenses="UNLICENSED"
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000

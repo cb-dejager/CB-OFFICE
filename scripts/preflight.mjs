@@ -34,7 +34,9 @@ else {
 
 // --- Database and compose -------------------------------------------------------
 const dbUrl = env('DATABASE_URL');
-if (!dbUrl) fail('DATABASE_URL', 'Required for every request and for migrations');
+const localPgPassword = env('POSTGRES_PASSWORD');
+if (!dbUrl && !localPgPassword) fail('DATABASE_URL', 'Required for every request and for migrations (or set POSTGRES_PASSWORD for --profile local)');
+else if (!dbUrl) ok('DATABASE_URL', 'local profile — compose builds it from POSTGRES_*');
 else {
   try {
     const parsed = new URL(dbUrl);
@@ -46,9 +48,13 @@ else {
   }
 }
 const password = env('POSTGRES_PASSWORD');
-if (!password) warn('POSTGRES_PASSWORD', 'Required by compose.yaml when starting the bundled database');
-else if (password.length < 16 || ['replace-with-a-long-random-password', 'postgres', 'password'].includes(password.toLowerCase()))
+if (password && (password.length < 16 || ['replace-with-a-long-random-password', 'postgres', 'password'].includes(password.toLowerCase())))
   fail('POSTGRES_PASSWORD', 'Too short or still a placeholder');
+else if (!password && env('DATABASE_URL')) ok('POSTGRES_PASSWORD', 'not needed — using managed DATABASE_URL');
+else if (!password) warn('POSTGRES_PASSWORD', 'Only for `docker compose --profile local`; Dokploy uses DATABASE_URL');
+const appPort = env('APP_PORT') || '3000';
+if (appPort && (!/^\d+$/.test(appPort) || Number(appPort) < 1 || Number(appPort) > 65535)) fail('APP_PORT', 'Must be a port number 1–65535');
+else ok('APP_PORT', appPort);
 
 // --- Checkout, payments, mail, AI ----------------------------------------------
 const checkout = env('OFFICE_CHECKOUT') || 'preview';
@@ -69,8 +75,47 @@ if (smtpHost && env('MAIL_FROM')) {
   if (!env('CRON_SECRET') || env('CRON_SECRET').length < 24) warn('CRON_SECRET', 'Set a random 24+ character secret so deferred order emails can retry');
 }
 if (!smtpHost) warn('SMTP', 'No mail configured: payment and shipping emails stay queued');
-if (env('OPENAI_API_KEY')) ok('OPENAI', env('OPENAI_MODEL') || 'gpt-4o (default)');
-else warn('OPENAI', 'AI letter drafting runs in labelled example mode');
+const containerNameHosts = ['ollama', 'paperless', 'authelia', 'stalwart'];
+const parseHost = (value) => {
+  try {
+    return new URL(value.startsWith('http') ? value : `http://${value}`).hostname;
+  } catch {
+    return '';
+  }
+};
+for (const [key] of [['AI_BASE_URL'], ['OLLAMA_HOST'], ['PAPERLESS_URL'], ['AUTHELIA_URL'], ['STALWART_URL']]) {
+  const host = parseHost(env(key));
+  if (host && containerNameHosts.includes(host))
+    warn(key, `host "${host}" only resolves on a shared Docker network — cross-host services need a NetBird IP (e.g. http://100.64.x.y:PORT)`);
+}
+const aiProvider = env('AI_PROVIDER').toLowerCase();
+const aiModel = env('AI_MODEL') || env('OPENAI_MODEL') || env('OLLAMA_MODEL');
+if (aiProvider && !['openai', 'ollama', 'off'].includes(aiProvider)) fail('AI_PROVIDER', `Unknown provider "${aiProvider}" (use openai, ollama or off)`);
+else if (aiProvider === 'off') ok('AI', 'disabled (AI_PROVIDER=off)');
+else if (env('AI_API_KEY') || env('OPENAI_API_KEY')) ok('AI', `openai · ${aiModel || 'gpt-4o (default)'}`);
+else if (env('AI_BASE_URL') || env('OLLAMA_HOST')) ok('AI', `ollama · ${aiModel || 'llama3.1:8b (default)'} · ${env('AI_BASE_URL') || env('OLLAMA_HOST')}`);
+else warn('AI', 'No AI provider configured: letter drafting runs in labelled example mode');
+
+// --- Shared Dokploy-project services (optional, project-wide) -------------------
+for (const [key, label] of [['AUTHELIA_URL', 'Authelia'], ['STALWART_URL', 'Stalwart'], ['PAPERLESS_URL', 'Paperless'], ['NETBIRD_API_URL', 'NetBird']]) {
+  const value = env(key);
+  if (!value) warn(label, `${key} not set — shared Dokploy service stays disabled`);
+  else {
+    try {
+      const url = new URL(value);
+      if (!['http:', 'https:'].includes(url.protocol)) fail(key, 'Must be an http(s) URL');
+      else ok(label, value);
+    } catch {
+      fail(key, 'Not a valid URL');
+    }
+  }
+}
+if (env('PAPERLESS_URL') && !env('PAPERLESS_TOKEN')) fail('PAPERLESS_TOKEN', 'PAPERLESS_URL set without token');
+if (env('STALWART_URL') && !env('STALWART_ADMIN_TOKEN')) warn('Stalwart', 'URL set but STALWART_ADMIN_TOKEN missing — inbox provisioning stays disabled');
+if (env('STALWART_ADMIN_TOKEN') && !env('STALWART_URL')) fail('STALWART_ADMIN_TOKEN', 'Token set without STALWART_URL');
+const inboxDomain = env('STALWART_INBOX_DOMAIN');
+if (env('STALWART_URL') && !inboxDomain) warn('STALWART_INBOX_DOMAIN', 'Not set — inbox provisioning needs the inbox domain (e.g. in.collabrains.nl)');
+else if (inboxDomain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(inboxDomain)) fail('STALWART_INBOX_DOMAIN', 'Not a valid domain');
 
 // --- Prepared business channels -------------------------------------------------
 for (const key of ['OFFICE_PHONE', 'OFFICE_WHATSAPP']) {
@@ -84,11 +129,17 @@ else if (relay) ok('BRAINI_RELAY_TOKEN', 'enabled for the private n8n adapter');
 if (env('DEUTSCHE_POST_PARTNERSHIP_CONFIRMED') === 'true')
   warn('partnership claim', 'Enabled — only keep this while the formal Deutsche Post collaboration is current');
 
+// --- Deploy artifacts (Dokploy builds these directly) ---------------------------
+if (existsSync('Dockerfile') && readFileSync('Dockerfile', 'utf8').includes('HEALTHCHECK')) ok('Dockerfile', 'multi-stage + HEALTHCHECK');
+else fail('Dockerfile', 'Missing or without HEALTHCHECK');
+if (existsSync('compose.yaml') && readFileSync('compose.yaml', 'utf8').includes('x-shared-env')) ok('compose.yaml', 'shared project environment present');
+else fail('compose.yaml', 'Missing or without x-shared-env anchors');
+
 // --- Runtime files --------------------------------------------------------------
 for (const file of [
   'public/brand/globe.webp', 'public/brand/coastlines.png',
   'public/languages/nld.traineddata.gz', 'public/languages/deu.traineddata.gz',
-  'public/brand/type/Allura-Regular.ttf', 'drizzle/0001_office_feedback.sql',
+  'public/brand/type/Allura-Regular.ttf', 'drizzle/0001_office_feedback.sql', 'drizzle/0002_inboxes.sql', 'drizzle/0003_personal.sql',
 ]) (existsSync(file) && readFileSync(file).length ? ok : fail)('asset', `${file} ${existsSync(file) ? '' : 'is missing'}`);
 // In the runner image server.js sits at the root; in a workspace it is .next/standalone/server.js.
 if (existsSync('server.js') || existsSync('.next/standalone/server.js')) ok('build output', existsSync('server.js') ? 'standalone image layout' : '.next/standalone');

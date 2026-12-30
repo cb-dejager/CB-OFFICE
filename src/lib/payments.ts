@@ -6,6 +6,7 @@ import { checkoutMode, officeOrigin } from './configuration';
 import { isId } from './office';
 import { postCarrier, routeName } from './post';
 import { OrderProblem, recordMilestone, type StoredOrder } from './order-store';
+import { syncSubscriptionEntitlement } from './inbox';
 
 type StripeSession = Stripe.Checkout.Session;
 type PaymentAction = 'resume' | 'refresh' | 'cancel';
@@ -14,6 +15,11 @@ const checkoutEvents = new Set([
   'checkout.session.async_payment_succeeded',
   'checkout.session.async_payment_failed',
   'checkout.session.expired',
+]);
+const subscriptionEvents = new Set([
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
 ]);
 
 export function stripeClient() {
@@ -108,6 +114,12 @@ export async function handleStripeCallback(rawBody: string, signature: string | 
     event = Stripe.webhooks.constructEvent(rawBody, signature, secret);
   } catch {
     throw new OrderProblem('signature', 400);
+  }
+  if (subscriptionEvents.has(event.type)) {
+    // Inbox-entitlement synchroniseren; onbekende klant ack't de webhook,
+    // DB-fouten gooien → Stripe retried.
+    await syncSubscriptionEntitlement(event.data.object as Stripe.Subscription);
+    return null;
   }
   if (!checkoutEvents.has(event.type)) return null;
   const session = event.data.object as StripeSession;

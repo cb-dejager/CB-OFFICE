@@ -1,0 +1,59 @@
+# Authelia ≥4.38 — VOORBEELD-config (met opzet onvolledig waar versiegebonden).
+# Plaats als /opt/collabrains/authelia/configuration.yml (chmod 600, eigenaar 1000:1000).
+# Secrets genereer je OP de host, bijvoorbeeld:
+#   openssl rand -hex 48 | tee /opt/collabrains/authelia/.session_secret >/dev/null
+# en plak ze hier in (of verwijs via file-secrets van je orchestrator).
+# Controleer de exacte sleutels voor jouw tag met: authelia/authelia docs (configuration.reference).
+
+log:
+  level: info
+
+server:
+  address: tcp://:9091
+
+identity_validation:
+  reset_password:
+    jwt_secret: "PLAK_HIER_openssl_rand_hex_48"
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    password:
+      algorithm: argon2id
+      # Iterations/memory: laat de defaults; ze passen bij de hardware van een kleine host.
+
+access_control:
+  # Default-deny; per route toestaan. Voorbeeld voor webmail en printruimte:
+  default_policy: deny
+  rules:
+    - domain: mail.collabrains.nl
+      policy: one_factor
+      subject:
+        - "group:mail"
+    - domain: print.collabrains.nl
+      policy: one_factor
+      subject:
+        - "group:printroom"
+    - domain: authelia.collabrains.nl
+      policy: one_factor
+
+session:
+  secret: "PLAK_HIER_openssl_rand_hex_48"
+  cookies:
+    - domain: collabrains.nl       # hoofdomein waar subdomeinen onder vallen
+      authelia_url: https://authelia.collabrains.nl/
+      default_redirection_url: https://next.collabrains.nl/
+
+storage:
+  encryption_key: "PLAK_HIER_openssl_rand_hex_48"
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  # Begin met FILE (passkeys/wachtwoord-reset landen in een bestand); later SMTP.
+  filesystem:
+    filename: /config/notifications.log
+
+# NB: Authelia draait NIET de Office-login. Office is passkey-only.
+# Authelia beschermt de omliggende diensten (webmail, printruimte, eventueel
+# interne tools) en fungeert als OIDC-provider voor OIDC-capabele apps.

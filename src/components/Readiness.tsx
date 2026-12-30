@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Archive,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -9,7 +10,9 @@ import {
   CircleAlert,
   CreditCard,
   Globe2,
+  KeyRound,
   Mail,
+  Network,
   PlugZap,
   RefreshCw,
   Server,
@@ -100,11 +103,51 @@ export function Readiness() {
       enabled: info.ai,
       test: info.tests?.ai,
       info: t(
-        'De controle vraagt alleen het ingestelde model op. Gast- en demoaccounts blijven in de voorbeeldmodus.',
-        'Es wird nur die Modellverfügbarkeit abgefragt. Gäste und Demokonten nutzen weiterhin Vorlagen.',
+        `Provider: ${info.aiProvider === 'off' ? 'uit' : info.aiProvider}${info.aiModel ? ` · ${info.aiModel}` : ''}. De controle vraagt alleen het ingestelde model op. Gast- en demoaccounts blijven in de voorbeeldmodus.`,
+        `Anbieter: ${info.aiProvider === 'off' ? 'aus' : info.aiProvider}${info.aiModel ? ` · ${info.aiModel}` : ''}. Es wird nur die Modellverfügbarkeit abgefragt. Gäste und Demokonten nutzen weiterhin Vorlagen.`,
       ),
-      config: 'OPENAI_API_KEY · OPENAI_MODEL',
+      config: 'AI_PROVIDER · AI_API_KEY · AI_MODEL (of OPENAI_*)',
       link: 'https://platform.openai.com/api-keys',
+    },
+    {
+      name: 'Authelia (core)',
+      icon: KeyRound,
+      enabled: info.shared.authelia,
+      info: t(
+        'Lichtgewicht centrale toegangscontrole (SSO/forward-auth) voor interne diensten: webmail, printruimte, Paperless. Office-login blijft passkey.',
+        'Leichtgewichtige zentrale Zugangskontrolle (SSO/Forward-Auth) für interne Dienste: Webmail, Druckraum, Paperless. Office-Login bleibt Passkey.',
+      ),
+      config: 'AUTHELIA_URL',
+    },
+    {
+      name: 'Stalwart (core)',
+      icon: Mail,
+      enabled: info.shared.stalwart,
+      info: t(
+        'Mailserver voor klant-inboxen (max 6 tekens, per betalende klant) en de printruimte-inbox; Admin-API wordt vanuit Office aangeroepen.',
+        'Mailserver für Kunden-Postfächer (max. 6 Zeichen, pro zahlender Kunde) und das Druckraum-Postfach; Admin-API wird von Office aufgerufen.',
+      ),
+      config: 'STALWART_URL · STALWART_ADMIN_TOKEN',
+    },
+    {
+      name: 'Paperless (project)',
+      icon: Archive,
+      enabled: info.shared.paperless,
+      info: t(
+        'Alleen-lezen archiefkoppeling. Het token blijft op de server en verlaat hem nooit.',
+        'Schreibgeschützter Archivzugriff. Das Token bleibt auf dem Server.',
+      ),
+      config: 'PAPERLESS_URL · PAPERLESS_TOKEN',
+    },
+    {
+      name: 'NetBird (project)',
+      icon: Network,
+      enabled: info.shared.netbird,
+      info: t(
+        'Privé mesh-netwerk voor server→server verkeer binnen het Dokploy-project.',
+        'Privates Mesh-Netzwerk für Server-zu-Server-Verkehr im Dokploy-Projekt.',
+      ),
+      config: 'NETBIRD_API_URL · NETBIRD_API_TOKEN',
     },
     {
       name: t('Uitgaande e-mail', 'E-Mail-Versand'),

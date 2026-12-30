@@ -1,0 +1,112 @@
+/* Designsysteem-voorbeeld (/design) — alleen presentatie, geen data. */
+.design-page {
+  min-height: 100svh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  padding: 56px 0 72px;
+}
+.design-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+.design-hero h1 {
+  font-size: clamp(38px, 5vw, 64px);
+  margin: 10px 0 14px;
+}
+.design-hero p {
+  max-width: 68ch;
+  color: var(--color-mute);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.design-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-brand);
+}
+.design-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.design-title {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.design-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.design-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.design-span {
+  grid-column: 1 / -1;
+}
+.design-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.design-note {
+  color: var(--color-mute);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.design-note code,
+.design-hero code,
+.design-footer code {
+  font-size: 0.88em;
+  background: #efeafd;
+  color: #4c2ea8;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.design-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.design-swatch {
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: var(--cb-r-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.design-swatch-color {
+  height: 44px;
+  border-radius: var(--cb-r-sm);
+  border: 1px solid var(--color-line);
+}
+.design-swatch b {
+  font-size: 13px;
+}
+.design-swatch code {
+  font-size: 12px;
+  color: var(--color-mute);
+}
+.design-inline {
+  vertical-align: -3px;
+}
+.design-footer {
+  border-top: 1px solid var(--color-line);
+  padding-top: 20px;
+  color: var(--color-mute);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .design-grid,
+  .design-swatches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

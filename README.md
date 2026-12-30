@@ -14,18 +14,18 @@ Tweetalige (NL/DE) fullstack briefstudio voor Nederland en Duitsland. Next.js Ap
 - Cinematische 3D-globe met eigen GLSL-shaders, procedurele continentdata, netwerk- en lichtpulsen, sleepinteractie, adaptieve resolutie, scroll-choreografie en een 2D-canvasfallback.
 - **Uitsluitend passkeys voor gebruikersaccounts.** Terugkerende gebruikers loggen in zonder gebruikersnaam via discoverable WebAuthn-credentials. Nieuwe gebruikers geven eenmalig naam en e-mail op en maken daarna een passkey. Er is geen wachtwoord- of gedeelde-demo-login.
 - Passkey-beheer onder Mijn gegevens: extra apparaten koppelen, synchronisatiestatus en laatste gebruik bekijken en credentials intrekken. De laatste passkey kan nooit worden verwijderd.
-- Briefstudio met AI-aansluiting (alleen actief met een eigen OpenAI-sleutel), scan/upload, sjablonen, A4-preview, handtekening, versiehistoriek en pdf-export.
+- Briefstudio met AI-aansluiting (actief met OpenAI of lokale Ollama; zie `AI_PROVIDER`), scan/upload, sjablonen, A4-preview, handtekening, versiehistoriek en pdf-export.
 - Profielen, contacten, deadlines, bestellingen, betaling via Stripe wanneer geconfigureerd, printkamer en tracking.
 - PostgreSQL-persistentie voor documenten, orders, sessies, passkeys en eenmalige WebAuthn-challenges.
 
-## Snel starten met Docker
+## Snel starten met Docker (lokaal)
 
-1. Kopieer `.env.example` naar `.env` en kies een lange willekeurige `POSTGRES_PASSWORD`.
-2. Zet voor lokaal gebruik `APP_ORIGIN=http://localhost:3000` en `WEBAUTHN_RP_ID=localhost`.
-3. Start de stack:
+1. Kopieer `.env.example` naar `.env`.
+2. Zet voor lokaal gebruik `APP_ORIGIN=http://localhost:3000` en `WEBAUTHN_RP_ID=localhost`; `DATABASE_URL` hoeft niet (lokaal wordt `POSTGRES_PASSWORD` gebruikt).
+3. Start de volledige stack (database + app):
 
 ```bash
-docker compose up --build
+docker compose --profile local up --build
 ```
 
 Controleer de instellingen en database vóór elke deploy:
@@ -71,12 +71,16 @@ Gebruik lokaal `http://localhost:3000` en niet `127.0.0.1`: Chromium accepteert 
 ## Dokploy via GitHub
 
 1. Push deze repository naar GitHub en maak in Dokploy een **Compose**-applicatie vanuit die repository. `compose.yaml` en de multi-stage `Dockerfile` staan in de root.
-2. Zet minimaal deze environmentvariabelen in Dokploy:
-   - `POSTGRES_PASSWORD`: een gegenereerd, sterk databasesecret;
-   - `APP_ORIGIN`: de exacte publieke URL, bijvoorbeeld `https://office.jouwdomein.nl` (zonder slash aan het einde);
-   - `WEBAUTHN_RP_ID`: de stabiele hostnaam, bijvoorbeeld `office.jouwdomein.nl`.
-3. Koppel het domein aan de `office`-service op containerpoort `3000` en activeer HTTPS in Dokploy/Traefik.
-4. Deploy. De healthchecks gebruiken `pg_isready` en `/api/health`; de database blijft in het named volume `office_postgres` staan.
+2. Databases wonen in een apart **`collabrains-core`**-project: daar maak je per dienst een Dokploy-beheerde PostgreSQL 17 aan (Office, Paperless, en Stalwart-DB als je die gebruikt). Office koppelt met de connection-string als `DATABASE_URL` in de **app**-environment — zie [docs/DEPLOY.md](docs/DEPLOY.md).
+3. Zet de projectbrede variabelen **één keer** in **Dokploy → Project → Environment** van het Office-project — gedeelde **dienst**-URL’s (geen wachtwoorden). Draaien Paperless/Authelia/Stalwart/Ollama op een andere Dokploy-host? Gebruik hun NetBird-privé-IP's. Zie `.env.example` (sectie “Gedeeld / Dokploy-projectbreed”) en [docs/DEPLOY.md](docs/DEPLOY.md) voor de volledige uitleg:
+   - `AUTHELIA_URL`, `STALWART_URL`, `NETBIRD_*`, `PAPERLESS_URL`/`PAPERLESS_TOKEN`, `SMTP_*`/`MAIL_FROM` en `AI_*` (OpenAI of Ollama).
+4. Zet de Office-specifieke variabelen in de app-environment:
+   - `APP_ORIGIN`: de exacte publieke URL, bijvoorbeeld `https://next.collabrains.nl` (zonder slash aan het einde);
+   - `WEBAUTHN_RP_ID`: de stabiele hostnaam, bijvoorbeeld `next.collabrains.nl`.
+5. Koppel het domein aan de `office`-service op containerpoort `3000` en activeer HTTPS in Dokploy/Traefik.
+6. Deploy. Office controleert zelf `/api/health`; migraties draaien bij de start. Zie [docs/DEPLOY.md](docs/DEPLOY.md) voor NetBird, Postgres-backups en rollback.
+
+Optioneel: lokale AI zonder cloud-sleutel via `docker compose --profile local --profile ai up --build` en `AI_PROVIDER=ollama` (zie [docs/DEPLOY.md](docs/DEPLOY.md)).
 
 **Belangrijk voor passkeys:** productie vereist HTTPS. `APP_ORIGIN` moet exact overeenkomen met de browser-origin en `WEBAUTHN_RP_ID` moet het huidige domein of een geldig parent-domein zijn. Wijzig de RP ID na livegang niet; bestaande passkeys zijn daar cryptografisch aan gekoppeld. Er wordt bewust geen onveilige wachtwoordfallback aangeboden.
 
@@ -84,7 +88,9 @@ Gebruik lokaal `http://localhost:3000` en niet `127.0.0.1`: Chromium accepteert 
 
 De kern en gratis pdf-studio werken zonder externe sleutels. Vul alleen in wat je gebruikt:
 
-- `OPENAI_API_KEY` voor echte AI-generatie;
+- `AI_PROVIDER=openai` met `AI_API_KEY` (en optioneel `AI_MODEL`) voor echte AI-generatie, of `AI_PROVIDER=ollama` (+ `OLLAMA_HOST`/`AI_BASE_URL` en `AI_MODEL`) voor een lokaal model; `OPENAI_API_KEY`/`OPENAI_MODEL` blijven werken als `AI_*` leeg is;
+- `PAPERLESS_URL` + `PAPERLESS_TOKEN` voor het projectbrede archief (alleen-lezen);
+- `AUTHELIA_URL` en `NETBIRD_*` voor de projectbrede toegangscontrole/privé-mesh (app-login blijft passkey-only);
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` en `OFFICE_CHECKOUT=test|live` voor betaalde fulfilment;
 - `SMTP_HOST`, `SMTP_PORT`, eventueel `SMTP_USER`/`SMTP_PASS` en `MAIL_FROM` voor ordermails;
 - `OFFICE_PHONE`, `OFFICE_WHATSAPP` en optioneel `BRAINI_RELAY_TOKEN` voor de voorbereide kanalen;
@@ -109,3 +115,6 @@ Laat `OFFICE_CHECKOUT=preview` staan totdat betaling, webhooks en fulfilment vol
 - `src/lib/passkey-client.ts`: browserclient voor login, registratie en concept bewaren.
 - `src/db/schema.ts` en `drizzle/`: datamodel en reproduceerbare migraties.
 - `src/instrumentation.ts`: gelockte migraties bij applicatiestart.
+- `src/components/UI.tsx` + `src/components/ui.css`: gedeelde UI-primitives; tokens staan in `src/app/globals.css`.
+- `docs/DESIGN.md`: de designtaal (tokens, componenten, animaties, regels) met live voorbeeld onder `/design`.
+- `docs/DEPLOY.md`: Dokploy-architectuur (managed Postgres, NetBird-peers, project-env) met deploy-stappen en checklist.

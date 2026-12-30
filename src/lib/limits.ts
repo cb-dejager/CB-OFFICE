@@ -1,6 +1,6 @@
 // Rolling per-process quotas complement edge rate limits. Each service has its own allowance.
 const windows = new Map<string, number[]>();
-const limits = { ai: [40, 200], smtp: [10, 80], checkout: [80, 1200], checks: [12, 30], help: [240, 240] };
+const limits = { ai: [40, 200], smtp: [10, 80], checkout: [80, 1200], checks: [12, 30], help: [240, 240], scan: [20, 200] };
 export function allowCall(service: keyof typeof limits, userId: string) {
   const now = Date.now();
   const after = now - 3600_000;

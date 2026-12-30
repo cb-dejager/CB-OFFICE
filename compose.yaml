@@ -1,51 +1,181 @@
+# CollaBrains Office — volledig werkende Compose
+#
+# Eén bron van waarheid voor de hele stack.
+#
+# Productie (Dokploy, aanbevolen indeling):
+#   • collabrains-core     → apart Dokploy-project met ALLE databases
+#   • office               → déze repo, Dokploy-Compose-app
+#   • Database             → Dokploy-beheerde PostgreSQL in collabrains-core;
+#                            de connection-string zet je als DATABASE_URL
+#                            in de APP-environment (niet project-env).
+#   • Gedeelde URL’s       → Dokploy Project → Environment (dienst-URL’s, GEEN
+#                            wachtwoorden): Authelia, Stalwart, Paperless,
+#                            NetBird/AI/SMTP — bij voorkeur via NetBird-IP's.
+#   • Dokploy start GEEN profielen — `local` en `ai` zijn alleen voor
+#     lokaal/CLI-gebruik.
+#
+# Lokale ontwikkeling (volledige stack in één commando):
+#   cp .env.example .env  → vul POSTGRES_PASSWORD in
+#   docker compose --profile local up --build
+#   docker compose --profile local --profile ai up --build   # + Ollama
+
+name: collabrains-office
+
+# ── Herbruikbare blokken (YAML-ankers) ────────────────────────────────────────
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-resources: &resources
+  deploy:
+    resources:
+      limits:
+        cpus: "2.0"
+        memory: 1G
+      reservations:
+        memory: 256M
+
+# Gedeelde Dokploy-projectvariabelen — overal hetzelfde, nergens herhalen.
+# Lokaal: via .env. Dokploy: via Project → Environment.
+# Let op: alleen dienst-URL’s/tokens — DB-wachtwoorden blijven in de core.
+# Cross-host (collabrains-infra → core, of omgekeerd): NetBird-privé-IP's,
+#   PAPERLESS_URL=http://100.64.x.y:8000
+#   AI_BASE_URL=http://100.64.x.y:11434/v1
+# Laat leeg als je de dienst niet gebruikt; ontbreken = uitgeschakeld.
+x-shared-env: &shared-env
+  # ── Identiteit / toegang (Authelia: forward-auth + OIDC-provider) ──
+  AUTHELIA_URL: ${AUTHELIA_URL:-}
+  # ── Mail (Stalwart: klant-inboxen ≤6 tekens + printruimte) ──
+  STALWART_URL: ${STALWART_URL:-}
+  STALWART_INBOX_DOMAIN: ${STALWART_INBOX_DOMAIN:-}
+  # ── Netwerk (NetBird API; alleen voor beheer/rapportage, NOOIT runtime) ──
+  NETBIRD_API_URL: ${NETBIRD_API_URL:-}
+  NETBIRD_API_TOKEN: ${NETBIRD_API_TOKEN:-}
+  NETBIRD_SETUP_KEY: ${NETBIRD_SETUP_KEY:-}
+  # ── Archief (Paperless-ngx draait op een andere Dokploy-host) ──
+  PAPERLESS_URL: ${PAPERLESS_URL:-}
+  PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
+  # ── AI (OpenAI óf Ollama op een andere host / NetBird) ──
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
+  OLLAMA_HOST: ${OLLAMA_HOST:-}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+  # ── Mail (projectbreed afzenderdomein) ──
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+
 services:
+  # ── Optionele lokale database (ALLEEN lokaal / CI; in Dokploy ──
+  # ── gebruik je de Dokploy-beheerde PostgreSQL + DATABASE_URL) ──
   database:
     image: postgres:17-alpine
+    profiles: ["local"]
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-collabrains_office}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Dokploy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Zet POSTGRES_PASSWORD in je .env (lokaal profiel)}
+      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - office_postgres:/var/lib/postgresql/data
+    networks:
+      - office-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-collabrains_office}"]
       interval: 5s
       timeout: 5s
       retries: 12
+      start_period: 10s
+    <<: *resources
 
   office:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    depends_on:
-      database:
-        condition: service_healthy
+    stop_grace_period: 30s
+    logging: *logging
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-collabrains_office}
-      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the public HTTPS URL}
-      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:?Set WEBAUTHN_RP_ID to the stable domain}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:-}
+      <<: *shared-env
+      # ── Office-specifiek ──
+      # Dokploy: DATABASE_URL → de Postgres in het collabrains-core project
+      # (bv. http://100.64.0.10:5432/office). Geen DB-wachtwoorden in project-env!
+      # Lokaal (profile local): geen DATABASE_URL nodig — wordt lokaal opgebouwd.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Zet DATABASE_URL (Dokploy) of — lokaal — POSTGRES_PASSWORD}@database:5432/${POSTGRES_DB:-collabrains_office}}
+      APP_ORIGIN: ${APP_ORIGIN:?Zet APP_ORIGIN op de exacte publieke HTTPS-URL, bijv. https://next.collabrains.nl}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:?Zet WEBAUTHN_RP_ID op de stabiele hostnaam, bijv. next.collabrains.nl}
+      APP_PORT: ${APP_PORT:-3000}
+      SKIP_DB_MIGRATIONS: ${SKIP_DB_MIGRATIONS:-0}
+      # AI-compatibiliteit: oude OPENAI_* blijven werken als AI_* leeg is.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-${AI_API_KEY:-}}
+      OPENAI_MODEL: ${OPENAI_MODEL:-${AI_MODEL:-gpt-4o}}
+      # Mail-beheer (Office-specifiek admin-token — NIET in project-env)
+      STALWART_ADMIN_TOKEN: ${STALWART_ADMIN_TOKEN:-}
+      # Betaling
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      OFFICE_CHECKOUT: ${OFFICE_CHECKOUT:-preview}
+      # Beheer & planning
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       CRON_SECRET: ${CRON_SECRET:-}
+      # Kanalen & merk
       OFFICE_PHONE: ${OFFICE_PHONE:-}
       OFFICE_WHATSAPP: ${OFFICE_WHATSAPP:-}
       BRAINI_RELAY_TOKEN: ${BRAINI_RELAY_TOKEN:-}
       DEUTSCHE_POST_PARTNERSHIP_CONFIRMED: ${DEUTSCHE_POST_PARTNERSHIP_CONFIRMED:-false}
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      OFFICE_CHECKOUT: ${OFFICE_CHECKOUT:-preview}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      PAPERLESS_URL: ${PAPERLESS_URL:-}
-      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN:-}
     ports:
+      # Dokploy/Traefik routeert intern; deze mapping is voor lokale toegang.
+      # Poort 3000 bezet op de host? Zet APP_PORT=3001 (Traefik blijft 3000).
       - "${APP_PORT:-3000}:3000"
+    networks:
+      - office-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    <<: *resources
+
+  # ── Optionele lokale AI (profiel `ai`; in Dokploy draait Ollama als ──
+  # ── aparte app op de andere host, bereikbaar via NetBird) ──
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    profiles: ["ai"]
+    logging: *logging
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - office-net
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    <<: *resources
+
+networks:
+  office-net:
+    driver: bridge
+    name: collabrains-office-net
+  # Let op: Paperless/Authelia/Stalwart/Ollama op de ANDERE Dokploy-host lossen
+  # NIET op via containernaam. Gebruik NetBird-privé-IP's, bijv.:
+  #   PAPERLESS_URL=http://100.64.x.y:8000
+  #   AI_BASE_URL=http://100.64.x.y:11434/v1
 
 volumes:
   office_postgres:
+    name: collabrains-office-postgres
+  ollama_data:
+    name: collabrains-office-ollama

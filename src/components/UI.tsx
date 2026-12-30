@@ -1,7 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { LoaderCircle, X, type LucideIcon } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+  type ElementType,
+} from 'react';
+import { CheckCircle2, CircleAlert, LoaderCircle, X, type LucideIcon } from 'lucide-react';
 import type { RecordList } from '@/lib/office';
 import { useOffice } from './OfficeProvider';
 import './ui.css';
@@ -154,6 +166,227 @@ export function Modal({
     </dialog>
   );
 }
+/* ── Design-system primitives (zie docs/DESIGN.md) ──────────────────────────
+   Alles bouwt voort op de .cb-* klassen uit globals.css. Bestaande code
+   blijft werken; nieuwe schermen gebruiken deze componenten. */
+
+type ButtonVariant = 'violet' | 'ink' | 'ghost' | 'soft' | 'danger';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+export function Button({
+  variant = 'violet',
+  size = 'md',
+  loading = false,
+  block = false,
+  className = '',
+  children,
+  disabled,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
+  block?: boolean;
+}) {
+  return (
+    <button
+      className={`cb-btn cb-btn-${variant} ${size === 'sm' ? 'cb-btn-sm' : size === 'lg' ? 'cb-btn-lg' : ''} ${block ? 'cb-btn-block' : ''} ${className}`}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading && <span className="cb-spinner" aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}
+
+export function Card({
+  className = '',
+  children,
+  hover = false,
+  flat = false,
+  accent = false,
+}: {
+  className?: string;
+  children: ReactNode;
+  hover?: boolean;
+  flat?: boolean;
+  accent?: boolean;
+}) {
+  return (
+    <section
+      className={`cb-card cb-card-pad ${hover ? 'cb-card-hover' : ''} ${flat ? 'cb-card-flat' : ''} ${accent ? 'cb-card-accent' : ''} ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+export type ChipTone = 'default' | 'violet' | 'ok' | 'warn' | 'danger' | 'info';
+
+export function Chip({
+  tone = 'default',
+  dot = false,
+  icon: Icon,
+  children,
+}: {
+  tone?: ChipTone;
+  dot?: boolean;
+  icon?: LucideIcon;
+  children: ReactNode;
+}) {
+  const toneClass = tone === 'default' ? '' : ` cb-chip-${tone}`;
+  return (
+    <span className={`cb-chip${toneClass} ${dot ? 'cb-chip-dot' : ''}`}>
+      {Icon && <Icon size={14} aria-hidden="true" />}
+      {children}
+    </span>
+  );
+}
+
+export function Field({
+  label,
+  hint,
+  error,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const inputId = htmlFor ?? id;
+  return (
+    <div className="cb-field">
+      <label className="cb-field-label" htmlFor={inputId}>
+        {label}
+      </label>
+      {children}
+      {hint && !error && <span className="cb-field-hint">{hint}</span>}
+      {error && (
+        <span className="cb-field-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Input({
+  invalid = false,
+  className = '',
+  ...rest
+}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  return <input className={`${invalid ? 'cb-input-invalid' : ''} ${className}`} aria-invalid={invalid || undefined} {...rest} />;
+}
+
+export function Textarea({
+  invalid = false,
+  className = '',
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }) {
+  return <textarea className={`${invalid ? 'cb-input-invalid' : ''} ${className}`} aria-invalid={invalid || undefined} {...rest} />;
+}
+
+export function Select({
+  invalid = false,
+  className = '',
+  children,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
+  return (
+    <select className={`${invalid ? 'cb-input-invalid' : ''} ${className}`} aria-invalid={invalid || undefined} {...rest}>
+      {children}
+    </select>
+  );
+}
+
+export function Skeleton({ width, height, className = '' }: { width?: string | number; height?: string | number; className?: string }) {
+  return <span className={`cb-skeleton ${className}`} style={{ width, height }} aria-hidden="true" />;
+}
+
+export function Progress({ value, label }: { value: number; label?: string }) {
+  const clamped = Math.min(100, Math.max(0, value));
+  return (
+    <div>
+      {label && <div className="mb-2 text-sm font-bold">{label}</div>}
+      <div className="cb-progress" role="progressbar" aria-valuenow={clamped} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+        <span style={{ width: `${clamped}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function Avatar({ name }: { name: string }) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+  return (
+    <span className="cb-avatar" aria-hidden="true">
+      {initials || '?'}
+    </span>
+  );
+}
+
+export function Toast({ tone = 'ok', children }: { tone?: 'ok' | 'error'; children: ReactNode }) {
+  const Icon = tone === 'ok' ? CheckCircle2 : CircleAlert;
+  return (
+    <div className={`cb-toast cb-toast-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
+      <Icon size={18} aria-hidden="true" />
+      {children}
+    </div>
+  );
+}
+
+/** Scroll-reveal: voegt .is-visible toe zodra het element in beeld komt. */
+export function Reveal({
+  children,
+  className = '',
+  delay = 0,
+  as: Tag = 'div',
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+  as?: 'div' | 'section' | 'article' | 'li';
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      el.classList.add('is-visible');
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const Component = Tag as ElementType;
+  return (
+    <Component ref={ref} className={`cb-reveal ${className}`} style={delay ? { transitionDelay: `${delay}ms` } : undefined}>
+      {children}
+    </Component>
+  );
+}
+
 export function Confirm({
   name,
   onAccept,
