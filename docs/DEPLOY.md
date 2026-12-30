@@ -239,12 +239,17 @@ docker compose -f compose.standalone.yml --profile paperless up --build -d
 # → http://localhost:3000  (db migreert automatisch bij eerste start)
 ```
 
-Met Paperless-OCR (echte server-side herkenning i.p.v. browser-tesseract):
+Met Paperless-OCR (echte server-side herkenning i.p.v. browser-tesseract) —
+`./install.sh` regelt dit volledig automatisch (admin wordt bij de eerste
+start door Paperless zelf aangemaakt uit `PAPERLESS_ADMIN_*`, het script haalt
+daarna via `POST /api/token/` een API-token op en zet het in `.env`). Handmatig:
 
 ```bash
 docker compose -f compose.standalone.yml --profile paperless up --build -d
-docker compose -f compose.standalone.yml --profile paperless exec paperless \
-  python manage.py createsupertoken      # maakt het admin-account + API-token
+# admin wordt bij eerste start aangemaakt (PAPERLESS_ADMIN_USER/PASSWORD in .env);
+# token ophalen: curl -s -X POST http://127.0.0.1:8000/api/token/ \
+#   -H 'Content-Type: application/json' \
+#   -d '{"username": "admin", "password": "<PAPERLESS_ADMIN_PASSWORD>"}'
 # zet PAPERLESS_TOKEN=<token> in .env, daarna:
 docker compose -f compose.standalone.yml up -d office
 ```
@@ -289,6 +294,59 @@ punten:
 8. **Paperless-OCR** (Tekst herkennen): vereist zoals hierboven beschreven
    `PAPERLESS_URL`/`PAPERLESS_TOKEN` in project-env en
    `PAPERLESS_OCR_LANGUAGE=nld+deu` op de Paperless-host.
+
+## Deploy vanuit GitHub naar Dokploy (next.collabrains.nl)
+
+Concrete, afgeronde route om exact de stand van branch
+`arena/4b09eaf8-cb-office` (die draait ook als preview) op
+**next.collabrains.nl** te krijgen. `office.collabrains.nl` (live) blijft
+onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
+(`output: 'standalone'`, healthcheck op `/api/health`, migraties via
+`instrumentation.ts` bij serverstart).
+
+1. **Verse database in collabrains-core** — niet de live PostAI-DB en niet de
+   bestaande `office`-db: Dokploy → collabrains-core → **Create Service →
+   Database → PostgreSQL 17** (bijv. `postgres-office-next`). Noteer de
+   gepubliceerde host:poort en credentials.
+2. **Compose-app vanuit GitHub** — Dokploy → collabrains-office (of nieuw
+   project) → **Create Service → Compose**, source **GitHub**:
+   - Repository `cb-dejager/CB-OFFICE`, branch **`arena/4b09eaf8-cb-office`**
+   - **Compose Path**: `compose.yaml` (default is `docker-compose.yml` — pas aan)
+   - Build verloopt via de repo-Dockerfile; `SKIP_DB_MIGRATIONS=1` zit hardcoded
+     in de build-stage, dus de build raakt de DB niet aan
+   - De services `database` (profiel `local`) en `ollama` (profiel `ai`) starten
+     niet in Dokploy — alleen de `office`-service draait
+3. **App → Environment** (office-specifiek):
+
+   ```
+   APP_ORIGIN=https://next.collabrains.nl
+   WEBAUTHN_RP_ID=next.collabrains.nl
+   DATABASE_URL=postgresql://<user>:<wachtwoord>@<host-of-netbird-ip>:<port>/office_next
+   OFFICE_CHECKOUT=preview
+   ```
+
+   Eerste start migreert automatisch (advisory lock). Optioneel:
+   `CRON_SECRET`, `ADMIN_PASSWORD`, `STRIPE_*` (blijft preview tot `live`),
+   `PAPERLESS_URL`/`PAPERLESS_TOKEN` (ICT), `AI_PROVIDER=ollama` +
+   `OLLAMA_HOST=http://<netbird-ict-host>:11434` (geen sleutel nodig on-prem).
+   Gedeelde dienst-URL’s (zonder wachtwoorden) in project → Environment.
+4. **Domein + TLS** — Compose-service → **Domains** → Host
+   `next.collabrains.nl`, Path `/`, **Container Port: 3000**, Let’s Encrypt aan.
+   DNS wijst al naar de Dokploy-host (85.190.100.94). Traefik termineert TLS;
+   `APP_PORT` in de compose-published-port is alleen lokale toegang en mag
+   bijv. 3100 worden als 3000 op de host bezet is.
+5. **Deploy** — auto-deploy per push op de branch kan aan, of klik Deploy.
+   Controleer daarna:
+   - `https://next.collabrains.nl/api/health` → `{"ok":true}` (eerste start:
+     eerst wachten op migraties)
+   - `node scripts/preflight.mjs` met `APP_ORIGIN`/`WEBAUTHN_RP_ID` op
+     next.collabrains.nl → `READY`
+   - Stripe-webhook: `https://next.collabrains.nl/api/stripe/webhook`
+6. **Daarna** — de service deployt elke push naar de branch opnieuw. Na merge
+   van PR #78 kun je de branch in de Dokploy-service omzetten naar
+   `release/next`. Passkeys binden aan `next.collabrains.nl` (rpId);
+   `DEUTSCHE_POST_PARTNERSHIP_CONFIRMED=true` alleen als ICT de partnership
+   bevestigt.
 
 ## Checklist livegang
 
