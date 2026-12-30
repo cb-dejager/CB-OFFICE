@@ -56,7 +56,8 @@ nieuwe apps het nooit “per ongeluk” meekrijgen.
 2. Per dienst: **Create Service → Database → PostgreSQL 17**
    (`postgres-office`, `postgres-paperless`, `postgres-stalwart`).
    - Noteer host:poort per database (Dokploy publiceert elke DB op een eigen poort).
-   - Zet backups aan (of een eigen restic/pg_dump-job naar object storage) en **test een restore**.
+   - Zet backups aan (of een eigen restic/pg_dump-job naar object storage) en **test een restore** —
+     de commando's en de herstel-dril staan in *Back-ups, herstel en terugdraaien* onderaan.
 3. Maak in hetzelfde core-project de **Authelia**-app: Docker Image `authelia/authelia:4.38` (of de raw-variant `docs/core/docker-compose.core.yml` + `docs/core/`-voorbeeldconfigs), config via volume (users-file met Argon2id-hashes of LDAP-backend; sessie- en encryptie-secrets random). Poort 9091.
 4. Maak de **Stalwart**-app: Docker Image `stalwartlabs/stalwart:latest` (controleer de image-tag bij deploy), `/opt/stalwart-mail/etc` op een volume, DB = `postgres-stalwart`. Poorten 25/465/587 (inbound/relay), 993 (IMAP), 443/8080 (JMAP/web/admin). Zet bij voorkeur alleen IMAP/JMAP + webmail achter Authelia/Traefik; MX-poorten publiek bereikbaar met SPF/DKIM/DMARC op het maildomein.
 5. **Webmail** (optioneel, eigen app in core of infra): SnappyMail of SOGo — dé interface voor klanten op hun eigen inbox en voor de printruimte. Achter Authelia met groep/`access_control`-regel, of met OIDC tegen Authelia.
@@ -260,7 +261,7 @@ docker compose -f compose.standalone.yml up -d office
   slechte OCR? Controleer de logs van de `paperless`-service (tesseract-taaldata).
 - **Let op:** elke herkende scan-pagina wordt in Paperless gearchiveerd en
   blijft daar permanent staan.
-- Office-DB en Paperless-DB zijn aparte volumes; back-ups = `pg_dump` van beide
+- Office-DB en Paperless-DB zijn aparte volumes; back-ups = `pg_dump` van beide (zie *Back-ups, herstel en terugdraaien*)
   plus `paperless_media` (de gearchiveerde documenten).
 - Web/checkout blijft `OFFICE_CHECKOUT=preview` totdat je `live` + Stripe-keys zet.
 - Poorten: `APP_PORT` (app), `OFFICE_DB_PORT`/`PAPERLESS_PORT` alleen localhost.
@@ -361,9 +362,83 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    `DEUTSCHE_POST_PARTNERSHIP_CONFIRMED=true` alleen als ICT de partnership
    bevestigt.
 
+## Back-ups, herstel en terugdraaien
+
+De Office-app zelf is stateless: alles wat je niet kunt terughalen zit in twee databases en één
+mediabundle. Deze paragraaf is de reden dat de README naar dit bestand verwijst.
+
+### Wat je back-upt
+
+| Wat | Waar (standalone compose) | Waarom |
+| --- | --- | --- |
+| Office-database | volume `collabrains-office-standalone-pg`, db `collabrains_office`, user `office` | accounts, passkeys, brieven, bestellingen, `archive_uploads` |
+| Paperless-database | volume `collabrains-office-standalone-paperless-pg`, db `paperless` | documentmetadata, tags per gebruiker, taakgeschiedenis |
+| Paperless-bestanden | volumes `...-paperless-media` en `...-paperless-data` | originelen, archief-PDF's, zoekindex |
+| `.env` en geheimen | buiten de repo (wachtwoordmanager) | `DATABASE_URL`, `STRIPE_SECRET_KEY`, `PAPERLESS_TOKEN`, `BRAINI_RELAY_TOKEN`, `ADMIN_PASSWORD_HASH` |
+
+Office- en Paperless-database horen **bij dezelfde back-up** te horen: `archive_uploads` en de
+archiefpagina verwijzen naar Paperless-document-id's, en een oude id bij een nieuwere Paperless
+wijst naar een ander document.
+
+```bash
+# 1 · Office-database (logische dump; consistent zonder de app te stoppen)
+docker compose -f compose.standalone.yml exec -T db \
+  pg_dump -U office -d collabrains_office -Fc > "office-$(date +%F).dump"
+
+# 2 · Paperless-database
+docker compose -f compose.standalone.yml exec -T paperless-db \
+  pg_dump -U "${PAPERLESS_DB_USER:-paperless}" -d "${PAPERLESS_DB_NAME:-paperless}" -Fc \
+  > "paperless-$(date +%F).dump"
+
+# 3 · Paperless-media en -data
+for vol in paperless-media paperless-data; do
+  docker run --rm -v "collabrains-office-standalone-${vol}:/data:ro" -v "$PWD:/backup" alpine \
+    tar czf "/backup/${vol}-$(date +%F).tar.gz" -C /data .
+done
+```
+
+Op Dokploy beheer je de PostgreSQL-back-up in de Dokploy-UI; neem daarnaast dezelfde `pg_dump`
+op in een cron en bewaar de bestanden buiten de host. Versleutel ze (`age` of `gpg`) — een dump
+bevat adressen, IBAN's en geboortedata — en kies een bewaartermijn die bij je privacyverklaring past.
+
+Controleer elke maand dat een back-up echt terug te zetten is:
+
+```bash
+# herstel-dril op een wegwerpvolume: nooit tegen de productievolume testen
+docker volume create office_restore_drill
+docker run --rm -v office_restore_drill:/var/lib/postgresql/data -e POSTGRES_PASSWORD=drill \
+  -d --name office_drill postgres:17-alpine
+docker cp office-2026-12-30.dump office_drill:/tmp/office.dump
+docker exec office_drill pg_restore -U postgres -d postgres --clean --if-exists \
+  --no-owner --no-privileges /tmp/office.dump
+docker exec office_drill psql -U postgres -d postgres -c '\dt'   # 17 tabellen na 0004
+docker rm -f office_drill && docker volume rm office_restore_drill
+```
+
+Echte restore: stop `office`, zet de dump terug in de bestaande database (of een nieuw volume),
+start `office` weer en controleer `/api/health` (`{"ok":true}`) en één bekend brief-id. De app
+draait de migraties zelf bij het starten; zet Paperless pas terug als de bijbehorende dump van
+hetzelfde moment komt.
+
+### Terugdraaien na een mislukte deploy
+
+Neem vóór elke deploy met een nieuwe migratie een dump (zie hierboven). Daarna geldt:
+
+1. **Alleen app-code fout, migratie additief** (kolom/tabel erbij, niets weg) → vorige image of
+   commit redeployen; de database mag blijven staan. Dit is het normale geval: alle migraties in
+   `drizzle/` zijn tot nu toe additief.
+2. **Migratie heeft iets weggegooid of hernoemd** → niet terugdraaien maar vooruit repareren. Een
+   oude app tegen een nieuwe database geeft stille fouten, en `git revert` zet de data niet terug.
+   Herstel de dump van vóór de deploy en rol daarna de fix uit.
+3. **Data beschadigd zonder duidelijke oorzaak** → eerst de laatste dump controleren met de
+   herstel-dril, dan pas iets in productie aanraken.
+
+Een rollback is pas klaar als `/api/health` groen is, een login met passkey lukt en het archief
+één document toont. Noteer in het deploy-logboek welke versie er nu draait en welke dump erbij hoort.
+
 ## Checklist livegang
 
-1. Core-project staat; alle DB’s hebben backups + geteste restore.
+1. Core-project staat; alle DB’s hebben backups + een geslaagde restore-dril (zie *Back-ups, herstel en terugdraaien*).
 2. `DATABASE_URL` in office-app wijst naar de core-DB (niet localhost).
 3. Project-env bevat gedeelde dienst-URL’s met NetBird-IP’s (geen wachtwoorden).
 4. `node scripts/preflight.mjs` → `READY` (of bewust geaccepteerde waarschuwingen).

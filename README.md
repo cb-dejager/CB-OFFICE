@@ -51,6 +51,9 @@ npx drizzle-kit migrate --config drizzle.config.json
 npm run dev
 ```
 
+Bijdragen: zie `CONTRIBUTING.md` (werkwijze, tests, migraties). Een beveiligingsprobleem meld je
+volgens `SECURITY.md`, niet als publieke issue. De licentie staat in `LICENSE` (propriëtair).
+
 Controle voor een pull request (dezelfde volgorde als `.github/workflows/ci.yml`):
 
 ```bash
@@ -61,7 +64,8 @@ npm test
 npm run build
 ```
 
-`npm run check` voert lint, typecontrole en de unittests uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping`, `npm run test:db` en de browserscripts hieronder. Elk browserscript is één CI-stap, zodat een gebroken sitemap niet verbergt dat de klantreis stuk is.
+`npm run check` voert lint, typecontrole en de unittests uit (geen build); back-up, herstel en
+terugdraaien staan in `docs/DEPLOY.md`; CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping`, `npm run test:db` en de browserscripts hieronder. Elk browserscript is één CI-stap, zodat een gebroken sitemap niet verbergt dat de klantreis stuk is.
 
 De unittests staan in `tests/` (vitest, geen database nodig) en dekken de regels die geld, post en AI-uitvoer bepalen: `checkoutMode`/`providerFlags`, `customerOrder` (het weghalen van sessie en requestKey), `printWarnings`/`postcode`/`trackingLink`, de AI-sanitizer, passthrough van passkey- en inboxvalidatie, de tarief-/datalimieten en de veldplaceholders. `npm run test:watch` houdt ze tijdens het werk groen.
 

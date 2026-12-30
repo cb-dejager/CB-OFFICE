@@ -1,0 +1,19 @@
+Copyright (c) 2026 CollaBrains. Alle rechten voorbehouden / All rights reserved.
+
+Deze broncode is eigendom van CollaBrains en is niet openbaar gelicentieerd. Zonder
+schriftelijke toestemming van de rechthebbende is het niet toegestaan de code te
+kopiëren, te wijzigen, te distribueren of te gebruiken, behalve voor zover dat
+noodzakelijk is om de applicatie voor CollaBrains zelf te draaien en te onderhouden.
+
+This source code is proprietary software of CollaBrains and is not licensed for
+public use. Copying, modifying, distributing or using it requires prior written
+permission from the copyright holder, except where necessary to run and maintain the
+application for CollaBrains itself.
+
+Neem voor een andere licentie of voor hergebruik contact op via de contactgegevens op
+collabrains.nl. / For any other licence or for reuse, contact CollaBrains via the
+details on collabrains.nl.
+
+Derde-partijcomponenten in `node_modules/` en in de Docker-images vallen onder hun
+eigen licenties; zie `package.json`. / Third-party components remain under their own
+licences.

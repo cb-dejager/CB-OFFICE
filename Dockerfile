@@ -17,7 +17,7 @@ WORKDIR /app
 LABEL org.opencontainers.image.title="CollaBrains Office" \
       org.opencontainers.image.description="Tweetalige (NL/DE) briefstudio: scannen, opstellen, pdf en verzendklaar maken" \
       org.opencontainers.image.vendor="CollaBrains" \
-      org.opencontainers.image.licenses="UNLICENSED"
+      org.opencontainers.image.licenses="LicenseRef-Proprietary"
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
