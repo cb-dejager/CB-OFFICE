@@ -271,9 +271,16 @@ schrijft dan een regel in de log:
 ```
 
 Ruim dat met de hand op: open Paperless → *Tags* → `office-<prefix>` → alles
-selecteren → verwijderen, of `DELETE /api/documents/?id__in=<ids>` met de
-API-token. Die tag is uniek per gebruiker en wordt niet hergebruikt zolang de
-prefix (8 tekens van het user-id) niet opnieuw voorkomt.
+selecteren → verwijderen. Via de API kan het ook in één keer:
+
+```bash
+curl -s -X POST "$PAPERLESS_URL/api/documents/bulk_edit/" \
+  -H "Authorization: Token $PAPERLESS_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"documents": [<ids>], "method": "delete", "parameters": {}}'
+```
+
+Die tag is uniek per gebruiker en wordt niet hergebruikt zolang de prefix
+(8 tekens van het user-id) niet opnieuw voorkomt.
 
 ## Lokaal ontwikkelen
 
