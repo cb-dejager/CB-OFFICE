@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { ocrViaPaperless } from '@/lib/paperless';
+import { recognizeArchivedPage } from '@/lib/archive';
 import { allowCall } from '@/lib/limits';
 
 export const dynamic = 'force-dynamic';
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   const pages: { text: string; documentId: number | null }[] = [];
   for (const file of files) {
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await ocrViaPaperless(user.id, { name: file.name || 'scan.jpg', type: file.type, buffer });
+    const result = await recognizeArchivedPage(user.id, { name: file.name || 'scan.jpg', type: file.type, buffer });
     if (!result.ok) {
       const status = result.reason === 'unconfigured' ? 503 : result.reason === 'timeout' ? 504 : 502;
       return NextResponse.json({ error: 'Herkenning via Paperless is niet gelukt', reason: result.reason }, { status });

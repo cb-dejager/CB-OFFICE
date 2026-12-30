@@ -121,6 +121,34 @@ export const inboxes = pgTable(
   ],
 );
 
+// Eén rij per (gebruiker, bestandsinhoud): een retry na een gateway-timeout mag
+// geen tweede document in het persoonlijke archief zetten. Binnen het venster in
+// src/lib/archive-uploads.ts hergebruiken we het resultaat van de eerste poging.
+export const archiveUploads = pgTable(
+  'archive_uploads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    checksum: varchar('checksum', { length: 64 }).notNull(),
+    status: varchar('status', { length: 12 })
+      .$type<'pending' | 'done' | 'failed'>()
+      .notNull()
+      .default('pending'),
+    // Paperless-taak (UUID) en het document dat er uiteindelijk uit volgt.
+    taskId: varchar('task_id', { length: 64 }),
+    documentId: integer('document_id'),
+    error: varchar('error', { length: 120 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('archive_uploads_user_checksum_unique').on(t.userId, t.checksum),
+    index('archive_uploads_created_idx').on(t.createdAt),
+  ],
+);
+
 // Challenges live in PostgreSQL rather than a client cookie: every ceremony is
 // single-use, expires quickly and remains valid across Dokploy replicas.
 export const webauthnChallenges = pgTable(
