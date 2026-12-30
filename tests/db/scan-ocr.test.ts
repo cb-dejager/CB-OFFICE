@@ -2,7 +2,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { pool } from '@/db';
 import { recognizeScanPages } from '@/lib/scan-ocr';
 import { createUser, prepareTestDatabase, truncateAll, withEnv } from './support';
-import { resetFakePaperless, startFakePaperless, type FakePaperless } from './fake-paperless';
+import {
+  FAKE_TEMP_TAG_ID,
+  FAKE_USER_TAG_ID,
+  resetFakePaperless,
+  startFakePaperless,
+  type FakePaperless,
+} from './fake-paperless';
+import { listArchive } from '@/lib/paperless';
 
 let fake: FakePaperless;
 
@@ -81,15 +88,32 @@ describe('recognizing scan pages', () => {
     expect(fake.state.uploads).toBe(1);
   }, 30000);
 
-  it('archives a repeated page once and reports it as deduped', async () => {
+  it('marks the uploaded pages as temporary so they never land in the archive', async () => {
     const user = await createUser();
     await withEnv(env(), async () => {
-      const same = page(1);
-      const result = await recognizeScanPages(user.id, [same, same], { concurrency: 1 });
+      const result = await recognizeScanPages(user.id, [page(1), page(2)], { concurrency: 1 });
       expect(result.failed).toEqual([]);
-      expect(result.pages[0]).toMatchObject({ ok: true, deduped: false, documentId: 1001 });
-      expect(result.pages[1]).toMatchObject({ ok: true, deduped: true, documentId: 1001 });
+      expect(result.pages.map((p) => (p.ok ? p.text : null))).toEqual(['pagina 1', 'pagina 2']);
+      const archived = await listArchive('', 1, FAKE_USER_TAG_ID);
+      expect(archived).toMatchObject({ configured: true, ok: true, total: 0, results: [] });
     });
-    expect(fake.state.uploads).toBe(1);
+    // De pagina's zijn voor de herkenning geüpload, maar met de tijdelijke tag
+    // erbij: het archief laat ze dus niet zien tot de gebruiker ze bewaart (#81).
+    expect(fake.state.uploadTags).toEqual([
+      [FAKE_USER_TAG_ID, FAKE_TEMP_TAG_ID],
+      [FAKE_USER_TAG_ID, FAKE_TEMP_TAG_ID],
+    ]);
+  }, 30000);
+
+  it('removes a page again when its text cannot be read', async () => {
+    const user = await createUser();
+    // OCR lukt, maar het document heeft geen tekst: dan blijft er niets achter.
+    fake.state.emptyText = true;
+    await withEnv(env(), async () => {
+      const result = await recognizeScanPages(user.id, [page(1)], { concurrency: 1 });
+      expect(result.pages[0]).toEqual({ page: 1, ok: false, reason: 'paperless-empty-content' });
+    });
+    expect(fake.state.deleted).toEqual([1001]);
+    expect(fake.state.documents.size).toBe(0);
   }, 30000);
 });

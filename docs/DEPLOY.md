@@ -199,11 +199,23 @@ bewaren we niet langer dan nodig.
   pagina's herkent hij lokaal met tesseract. Valt *alles* weg (geen config,
   timeout, OCR-fout), dan valt de scanner volledig terug op lokale tesseract — de
   gebruiker merkt daar niets van, behalve dat herkenning dan lokaal/trager is.
-- **Let op:** scans die via deze route verwerkt worden, worden blijvend
-  opgeslagen in het persoonlijke Paperless-archief van de gebruiker
-  (inclusief de gegenereerde tekst). Dat is bewust — het archief is de
-  dossieropslag. Wil je OCR zonder opslag, zeg het dan; dan komt er een
-  aparte throwaway-consumer voor.
+- **Scannen is tijdelijk, bewaren is een keuze.** Een pagina die voor de
+  herkenning naar Paperless gaat, krijgt naast de persoonlijke tag de tag
+  `office-scan-tijdelijk`. Documenten met die tag worden **niet** in
+  `/archief` getoond en verdwijnen automatisch: `DELETE ?taskId=…` zodra de
+  gebruiker de tekst meeneemt of op *Verwijder nu* klikt, en anders via de
+  opruimtaak (`purgeExpiredScans`) na het kwartier. Kiest de gebruiker
+  *Bewaar in archief*, dan haalt `PATCH ?taskId=… {keep:true}` alleen die
+  tijdelijke tag eraf en blijft het document staan — opnieuw uploaden zou de
+  OCR onnodig laten herdraaien.
+- De herkende tekst staat in de `scan_tasks`-rij en verdwijnt met de rij mee
+  (uiterlijk een kwartier). Wat de gebruiker niet bewaart, bewaren wij niet.
+- De opruimtaak verwijdert alleen documenten die de persoonlijke tag van de
+  gebruiker dragen; een verkeerd of geraden document-id raakt dus nooit een
+  ander archief. Lukt verwijderen niet (Paperless even weg), dan blijft de rij
+  staan voor de volgende ronde — na 24 uur geeft de opruiming het op, zodat de
+  tabel niet volloopt. Documenten die dan alsnog achterblijven zijn met de tag
+  `office-scan-tijdelijk` in de Paperless-UI te vinden en te wissen.
 - Zet op de Paperless-server `PAPERLESS_OCR_LANGUAGE=nld+deu` (standaard is
   alleen Engels) — anders herkent OCRmyPDF Nederlandse/Duitse regels slecht.
 - `/api/scan/recognize` is per gebruiker begrensd (`scan` in
@@ -275,8 +287,9 @@ docker compose -f compose.standalone.yml up -d office
   publiek bereikbaar ⇒ eigen reverse proxy + domein + TLS.
 - `PAPERLESS_OCR_LANGUAGE=nld+deu` staat standaard aan (NL- en DE-brieven);
   slechte OCR? Controleer de logs van de `paperless`-service (tesseract-taaldata).
-- **Let op:** elke herkende scan-pagina wordt in Paperless gearchiveerd en
-  blijft daar permanent staan.
+- **Let op:** elke herkende scan-pagina komt kort in Paperless te staan met de
+  tag `office-scan-tijdelijk` en wordt daarna verwijderd, tenzij de klant in de
+  scanner *Bewaar in archief* kiest (zie *Tekstherkenning (scanner)*).
 - Office-DB en Paperless-DB zijn aparte volumes; back-ups = `pg_dump` van beide (zie *Back-ups, herstel en terugdraaien*)
   plus `paperless_media` (de gearchiveerde documenten).
 - Web/checkout blijft `OFFICE_CHECKOUT=preview` totdat je `live` + Stripe-keys zet.

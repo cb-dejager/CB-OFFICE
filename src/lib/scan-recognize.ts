@@ -10,7 +10,12 @@
 import type { ScanPage } from './scan-pages';
 import { recognizePages, type Recognition } from './scan-output';
 
-type ServerPages = { text?: string; pages?: { text: string }[] };
+type ServerPages = {
+  text?: string;
+  pages?: { text: string }[];
+  taskId?: string;
+  temporary?: boolean;
+};
 
 const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 190_000;
@@ -20,6 +25,9 @@ const POLL_TIMEOUT_MS = 190_000;
  * serverspoor niet lukt (401/403/404/503, netwerk, of te lang bezig) — de aanroeper
  * valt dan terug op lokale herkenning. Een taak die deels slaagde komt hier wél
  * terug: pagina's zonder tekst worden verderop lokaal herkend.
+ *
+ * De pagina's staan op de server alleen tijdelijk (zie `archive` in het resultaat):
+ * de gebruiker kiest daarna of ze in het archief blijven.
  */
 async function recognizeOnServer(
   form: FormData,
@@ -45,7 +53,7 @@ async function recognizeOnServer(
     }
     if (!poll.ok) return null;
     const data = (await poll.json()) as { status?: string; reason?: string } & ServerPages;
-    if (data.status === 'done') return data;
+    if (data.status === 'done') return { ...data, taskId: started.taskId };
     if (data.status === 'failed') return null;
     return null;
   }
@@ -56,6 +64,7 @@ export async function recognizePagesSmart(
   report: (page: number, progress: number) => void,
   signal: AbortSignal,
 ): Promise<Recognition> {
+  let archive: Recognition['archive'] | undefined;
   // Split visuele pagina's (foto/bijsneden) en hergebruik paginatekst waar het mag.
   const visual: number[] = [];
   const results: (string | null)[] = pages.map(() => null);
@@ -77,6 +86,7 @@ export async function recognizePagesSmart(
     try {
       const data = await recognizeOnServer(form, signal, report);
       if (data) {
+        if (data.taskId && data.temporary !== false) archive = { taskId: data.taskId, pages: visual.length };
         if (Array.isArray(data.pages) && data.pages.length === visual.length) {
           visual.forEach((pageIndex, position) => {
             results[pageIndex] = (data.pages![position]?.text ?? '').trim() || null;
@@ -112,5 +122,5 @@ export async function recognizePagesSmart(
   report(pages.length, 100);
   const merged = results.map((text) => (text ?? '').trim()).filter(Boolean).join('\n\n').slice(0, 30000);
   const missing = results.map((text, index) => (text?.trim() ? -1 : index + 1)).filter((n) => n > 0);
-  return { text: merged, missing, perPage: results.map((text) => (text ?? '').trim()) };
+  return { text: merged, missing, perPage: results.map((text) => (text ?? '').trim()), archive };
 }

@@ -151,7 +151,9 @@ export const archiveUploads = pgTable(
 
 // Eén rij per scanaanvraag die op de achtergrond bij Paperless loopt. De status
 // staat in PostgreSQL en niet in geheugen, zodat een poll bij een andere replica
-// hetzelfde antwoord geeft. Rijen ouder dan een kwartier worden opgeruimd.
+// hetzelfde antwoord geeft. Rijen ouder dan een kwartier worden opgeruimd; de
+// bijbehorende tijdelijke Paperless-documenten gaan dan mee, tenzij de gebruiker
+// ze met `kept` in het archief heeft gezet.
 export const scanTasks = pgTable(
   'scan_tasks',
   {
@@ -166,6 +168,8 @@ export const scanTasks = pgTable(
     pageCount: integer('page_count').notNull(),
     result: jsonb('result').$type<unknown>(),
     error: varchar('error', { length: 120 }),
+    // Bewust bewaard in het archief: de tijdelijke tag is er dan af gehaald (#81).
+    kept: boolean('kept').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

@@ -8,7 +8,12 @@ import {
   rememberArchiveTask,
   reserveArchiveUpload,
 } from './archive-uploads';
-import { archiveText, uploadToArchive, waitForArchiveDocument } from './paperless';
+import {
+  archiveText,
+  deleteArchivedDocuments,
+  uploadToArchive,
+  waitForArchiveDocument,
+} from './paperless';
 
 export type ArchiveResult =
   | { ok: true; documentId: number; deduped: boolean }
@@ -99,15 +104,37 @@ export async function archiveDocument(
   return archiveDocumentId(userId, file, title);
 }
 
-/** Tekstherkenning van één scanpagina via Paperless, met dezelfde dedupe. */
+/**
+ * Tekstherkenning van één scanpagina via Paperless.
+ *
+ * Dit gebruikt bewust **niet** `archiveDocumentId`:
+ *
+ * - Geen `archive_uploads`-reservering. Die bestaat om een retry van een trage
+ *   upload geen tweede document te laten maken; de scanroute antwoordt inmiddels
+ *   met 202 vóór er iets geüpload is (#82), dus die retry is er niet meer. Zonder
+ *   reservering kan een scanrij ook nooit per ongeluk het archiefdocument van een
+ *   gewone upload kapen.
+ * - Het document is **tijdelijk**: het krijgt de tag `office-scan-tijdelijk` en
+ *   verdwijnt weer. Blijft het liggen, dan ruimt `purgeExpiredScans` het op; kiest
+ *   de gebruiker "bewaar in archief", dan haalt `keepArchivedDocuments` alleen de
+ *   tag eraf (#81).
+ *
+ * Lukt het lezen van de tekst niet, dan halen we het zojuist gemaakte document
+ * meteen weg: er is dan geen rij die het later voor ons terugvindt.
+ */
 export async function recognizeArchivedPage(
   userId: string,
   file: { name: string; type: string; buffer: Buffer },
-): Promise<{ ok: true; text: string; documentId: number; deduped: boolean } | { ok: false; reason: string }> {
-  const archived = await archiveDocumentId(userId, file);
-  if (!archived.ok) return archived;
-  const content = await archiveText(userId, archived.documentId);
-  if (!content.ok) return content;
-  if (!content.text) return { ok: false, reason: 'paperless-empty-content' };
-  return { ok: true, text: content.text, documentId: archived.documentId, deduped: archived.deduped };
+): Promise<{ ok: true; text: string; documentId: number } | { ok: false; reason: string }> {
+  const uploaded = await uploadToArchive(userId, file, undefined, { temporary: true });
+  if (!uploaded.ok) return uploaded;
+  const completed = await waitForArchiveDocument(userId, uploaded.taskId);
+  if (!completed.ok) return completed;
+
+  const content = await archiveText(userId, completed.documentId);
+  if (!content.ok || !content.text) {
+    await deleteArchivedDocuments(userId, [completed.documentId]);
+    return content.ok ? { ok: false, reason: 'paperless-empty-content' } : content;
+  }
+  return { ok: true, text: content.text, documentId: completed.documentId };
 }
