@@ -239,8 +239,9 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
     void run(
       'recognize',
       async (signal) => {
-        const { recognizePages } = await import('@/lib/scan-output');
-        return recognizePages(
+        // Paperless-OCR op de ICT-server als primair spoor; tesseract lokaal als fallback.
+        const { recognizePagesSmart } = await import('@/lib/scan-recognize');
+        return recognizePagesSmart(
           pages,
           (page, percent) => {
             if (!signal.aborted) setProgress({ page, percent });

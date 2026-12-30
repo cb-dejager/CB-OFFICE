@@ -1,0 +1,75 @@
+'use client';
+
+// Tekstherkenning met twee sporen:
+//   1. Pagina's met een tekstlaag (originele PDF) → direct hergebruiken, gratis en foutloos.
+//   2. Foto/scanpagina's → POST /api/scan/recognize (Paperless-OCR op jullie ICT).
+//      Faalt dat (geen Paperless, timeout, offline) → lokale tesseract via recognizePages.
+// Demo-accounts (server 403) vallen automatisch terug op tesseract.
+
+import type { ScanPage } from './scan-pages';
+import { recognizePages, type Recognition } from './scan-output';
+
+export async function recognizePagesSmart(
+  pages: ScanPage[],
+  report: (page: number, progress: number) => void,
+  signal: AbortSignal,
+): Promise<Recognition> {
+  // Split visuele pagina's (foto/bijsneden) en hergebruik paginatekst waar het mag.
+  const visual: number[] = [];
+  const results: (string | null)[] = pages.map(() => null);
+  pages.forEach((page, index) => {
+    if (page.crop) visual.push(index);
+    else if (page.sourceText) results[index] = page.sourceText;
+    else visual.push(index);
+  });
+
+  if (visual.length > 0) {
+    const form = new FormData();
+    visual.forEach((pageIndex, position) => {
+      const blob = pages[pageIndex].image;
+      const type = blob.type || 'image/jpeg';
+      const ext = type.includes('png') ? 'png' : type.includes('tiff') ? 'tiff' : 'jpg';
+      form.append('files', new File([blob], `scan-${position + 1}.${ext}`, { type }));
+    });
+    report(1, 10);
+    try {
+      const res = await fetch('/api/scan/recognize', { method: 'POST', body: form, signal });
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string; pages?: { text: string }[] };
+        if (Array.isArray(data.pages) && data.pages.length === visual.length) {
+          visual.forEach((pageIndex, position) => {
+            results[pageIndex] = (data.pages![position]?.text ?? '').trim() || null;
+          });
+        } else if (typeof data.text === 'string' && data.text.trim()) {
+          // Gedeelde OCR-tekst zonder pagina-splitsing: wijs alles toe aan het eerste visuele page.
+          visual.forEach((pageIndex, position) => {
+            results[pageIndex] = position === 0 ? data.text!.trim() : '';
+          });
+        }
+      }
+      report(pages.length, 90);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error;
+      // Serverspoor faalde — lokale herkenning hieronder.
+    }
+  }
+
+  // Lokale fallback voor alles wat (nog) geen tekst heeft.
+  const missingIndexes = results.map((text, index) => (text === null ? index : -1)).filter((i) => i >= 0);
+  if (missingIndexes.length > 0) {
+    const subset = missingIndexes.map((i) => pages[i]);
+    const base = pages.length - missingIndexes.length;
+    const recognized = await recognizePages(subset, (page, percent) => {
+      report(base + page, Math.min(99, percent));
+    }, signal);
+    missingIndexes.forEach((pageIndex, position) => {
+      results[pageIndex] = (recognized.perPage[position] ?? '').trim() || null;
+    });
+    report(pages.length, 100);
+  }
+
+  report(pages.length, 100);
+  const merged = results.map((text) => (text ?? '').trim()).filter(Boolean).join('\n\n').slice(0, 30000);
+  const missing = results.map((text, index) => (text?.trim() ? -1 : index + 1)).filter((n) => n > 0);
+  return { text: merged, missing, perPage: results.map((text) => (text ?? '').trim()) };
+}

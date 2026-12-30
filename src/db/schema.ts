@@ -56,6 +56,71 @@ export const passkeys = pgTable(
   (t) => [index('passkeys_user_idx').on(t.userId)],
 );
 
+// Elke gebruiker ziet uitsluitend zijn/haar eigen archief. De koppeling met
+// Paperless loopt via één herkenbare tag per gebruiker; alle queries en
+// uploads van Office filteren/zetten die tag server-side.
+export const paperlessTags = pgTable(
+  'paperless_tags',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id').notNull(),
+    tagName: varchar('tag_name', { length: 255 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('paperless_tags_user_unique').on(t.userId), uniqueIndex('paperless_tags_tagid_unique').on(t.tagId)],
+);
+
+// Per-user Braini-geheugen: voorkeuren die de AI-brief meegeeft (afzender,
+// toon, afsluiting en vrije context). Nooit gedeeld en nooit in de bron-tekst.
+export const brainiMemory = pgTable(
+  'braini_memory',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    senderName: varchar('sender_name', { length: 255 }),
+    signature: varchar('signature', { length: 160 }),
+    tone: varchar('tone', { length: 12 }).$type<'formal' | 'friendly'>().notNull().default('formal'),
+    about: text('about'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('braini_memory_user_unique').on(t.userId)],
+);
+
+// Eén gepersonaliseerde klant-inbox (max 6 tekens) per Stripe-abonnement.
+// De handle wordt pas gekozen als het abonnement actief is; Stalwart maakt
+// de mailbox aan op het moment dat de klant de handle indient.
+export const inboxes = pgTable(
+  'inboxes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    handle: varchar('handle', { length: 6 }),
+    domain: varchar('domain', { length: 255 }),
+    stalwartId: integer('stalwart_id'),
+    stripeCustomerId: varchar('stripe_customer_id', { length: 255 }),
+    stripeSubscriptionId: varchar('stripe_subscription_id', { length: 255 }),
+    status: varchar('status', { length: 20 })
+      .$type<'pending' | 'active' | 'suspended'>()
+      .notNull()
+      .default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('inboxes_user_unique').on(t.userId),
+    uniqueIndex('inboxes_handle_unique').on(t.handle),
+    index('inboxes_subscription_idx').on(t.stripeSubscriptionId),
+  ],
+);
+
 // Challenges live in PostgreSQL rather than a client cookie: every ceremony is
 // single-use, expires quickly and remains valid across Dokploy replicas.
 export const webauthnChallenges = pgTable(

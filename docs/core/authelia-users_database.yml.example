@@ -1,0 +1,21 @@
+# Authelia users_database.yml — VOORBEELD. Plak als /opt/collabrains/authelia/users_database.yml (chmod 600).
+# Hash berekenen op de host:
+#   docker run --rm authelia/authelia:4.38 authelia crypto hash generate argon2 --password 'GEHEIM'
+# Groepen komen terug als groups/claims; apps kunnen daar RBAC op doen.
+
+users:
+  printruimte:
+    displayname: "Printruimte"
+    password: "$argon2id$v=19$m=65536,t=3,p=4$PLAK_HIER_DE_HASH"
+    email: printruimte@example.com
+    groups:
+      - printroom
+
+  beheer:
+    displayname: "Beheerder"
+    password: "$argon2id$v=19$m=65536,t=3,p=4$PLAK_HIER_DE_HASH"
+    email: beheer@example.com
+    groups:
+      - mail
+      - printroom
+      - admins

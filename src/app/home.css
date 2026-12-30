@@ -55,23 +55,67 @@
   pointer-events: auto;
   animation: appear-up 0.52s var(--cb-ease) backwards;
 }
-.post-route {
+.trust-bar {
   display: inline-flex;
-  width: max-content;
-  gap: 9px;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 8px 15px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: #e7e4f5;
-  line-height: 1.45;
-  font-weight: 650;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  font-size: 12.5px;
+  color: #b9b6cd;
+  line-height: 1.4;
+  font-weight: 575;
   background: linear-gradient(115deg, #b8b4ff14, #c2bdff08);
   border: 1px solid #d7cdff2b;
+  backdrop-filter: blur(6px);
 }
-.post-route svg {
-  color: #b7aacd;
-  margin: 0 3px;
+.trust-carriers {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.trust-carriers img {
+  width: 28px;
+  height: auto;
+}
+.trust-carriers .trust-dp {
+  width: 92px;
+  border-radius: 3px;
+}
+.trust-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e7e4f5;
+  text-transform: none;
+}
+.trust-partner {
+  font-size: 11.5px;
+  color: #9691b0;
+}
+.trust-divider {
+  width: 1px;
+  height: 20px;
+  background: #d5d2fc2b;
+}
+.trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.trust-item svg {
+  color: #b095ff;
+  flex: none;
+}
+.trust-rating b {
+  color: #fcfaff;
+}
+.trust-rating svg {
+  color: #ffd365;
 }
 .hero-copy h1 {
   font-size: clamp(54px, min(5.46vw, 9.35vh), 83px);
@@ -212,52 +256,6 @@
   color: #b095ff;
   stroke-width: 2.25;
 }
-.post-carriers,
-.post-carrier-list,
-.post-reviews {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.post-carriers {
-  gap: 14px 24px;
-  margin-top: clamp(25px, 3.6vh, 46px);
-  animation-delay: 0.18s;
-}
-.post-carrier-list {
-  gap: 12px 17px;
-  font-size: 13px;
-  color: #b4b2c8;
-  font-weight: 620;
-}
-.post-carrier-list i {
-  display: block;
-  width: 1px;
-  height: 21px;
-  background-color: #d5d2fc2b;
-}
-.post-carrier-list img {
-  width: 39px;
-  height: auto;
-}
-.post-carrier-list .german-post {
-  width: 122px;
-  border-radius: 3px;
-}
-.post-carrier-list:hover {
-  color: #fff;
-}
-.post-reviews {
-  gap: 6px;
-  font-size: 13px;
-  color: #b4b2c8;
-}
-.post-reviews svg {
-  color: #ffd365;
-}
-.post-reviews b {
-  color: #fcfaff;
-}
 .hero-visual {
   position: absolute;
   width: min(53.5%, calc(var(--stage) * 1.04));
@@ -329,21 +327,19 @@
     font-size: 15px;
     padding-inline: 24px;
   }
-  .post-route {
-    padding: 6px 13px;
-    font-size: 12px;
+  .trust-bar {
+    padding: 6px 11px;
+    font-size: 11px;
+    gap: 6px 9px;
+  }
+  .trust-carriers .trust-dp {
+    width: 76px;
+  }
+  .trust-divider {
+    display: none;
   }
   .assurances {
     margin-top: 15px;
-  }
-  .post-carriers {
-    margin-top: 23px;
-  }
-  .post-carrier-list img:not(.german-post) {
-    width: 34px;
-  }
-  .post-carrier-list .german-post {
-    width: 114px;
   }
   .explore-cue {
     margin: 7px auto 13px;
@@ -375,9 +371,6 @@
     font-size: 14.5px;
     min-height: 49px;
   }
-  .post-carrier-list {
-    gap: 12px;
-  }
 }
 @media (min-width: 761px) and (max-width: 940px) {
   .first-scene {
@@ -405,19 +398,13 @@
     gap: 13px;
     flex-wrap: wrap;
   }
-  .post-route {
-    font-size: 12px;
-    padding: 6px 12px;
+  .trust-bar {
+    font-size: 11px;
+    padding: 6px 11px;
+    gap: 5px 9px;
   }
-  .post-carrier-list {
-    font-size: 12px;
-    gap: 12px;
-  }
-  .post-carrier-list img:not(.german-post) {
-    width: 34px;
-  }
-  .post-carrier-list .german-post {
-    width: 105px;
+  .trust-carriers .trust-dp {
+    width: 78px;
   }
 }
 @media (max-width: 760px) {
@@ -445,13 +432,12 @@
     margin: 17px 0 clamp(22px, 5.4vw, 29px);
     line-height: 1.08;
   }
-  .post-route {
-    padding: 6px 12px;
-    font-size: 11.5px;
-    gap: 7px;
-  }
-  .post-route svg {
-    margin-inline: 1px;
+  .trust-bar {
+    padding: 7px 12px;
+    font-size: 11px;
+    gap: 6px 10px;
+    justify-content: center;
+    margin-inline: auto;
   }
   .hero-copy > p {
     font-size: clamp(14px, 3.82vw, 16.5px);
@@ -482,21 +468,6 @@
   }
   .assurances svg {
     width: 14px;
-  }
-  .post-carriers {
-    justify-content: center;
-    margin-top: 17px;
-  }
-  .post-carrier-list {
-    font-size: 11.5px;
-    gap: 8px 13px;
-    justify-content: center;
-  }
-  .post-carrier-list img:not(.german-post) {
-    width: 30px;
-  }
-  .post-carrier-list .german-post {
-    width: 98px;
   }
   .hero-visual {
     position: relative;
@@ -534,6 +505,85 @@
   }
   .hero-actions .sky-button svg {
     width: 15px;
+  }
+}
+
+/* Live numbers strip directly below the hero. */
+.stats-strip {
+  position: relative;
+  background: linear-gradient(180deg, #0d0d20 0%, var(--night) 100%);
+  border-bottom: 1px solid #d5d2fc1c;
+}
+.stats-strip .site-width {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(18px, 3vw, 44px);
+  padding-block: clamp(17px, 2.4vh, 28px);
+}
+.stats-eyebrow {
+  flex: none;
+  max-width: 88px;
+  font-size: 10.5px;
+  font-weight: 760;
+  letter-spacing: 0.14em;
+  line-height: 1.55;
+  text-transform: uppercase;
+  color: #7f7a9c;
+}
+.stats-cells {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(16px, 2.3vw, 38px);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.stat + .stat {
+  border-left: 1px solid #d5d2fc1a;
+  padding-left: clamp(16px, 2.3vw, 38px);
+}
+.stat > svg {
+  color: #b095ff;
+  flex: none;
+}
+.stat-text b {
+  display: block;
+  font-size: clamp(20px, 2.5vw, 30px);
+  font-weight: 820;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  color: #fcfaff;
+  font-variant-numeric: tabular-nums;
+}
+.stat-text span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 560;
+  color: #a6a3bd;
+}
+@media (max-width: 760px) {
+  .stats-strip .site-width {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .stats-eyebrow {
+    max-width: none;
+  }
+  .stats-cells {
+    justify-content: flex-start;
+    gap: 12px 22px;
+  }
+  .stat + .stat {
+    border-left: 0;
+    padding-left: 0;
   }
 }
 

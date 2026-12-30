@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { requestLanguage } from '@/lib/seo';
 import { getCurrentUser } from '@/lib/auth';
 import { checkoutMode, mailConfigured } from '@/lib/configuration';
+import { aiEnabled } from '@/lib/ai';
 import { OfficeProvider } from '@/components/OfficeProvider';
 import { BrainiHost } from '@/components/Braini';
 import { businessContact } from '@/lib/office-contact';
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           user={user}
           locale={locale}
           checkout={checkoutMode(user?.demo)}
-          ai={!!process.env.OPENAI_API_KEY && !!user && !user.demo}
+          ai={aiEnabled() && !!user && !user.demo}
           mail={mailConfigured() && !!user && !user.demo}
         >
           <BrainiHost contact={businessContact()}>{children}</BrainiHost>

@@ -1,4 +1,5 @@
 import type { Mode } from './post';
+import { aiConfig, sharedServices } from './ai';
 
 // Server-only. Only the small public mode value and read-only booleans go to clients.
 export function officeOrigin() {
@@ -37,6 +38,7 @@ export function providerFlags() {
     !!process.env.ADMIN_PASSWORD_HASH ||
     (desired !== 'live' && !!process.env.PREVIEW_ADMIN_HASH);
   const checkoutKey = /^(?:s|r)k_(test|live)_.+/.exec(key)?.[1];
+  const ai = aiConfig();
   return {
     requested: desired === 'preview' || desired === 'test' || desired === 'live' ? desired : 'invalid',
     url: officeOrigin(),
@@ -45,7 +47,10 @@ export function providerFlags() {
     webhook: /^whsec_\S+$/.test(process.env.STRIPE_WEBHOOK_SECRET?.trim() || ''),
     admin,
     mail: mailConfigured(),
-    ai: !!process.env.OPENAI_API_KEY?.trim(),
+    ai: ai.enabled,
+    aiProvider: ai.provider,
+    aiModel: ai.model || null,
+    shared: sharedServices(),
     scheduler: (process.env.CRON_SECRET?.length || 0) >= 24,
   } as const;
 }

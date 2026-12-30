@@ -1,0 +1,152 @@
+# CollaBrains — collabrains-core als RAW Dokploy Compose
+#
+# Plak deze file 1:1 in een Dokploy Compose-service met sourceType "raw"
+# (Project → collabrains-core → Create Service → Compose → Raw/Editor).
+# Dokploy schrijft de YAML weg als docker-compose.yml en draait hem met de
+# variabelen uit het Environment-tabblad van die Compose-service (--env-file).
+#
+# BELANGRIJK: raw compose heeft GEEN repo-checkout en GEEN build-context.
+# Daarom staan hier uitsluitend publieke images en host-mounts. De Office-app
+# zelf hoort niet in dit bestand — die blijft een repo-Compose-app in
+# collabrains-office (Dokploy bouwt daar de Dockerfile uit de repo).
+#
+# Stappen (zie docs/core/README.md voor de volledige versie):
+#   1. Maak de host-paden:  sudo mkdir -p /opt/collabrains/{authelia,stalwart} && sudo chown -R 1000:1000 /opt/collabrains
+#   2. Authelia-config neerzetten (configuration.yml + users_database.yml) conform docs/core/*.example
+#   3. Stalwart-config neerzetten op /opt/collabrains/stalwart (zie README — geen verzonnen sleutels)
+#   4. Plak dit bestand in Dokploy → Environment-tabblad invullen (zie .env-voorbeeldwaarden hieronder)
+#   5. Deploy; daarna Office koppelen zoals in docs/DEPLOY.md (APP-env DATABASE_URL etc.)
+#
+# Poorten komen van de host; conflicteert 5432 met iets anders? Zet OFFICE_DB_PORT=5442
+# in het Environment-tabblad. Voor inkomende mail moet de host poort 25/465/587
+# publiceren en SPF/DKIM/DMARC op het maildomein staan (zie README).
+
+name: collabrains-core
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-db: &db
+  restart: unless-stopped
+  logging: *logging
+  networks:
+    - core-net
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 10s
+
+services:
+  # ── postgres-office: database van CB-OFFICE (collabrains-office project) ──
+  postgres-office:
+    image: postgres:17-alpine
+    <<: *db
+    environment:
+      POSTGRES_DB: ${POSTGRES_OFFICE_DB:-office}
+      POSTGRES_USER: ${POSTGRES_OFFICE_USER:-office}
+      POSTGRES_PASSWORD: ${POSTGRES_OFFICE_PASSWORD:?Zet POSTGRES_OFFICE_PASSWORD in het Environment-tabblad}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - office_pg:/var/lib/postgresql/data
+    ports:
+      # Office (ander project, mogelijk andere host) bereikt dit via NetBird-IP + deze poort.
+      - "${OFFICE_DB_PORT:-5432}:5432"
+
+  # ── postgres-paperless: database van Paperless-ngx (collabrains-infra) ──
+  postgres-paperless:
+    image: postgres:17-alpine
+    <<: *db
+    environment:
+      POSTGRES_DB: ${POSTGRES_PAPERLESS_DB:-paperless}
+      POSTGRES_USER: ${POSTGRES_PAPERLESS_USER:-paperless}
+      POSTGRES_PASSWORD: ${POSTGRES_PAPERLESS_PASSWORD:?Zet POSTGRES_PAPERLESS_PASSWORD in het Environment-tabblad}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - paperless_pg:/var/lib/postgresql/data
+    ports:
+      - "${PAPERLESS_DB_PORT:-5433}:5432"
+
+  # ── postgres-stalwart: database van Stalwart (mail) ──
+  postgres-stalwart:
+    image: postgres:17-alpine
+    <<: *db
+    environment:
+      POSTGRES_DB: ${POSTGRES_STALWART_DB:-stalwart}
+      POSTGRES_USER: ${POSTGRES_STALWART_USER:-stalwart}
+      POSTGRES_PASSWORD: ${POSTGRES_STALWART_PASSWORD:?Zet POSTGRES_STALWART_PASSWORD in het Environment-tabblad}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - stalwart_pg:/var/lib/postgresql/data
+    ports:
+      # Stalwart zit in DEZE compose en gebruikt de service-naam; poort alleen voor tooling (pg_dump/migraties).
+      - "${STALWART_DB_PORT:-5434}:5432"
+
+  # ── Authelia: forward-auth + OIDC voor de omliggende diensten (NIET Office) ──
+  # Config: /opt/collabrains/authelia/configuration.yml (zie configuration.yml.example)
+  # Users:   /opt/collabrains/authelia/users_database.yml (zie users_database.yml.example)
+  authelia:
+    image: authelia/authelia:4.38 # pin bij deploy op een geverifieerde patch-tag
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - /opt/collabrains/authelia:/config
+    environment:
+      TZ: ${TZ:-Europe/Amsterdam}
+    ports:
+      # Intern bereikbaar voor oauth2-proxy/forward-auth op dezelfde host (127.0.0.1).
+      # Publieke webtoegang loopt via Traefik/Domeinen in Dokploy (geen losse 443 hier).
+      - "${AUTHELIA_PORT:-9091}:9091"
+    networks:
+      - core-net
+    healthcheck:
+      # Authelia ≥4.38 heeft /api/health; bij oudere tags deze healthcheck verwijderen.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9091/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── Stalwart: mailserver (klant-inboxen ≤6 tekens + printruimte-inbox) ──
+  # Config/gegevens: /opt/collabrains/stalwart (>= config.json conform Stalwart-documentatie)
+  # NIET verzinnen: zet de config op de host met de officiële Stalwart-init (zie README).
+  stalwart:
+    image: stalwartlabs/stalwart:latest # pin bij deploy op een geverifieerde tag
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *logging
+    volumes:
+      - /opt/collabrains/stalwart:/opt/stalwart-mail/etc
+    environment:
+      TZ: ${TZ:-Europe/Amsterdam}
+      # Geen DB-wachtwoord hier: de Postgres-URL (met wachtwoord) staat in het
+      # Stalwart-configbestand op de host (/opt/collabrains/stalwart), chmod 600.
+    ports:
+      # Inkomende mail moet publiek (+ MX-record). Pas aan als de host een andere indeling heeft.
+      - "${STALWART_SMTP_PORT:-25}:25"          # SMTP (MX)
+      - "${STALWART_SUBMISSION_PORT:-465}:465"  # Submission over TLS
+      - "${STALWART_SUBMISSION_STARTTLS_PORT:-587}:587" # Submission (STARTTLS)
+      - "${STALWART_IMAPS_PORT:-993}:993"       # IMAPS (webmail/klanten)
+      - "${STALWART_ADMIN_PORT:-8080}:8080"     # Admin/JMAP (intern; via NetBird of localhost, NIET publiek)
+    networks:
+      - core-net
+    depends_on:
+      postgres-stalwart:
+        condition: service_healthy
+
+networks:
+  core-net:
+    driver: bridge
+    name: collabrains-core-net
+
+volumes:
+  office_pg:
+    name: collabrains-core-office-pg
+  paperless_pg:
+    name: collabrains-core-paperless-pg
+  stalwart_pg:
+    name: collabrains-core-stalwart-pg

@@ -5,16 +5,20 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   ArrowDown,
-  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
   Check,
+  KeyRound,
+  LayoutTemplate,
   Plus,
+  Scale,
   ScanLine,
   Send,
+  ShieldCheck,
   Star,
+  Tag,
 } from 'lucide-react';
-import { BrandFooter, BrandHeader, Flag } from './BrandHeader';
+import { BrandFooter, BrandHeader } from './BrandHeader';
 import { AskBraini } from './Braini';
 import { StartLetter } from './StartLetter';
 import { GlobeStage } from './GlobeStage';
@@ -38,10 +42,46 @@ function Intro({ proof, partner }: IntroProps) {
       <section className="site-width first-scene" aria-labelledby="headline">
         <div className="hero-stage">
           <div className="hero-copy">
-            <div className="post-route">
-              <Flag country={de ? 'de' : 'nl'} /> {t('Nederland', 'Deutschland')}
-              <ArrowLeftRight size={15} strokeWidth={1.8} />
-              <Flag country={de ? 'nl' : 'de'} /> {t('Duitsland', 'Niederlande')}
+            <div className="trust-bar" role="group" aria-label={t('Waarom klanten voor ons kiezen', 'Warum Kunden uns wählen')}>
+              <span className="trust-carriers">
+                <span className="trust-label">{t('Verzending via', 'Versand mit')}</span>
+                <Image src="/brand/postnl.svg" alt="PostNL" width={34} height={34} unoptimized />
+                <Image
+                  className="trust-dp"
+                  src="/brand/deutsche-post.svg"
+                  width={104}
+                  height={23}
+                  alt="Deutsche Post"
+                  unoptimized
+                />
+                {partner && (
+                  <span className="trust-partner">
+                    {t('In samenwerking met Deutsche Post', 'In Zusammenarbeit mit der Deutschen Post')}
+                  </span>
+                )}
+              </span>
+              <span className="trust-divider" aria-hidden="true" />
+              <span className="trust-item">
+                <ShieldCheck size={15} aria-hidden="true" />
+                {t('Veilig betalen met Stripe', 'Sicher zahlen mit Stripe')}
+              </span>
+              <span className="trust-item">
+                <Scale size={15} aria-hidden="true" />
+                {t('AVG-conform', 'DSGVO-konform')}
+              </span>
+              <span className="trust-item">
+                <KeyRound size={15} aria-hidden="true" />
+                {t('Passkey-login', 'Passkey-Login')}
+              </span>
+              {proof.reviews && (
+                <span className="trust-item trust-rating">
+                  <Star size={15} fill="currentColor" aria-hidden="true" />
+                  <b>
+                    {proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5
+                  </b>
+                  {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
+                </span>
+              )}
             </div>
             <h1 id="headline" lang={de ? 'de' : 'nl'}>
               {t('Brieven sturen,', 'Briefe senden,')}
@@ -97,29 +137,6 @@ function Intro({ proof, partner }: IntroProps) {
                 <Check size={16} />
                 {t(`Vanaf € ${price} per brief`, `Ab ${price} € pro Brief`)}
               </a>
-            </div>
-            <div className="post-carriers">
-              <a href="#tarieven" className="post-carrier-list">
-                <span>{t('Verzending via', 'Versand mit')}</span>
-                <Image src="/brand/postnl.svg" alt="PostNL" width={40} height={40} unoptimized />
-                <i aria-hidden="true" />
-                {partner && <span>{t('In samenwerking met', 'In Zusammenarbeit mit')}</span>}
-                <Image
-                  className="german-post"
-                  src="/brand/deutsche-post.svg"
-                  width={124}
-                  height={27}
-                  alt="Deutsche Post"
-                  unoptimized
-                />
-              </a>
-              {proof.reviews && (
-                <span className="post-reviews">
-                  <Star size={17} fill="currentColor" />
-                  <b>{proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5</b>
-                  {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
-                </span>
-              )}
             </div>
           </div>
           <GlobeStage />
@@ -246,13 +263,84 @@ function Questions() {
   );
 }
 
-export function Landing({ proof, partner }: IntroProps) {
+function StatsStrip({
+  proof,
+  templateCount,
+}: {
+  proof: ShippingProof;
+  templateCount: number;
+}) {
+  const { t, de } = useOffice();
+  const locale = de ? 'de-DE' : 'nl-NL';
+  const price = (priceCents.standard / 100).toLocaleString(locale, { minimumFractionDigits: 2 });
+  const cells: { icon: typeof Send; value: string; label: string }[] = [];
+  if (proof.sent > 0) {
+    cells.push({
+      icon: Send,
+      value: proof.sent.toLocaleString(locale),
+      label: t('Brieven al verstuurd', 'Briefe schon versendet'),
+    });
+  }
+  if (proof.reviews) {
+    cells.push({
+      icon: Star,
+      value: `${proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5`,
+      label: `${proof.reviews.total.toLocaleString(locale)} ${t('beoordelingen', 'Bewertungen')}`,
+    });
+  }
+  cells.push({
+    icon: LayoutTemplate,
+    value: String(templateCount),
+    label: t('Kant-en-klare sjablonen', 'Fertige Vorlagen'),
+  });
+  cells.push({
+    icon: ScanLine,
+    value: '10',
+    label: t('Pagina’s per scan', 'Seiten pro Scan'),
+  });
+  if (cells.length < 3) {
+    cells.push({
+      icon: Tag,
+      value: `€ ${price}`,
+      label: t('Prijs per brief', 'Preis pro Brief'),
+    });
+  }
+  return (
+    <section
+      className="stats-strip"
+      aria-label={t('CollaBrains Office in cijfers', 'CollaBrains Office in Zahlen')}
+    >
+      <div className="site-width">
+        <span className="stats-eyebrow">
+          {t('CollaBrains Office in cijfers', 'CollaBrains Office in Zahlen')}
+        </span>
+        <div className="stats-cells">
+          {cells.map((cell) => {
+            const Icon = cell.icon;
+            return (
+              <div key={cell.value + cell.label} className="stat">
+                <Icon size={22} strokeWidth={1.9} aria-hidden="true" />
+                <span className="stat-text">
+                  <b>{cell.value}</b>
+                  <span>{cell.label}</span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Landing({ proof, partner, templateCount }: IntroProps & { templateCount: number }) {
   const { t, user } = useOffice();
   return (
     <div className="home-page">
       <BrandHeader home />
       <main>
         <Intro proof={proof} partner={partner} />
+        <StatsStrip proof={proof} templateCount={templateCount} />
         <Workflow />
         <Postage />
         <Questions />

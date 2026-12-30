@@ -6,6 +6,7 @@ import { verifyAdmin } from '@/lib/auth';
 import { transport } from '@/lib/mailer';
 import { stripeClient } from '@/lib/payments';
 import { allowCall } from '@/lib/limits';
+import { aiConfig } from '@/lib/ai';
 
 async function check(enabled: boolean, ping: () => Promise<boolean>) {
   if (!enabled) return 'missing';
@@ -28,10 +29,23 @@ async function status(probe: boolean) {
           return result.livemode === (flags.requested === 'live');
         }),
         check(flags.ai, async () => {
-          const model = encodeURIComponent(process.env.OPENAI_MODEL?.trim() || 'gpt-4o');
+          const cfg = aiConfig();
+          if (cfg.provider === 'ollama') {
+            // Ollama: model moet lokaal getrokken zijn (ollama pull <model>).
+            const res = await fetch(`${cfg.baseUrl}/models`, {
+              headers: { Authorization: `Bearer ${cfg.apiKey}` },
+              cache: 'no-store',
+              redirect: 'error',
+              signal: AbortSignal.timeout(10000),
+            });
+            if (!res.ok) return false;
+            const data = (await res.json()) as { data?: { id?: string }[] };
+            return !!data.data?.some((m) => m.id === cfg.model);
+          }
+          const model = encodeURIComponent(cfg.model || 'gpt-4o');
           if (model === '.' || model === '..') return false;
-          const res = await fetch(`https://api.openai.com/v1/models/${model}`, {
-            headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+          const res = await fetch(`${cfg.baseUrl}/models/${model}`, {
+            headers: { Authorization: `Bearer ${cfg.apiKey}` },
             cache: 'no-store',
             redirect: 'error',
             signal: AbortSignal.timeout(10000),
