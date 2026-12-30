@@ -20,7 +20,7 @@ import { recognizeArchivedPage } from './archive';
 export type ScanPageInput = { name: string; type: string; buffer: Buffer };
 
 export type PageOutcome =
-  | { page: number; ok: true; text: string; documentId: number | null; deduped: boolean }
+  | { page: number; ok: true; text: string; documentId: number | null }
   | { page: number; ok: false; reason: string };
 
 export type ScanOcrResult = {
@@ -74,7 +74,7 @@ export async function recognizeScanPages(
       try {
         const result = await recognizeArchivedPage(userId, pages[index]);
         outcomes[index] = result.ok
-          ? { page, ok: true, text: result.text, documentId: result.documentId, deduped: result.deduped }
+          ? { page, ok: true, text: result.text, documentId: result.documentId }
           : { page, ok: false, reason: result.reason };
       } catch (error) {
         // Eén kapotte pagina mag de andere niet meeslepen.

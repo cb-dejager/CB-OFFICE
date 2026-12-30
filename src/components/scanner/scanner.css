@@ -398,6 +398,37 @@
   margin-top: 16px;
   border-radius: 12px;
 }
+/* Archiefkeuze na server-herkenning: bewaren is een expliciete keuze (#81). */
+.scan-archive {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #e4dcfa;
+  border-radius: 12px;
+  background: #f7f3ff;
+}
+.scan-archive-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: #4b3670;
+}
+.scan-archive-hint svg {
+  flex: none;
+  margin-top: 2px;
+}
+.scan-archive-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.scan-archive-actions .scan-link {
+  align-self: center;
+  color: #6b5a8a;
+}
 .scan-busy,
 .camera-info {
   display: flex;

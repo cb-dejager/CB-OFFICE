@@ -85,6 +85,9 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
   const [drag, setDrag] = useState(false);
   const [progress, setProgress] = useState({ page: 1, percent: 0 });
   const [result, setResult] = useState<Recognition | null>(null);
+  const [archive, setArchive] = useState<'temporary' | 'keeping' | 'kept' | 'removed' | 'error'>(
+    'temporary',
+  );
   const [readyPdf, setReadyPdf] = useState<File | null>(null);
   const [error, fail] = useState('');
   const upload = useRef<HTMLInputElement>(null);
@@ -95,7 +98,10 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
   const count = pages.length;
   const isFull = count >= PAGE_LIMIT;
   const busy = !!task;
-  const privateNote = t('Je scans blijven op dit apparaat.', 'Deine Scans bleiben auf diesem Gerät.');
+  const privateNote = t(
+    'Je scans blijven op dit apparaat. Alleen voor tekstherkenning staan pagina’s tijdelijk op onze server; daarna gaan ze weg.',
+    'Deine Scans bleiben auf diesem Gerät. Nur zur Texterkennung liegen Seiten kurz auf unserem Server; danach werden sie gelöscht.',
+  );
   const statuses = {
     files: t('Pagina’s voorbereiden…', 'Seiten vorbereiten…'),
     edit: t('Pagina aanpassen…', 'Seite bearbeiten…'),
@@ -236,6 +242,7 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
       return;
     }
     setProgress({ page: 1, percent: 0 });
+    setArchive('temporary');
     void run(
       'recognize',
       async (signal) => {
@@ -255,6 +262,44 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
       },
     );
   }
+  /**
+   * De tekst is klaar: de pagina's staan alleen nog tijdelijk op de server. Bewaren
+   * is een expliciete keuze (#81) — zonder klik verdwijnen ze.
+   */
+  async function decideArchive(keep: boolean) {
+    const taskId = result?.archive?.taskId;
+    if (!taskId || archive === 'keeping') return;
+    setArchive('keeping');
+    try {
+      const res = await fetch(
+        `/api/scan/recognize?taskId=${encodeURIComponent(taskId)}`,
+        keep
+          ? {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ keep: true }),
+            }
+          : { method: 'DELETE' },
+      );
+      setArchive(res.ok ? (keep ? 'kept' : 'removed') : 'error');
+      if (!res.ok)
+        fail(
+          t(
+            'Dat lukte niet. Probeer het opnieuw; zonder keuze wordt de scan automatisch verwijderd.',
+            'Das hat nicht geklappt. Versuche es erneut; ohne Auswahl wird der Scan automatisch gelöscht.',
+          ),
+        );
+    } catch {
+      setArchive('error');
+      fail(
+        t(
+          'Geen verbinding. De scan wordt automatisch verwijderd.',
+          'Keine Verbindung. Der Scan wird automatisch gelöscht.',
+        ),
+      );
+    }
+  }
+
   function sendFile(file: File) {
     if (!navigator.canShare?.({ files: [file] })) {
       fail(
@@ -377,6 +422,47 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
               {t('Voeg ontbrekende tekst toe of scan opnieuw.', 'Ergänze fehlenden Text oder scanne erneut.')}
             </p>
           )}
+          {result.archive && archive !== 'removed' && (
+            <div className="scan-archive" role="group" aria-label={t('Archiefkeuze', 'Archivauswahl')}>
+              {archive === 'kept' ? (
+                <p className="scan-archive-hint">
+                  <Check size={16} />{' '}
+                  {t(
+                    'Bewaard in je persoonlijke archief.',
+                    'In deinem persönlichen Archiv gespeichert.',
+                  )}
+                </p>
+              ) : (
+                <>
+                  <p className="scan-archive-hint">
+                    <LockKeyhole size={16} />{' '}
+                    {t(
+                      'Deze pagina’s staan tijdelijk op onze server voor de tekstherkenning. Ze gaan automatisch weg, tenzij je ze bewaart.',
+                      'Diese Seiten liegen zur Texterkennung kurz auf unserem Server. Sie werden automatisch gelöscht, wenn du sie nicht speicherst.',
+                    )}
+                  </p>
+                  <div className="scan-archive-actions">
+                    <button
+                      type="button"
+                      className="cb-btn cb-btn-violet"
+                      disabled={archive === 'keeping'}
+                      onClick={() => void decideArchive(true)}
+                    >
+                      {t('Bewaar in archief', 'Im Archiv speichern')}
+                    </button>
+                    <button
+                      type="button"
+                      className="scan-link"
+                      disabled={archive === 'keeping'}
+                      onClick={() => void decideArchive(false)}
+                    >
+                      <Trash2 size={15} /> {t('Verwijder nu', 'Jetzt löschen')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <textarea
             rows={11}
             aria-label={t('Herkende tekst', 'Erkannter Text')}
@@ -391,7 +477,11 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
               type="button"
               className="cb-btn cb-btn-violet"
               disabled={!result.text.trim() || result.text.length > 30000}
-              onClick={() => onUse(result.text.trim())}
+              onClick={() => {
+                // Meenemen van de tekst is geen bewaaropdracht: de tijdelijke pagina's gaan weg.
+                if (result.archive && archive !== 'kept') void decideArchive(false);
+                onUse(result.text.trim());
+              }}
             >
               {embedded
                 ? t('Tekst gebruiken', 'Text übernehmen')

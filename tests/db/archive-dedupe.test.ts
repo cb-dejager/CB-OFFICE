@@ -9,7 +9,7 @@ import { createUser, prepareTestDatabase, truncateAll, withEnv } from './support
  * The point of the test is that a retried upload must not create a second
  * document, so the fake counts how often post_document is actually called.
  */
-type State = { uploads: number; taskStatus: 'SUCCESS' | 'FAILURE' };
+type State = { uploads: number; taskStatus: 'SUCCESS' | 'FAILURE'; tagsSent: number[][] };
 
 const TAG_ID = 5;
 
@@ -22,8 +22,13 @@ function paperless(state: State): Server {
     };
     if (req.method === 'POST' && url.pathname === '/api/documents/post_document/') {
       state.uploads += 1;
-      req.resume();
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
       req.on('end', () => {
+        // Which tags did this upload carry? The scan path must send the
+        // temporary tag as well, or its pages would land in the archive.
+        const body = Buffer.concat(chunks).toString('latin1');
+        state.tagsSent.push([...body.matchAll(/name="tags"\r\n\r\n(\d+)/g)].map((m) => Number(m[1])));
         res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end('"task-1"');
       });
@@ -63,7 +68,7 @@ let base: string;
 
 beforeAll(async () => {
   await prepareTestDatabase();
-  state = { uploads: 0, taskStatus: 'SUCCESS' };
+  state = { uploads: 0, taskStatus: 'SUCCESS', tagsSent: [] };
   server = paperless(state);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
@@ -74,6 +79,10 @@ beforeEach(truncateAll);
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await pool.end();
+});
+
+beforeEach(() => {
+  state.tagsSent = [];
 });
 
 const paperlessEnv = () => ({ PAPERLESS_URL: base, PAPERLESS_TOKEN: 'test-token' });
@@ -103,16 +112,15 @@ describe('archiving through Paperless', () => {
     expect(state.uploads).toBe(1);
   }, 30000);
 
-  it('reuses the archived text for a repeated OCR request', async () => {
+  it('recognises a scan in a temporary document instead of the archive', async () => {
     const user = await createUser();
     state.uploads = 0;
     await withEnv(paperlessEnv(), async () => {
-      const first = await recognizeArchivedPage(user.id, file);
-      const second = await recognizeArchivedPage(user.id, file);
-      expect(first).toMatchObject({ ok: true, text: 'Hallo wereld uit het archief', deduped: false });
-      expect(second).toMatchObject({ ok: true, text: 'Hallo wereld uit het archief', deduped: true });
+      const result = await recognizeArchivedPage(user.id, file);
+      expect(result).toMatchObject({ ok: true, text: 'Hallo wereld uit het archief' });
     });
-    expect(state.uploads).toBe(1);
+    // Twee tags: de persoonlijke (voor de isolatie) en de tijdelijke (#81).
+    expect(state.tagsSent).toEqual([[TAG_ID, TAG_ID]]);
   }, 30000);
 
   it('lets a failed consumption be retried as a new upload', async () => {

@@ -114,6 +114,13 @@ try {
   await click('Tekst herkennen');
   await check('.scan-reading');
   assert.match(await page.locator('.scan-reading textarea').inputValue(), /Tweede pagina.*Eerste pagina/s);
+  // Anoniem is er niets op de server herkend, dus er valt ook niets te bewaren:
+  // de archiefkeuze mag hier niet staan (#81).
+  assert.equal(
+    await page.locator('.scan-archive').count(),
+    0,
+    'Anonymous scans must not offer to keep a server copy',
+  );
   await click('Naar de Briefstudio');
   await page.waitForURL(/\/gratis\?start=scan/);
   await page.waitForFunction(() =>

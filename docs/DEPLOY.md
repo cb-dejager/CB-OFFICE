@@ -177,6 +177,15 @@ document naar Paperless (getagd met de persoonlijke tag) en leest na OCR de
 volledige tekst uit (`/api/documents/<id>/` → `content`). Foto's en
 bijsneden hoeven dus niet meer door tesseract.js in de browser.
 
+De route blokkeert daar niet meer op: `POST` zet een rij in `scan_tasks` en
+antwoordt met **202** en een `taskId`; het OCR-werk loopt daarna door via
+`after()` van Next. De client pollt `GET /api/scan/recognize?taskId=…` elke
+1,5 s (±3 minuten totaal) en herkent wat dan nog ontbreekt lokaal. Zo kan een
+scan van tien pagina's geen ingress-timeout van 60 s meer veroorzaken, en werkt
+pollen ook als de volgende aanvraag bij een andere replica binnenkomt. Taken
+worden na een kwartier opgeruimd — de rij bevat de herkende tekst, dus die
+bewaren we niet langer dan nodig.
+
 - Pagina's van een originele PDF met tekstlaag blijven direct herbruikbaar
   (geen upload, geen OCR, geen kosten).
 - Demo-accounts krijgen 403 en vallen automatisch terug op lokale tesseract.
@@ -190,11 +199,23 @@ bijsneden hoeven dus niet meer door tesseract.js in de browser.
   pagina's herkent hij lokaal met tesseract. Valt *alles* weg (geen config,
   timeout, OCR-fout), dan valt de scanner volledig terug op lokale tesseract — de
   gebruiker merkt daar niets van, behalve dat herkenning dan lokaal/trager is.
-- **Let op:** scans die via deze route verwerkt worden, worden blijvend
-  opgeslagen in het persoonlijke Paperless-archief van de gebruiker
-  (inclusief de gegenereerde tekst). Dat is bewust — het archief is de
-  dossieropslag. Wil je OCR zonder opslag, zeg het dan; dan komt er een
-  aparte throwaway-consumer voor.
+- **Scannen is tijdelijk, bewaren is een keuze.** Een pagina die voor de
+  herkenning naar Paperless gaat, krijgt naast de persoonlijke tag de tag
+  `office-scan-tijdelijk`. Documenten met die tag worden **niet** in
+  `/archief` getoond en verdwijnen automatisch: `DELETE ?taskId=…` zodra de
+  gebruiker de tekst meeneemt of op *Verwijder nu* klikt, en anders via de
+  opruimtaak (`purgeExpiredScans`) na het kwartier. Kiest de gebruiker
+  *Bewaar in archief*, dan haalt `PATCH ?taskId=… {keep:true}` alleen die
+  tijdelijke tag eraf en blijft het document staan — opnieuw uploaden zou de
+  OCR onnodig laten herdraaien.
+- De herkende tekst staat in de `scan_tasks`-rij en verdwijnt met de rij mee
+  (uiterlijk een kwartier). Wat de gebruiker niet bewaart, bewaren wij niet.
+- De opruimtaak verwijdert alleen documenten die de persoonlijke tag van de
+  gebruiker dragen; een verkeerd of geraden document-id raakt dus nooit een
+  ander archief. Lukt verwijderen niet (Paperless even weg), dan blijft de rij
+  staan voor de volgende ronde — na 24 uur geeft de opruiming het op, zodat de
+  tabel niet volloopt. Documenten die dan alsnog achterblijven zijn met de tag
+  `office-scan-tijdelijk` in de Paperless-UI te vinden en te wissen.
 - Zet op de Paperless-server `PAPERLESS_OCR_LANGUAGE=nld+deu` (standaard is
   alleen Engels) — anders herkent OCRmyPDF Nederlandse/Duitse regels slecht.
 - `/api/scan/recognize` is per gebruiker begrensd (`scan` in
@@ -214,6 +235,45 @@ publiek/extern zonder accountgegevens).
 als voorbeeldmodus; het geheugen beïnvloedt dan alleen de weergave-velden,
 niet echt output. Zet de AI-sleutel in het project-env (`AI_*`) om echte
 generatie aan te zetten.
+
+## Account verwijderen en exporteren (AVG)
+
+**Exporteren** (`GET /api/privacy/export`, knop onder *Mijn gegevens*) geeft één
+JSON-bestand met alles wat een `userId` draagt: account, brieven en versies,
+contacten, profielen, deadlines, bestellingen met hun berichten, passkey-metadata
+(naam, toestel, laatste gebruik — niet de publieke sleutel), inbox, Braini-geheugen,
+kennisgevingen, archiefdocumenten en de archieftag. Komt er een tabel met een
+`userId` bij, zet hem daar ook in; de test `tests/db/account-erasure.test.ts` en
+de export horen dezelfde lijst te dekken.
+
+**Verwijderen** (`POST /api/privacy/delete`) doet twee dingen:
+
+1. **Boekhouding blijft.** Betaalde, gedrukte en verzonden live-bestellingen
+   blijven als financiële regel staan (ordernummer, bedrag, datums, status,
+   betaalreferentie) omdat de boekhouding die zeven jaar moet kunnen aantonen.
+   Alle persoonsgegevens eromheen worden gewist: ontvanger, afzender, onderwerp,
+   brieftekst, formuliervelden, snapshot, trackingcode, gastmail en de koppeling
+   naar de brief. De order hangt daarna aan geen enkel account meer.
+2. **Al het andere verdwijnt**: brieven, versies, contacten, profielen, inbox,
+   passkeys, Braini-geheugen, deadlines, kennisgevingen, scanopdrachten, lopende
+   proef-/testbestellingen en — via de tag — het hele Paperless-archief.
+
+Een live-bestelling die nog niet betaald of verzonden is (`pending`,
+`processing`) blokkeert het verwijderen met een 409; dat is dezelfde regel als in
+de beheerroute die financiële records beschermt.
+
+**Als Paperless niet bereikbaar is** tijdens het verwijderen gaat het account
+gewoon weg (de klant vroeg erom), maar de documenten blijven liggen. De server
+schrijft dan een regel in de log:
+
+```
+[privacy] Paperless-restanten voor verwijderd account: tag office-<prefix> (N document(en), lijst compleet: false)
+```
+
+Ruim dat met de hand op: open Paperless → *Tags* → `office-<prefix>` → alles
+selecteren → verwijderen, of `DELETE /api/documents/?id__in=<ids>` met de
+API-token. Die tag is uniek per gebruiker en wordt niet hergebruikt zolang de
+prefix (8 tekens van het user-id) niet opnieuw voorkomt.
 
 ## Lokaal ontwikkelen
 
@@ -266,8 +326,9 @@ docker compose -f compose.standalone.yml up -d office
   publiek bereikbaar ⇒ eigen reverse proxy + domein + TLS.
 - `PAPERLESS_OCR_LANGUAGE=nld+deu` staat standaard aan (NL- en DE-brieven);
   slechte OCR? Controleer de logs van de `paperless`-service (tesseract-taaldata).
-- **Let op:** elke herkende scan-pagina wordt in Paperless gearchiveerd en
-  blijft daar permanent staan.
+- **Let op:** elke herkende scan-pagina komt kort in Paperless te staan met de
+  tag `office-scan-tijdelijk` en wordt daarna verwijderd, tenzij de klant in de
+  scanner *Bewaar in archief* kiest (zie *Tekstherkenning (scanner)*).
 - Office-DB en Paperless-DB zijn aparte volumes; back-ups = `pg_dump` van beide (zie *Back-ups, herstel en terugdraaien*)
   plus `paperless_media` (de gearchiveerde documenten).
 - Web/checkout blijft `OFFICE_CHECKOUT=preview` totdat je `live` + Stripe-keys zet.

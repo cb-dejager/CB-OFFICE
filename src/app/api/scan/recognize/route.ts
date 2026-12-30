@@ -1,7 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { recognizeScanPages } from '@/lib/scan-ocr';
 import { allowCall } from '@/lib/limits';
+import {
+  createScanTask,
+  discardScanTask,
+  joinedText,
+  keepScanTask,
+  purgeExpiredScans,
+  readScanTask,
+  runScanTask,
+} from '@/lib/scan-tasks';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +20,19 @@ const ALLOWED = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/ti
 
 /**
  * Server-side tekstherkenning via Paperless-ngx (OCRmyPDF + tesseract op jullie ICT).
- * Let op: de pagina wordt hierbij als document in het persoonlijke archief van de
- * gebruiker weggeschreven (getagd met diens eigen tag) en daar herkend.
+ *
+ * `POST` neemt de pagina's aan, zet een taak in de database en antwoordt met **202**
+ * en een `taskId`; het OCR-werk loopt daarna door. Voorheen blokkeerde deze route
+ * tot 75 seconden per pagina — langer dan de 60 s die een ingress toestaat, waardoor
+ * een geslaagde scan als gateway-fout bij de klant terugkwam. De client pollt
+ * `GET ?taskId=…` tot de taak klaar is en herkent mislukte pagina's lokaal.
+ *
+ * De pagina wordt voor de herkenning als document in Paperless van de gebruiker
+ * gezet, met de persoonlijke tag én de tag `office-scan-tijdelijk`. Hij staat dus
+ * **niet** in het archief: pas bij `PATCH {keep: true}` gaat de tijdelijke tag eraf
+ * (#81). Zonder die keuze verwijdert `DELETE ?taskId=…` het document meteen, en
+ * anders de opruimtaak na een kwartier.
+ *
  * Demo-accounts: 403 — de client valt dan terug op lokale tesseract.
  */
 export async function POST(req: Request) {
@@ -55,31 +74,95 @@ export async function POST(req: Request) {
       buffer: Buffer.from(await file.arrayBuffer()),
     })),
   );
+  const taskId = await createScanTask(user.id, inputs.length);
 
-  // Pagina's lopen met een kleine mate van parallelisme; een pagina die faalt
-  // levert geen tekst maar houdt de andere niet tegen. De client herkent zulke
-  // pagina's lokaal via tesseract.
-  const result = await recognizeScanPages(user.id, inputs);
+  // Na het antwoord verder werken: de klant heeft zijn 202 dan al binnen.
+  try {
+    after(() => purgeExpiredScans());
+    after(() => runScanTask(taskId, user.id, inputs));
+  } catch {
+    // Runtime zonder `after()`: dan synchroon. Liever traag dan een taak die nooit loopt.
+    await runScanTask(taskId, user.id, inputs);
+  }
 
-  const text = result.pages
-    .map((page) => (page.ok ? page.text : ''))
-    .join('\n\n')
-    .trim()
-    .slice(0, 30000);
-  if (!text) {
-    // Niets herkend: dit blijft de oude, volledige foutstatus, zodat de client
-    // zijn lokale terugval gebruikt zoals voorheen.
-    const first = result.pages.find((page) => !page.ok);
-    const reason = first && !first.ok ? first.reason : 'empty';
-    const status = reason === 'unconfigured' ? 503 : reason === 'timeout' ? 504 : 502;
-    return NextResponse.json({ error: 'Herkenning via Paperless is niet gelukt', reason }, { status });
+  return NextResponse.json({ taskId, pages: inputs.length, status: 'pending' }, { status: 202 });
+}
+
+/** Status van een scanopdracht: 202 zolang Paperless bezig is, 200 als hij klaar is. */
+export async function GET(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 });
+  }
+  const taskId = new URL(req.url).searchParams.get('taskId') ?? '';
+  const view = await readScanTask(user.id, taskId);
+  if (!view.ok) {
+    return NextResponse.json({ error: 'Onbekende opdracht' }, { status: 404 });
+  }
+  if (view.status === 'pending') {
+    return NextResponse.json({ status: 'pending', pages: view.pageCount }, { status: 202 });
+  }
+  if (view.status === 'failed') {
+    return NextResponse.json({ status: 'failed', reason: view.reason });
   }
   return NextResponse.json({
-    text,
-    pages: result.pages.map((page) => ({ text: page.ok ? page.text : '' })),
-    documentIds: result.pages.map((page) => (page.ok ? page.documentId : null)),
-    failed: result.failed,
-    archived: true,
+    status: 'done',
+    text: joinedText(view.pages),
+    pages: view.pages.map((page) => ({ text: page.ok ? page.text : '' })),
+    documentIds: view.pages.map((page) => (page.ok ? page.documentId : null)),
+    failed: view.failed,
+    // Niets staat in het archief tot de gebruiker daar zelf om vraagt (#81).
+    archived: false,
+    temporary: true,
     engine: 'paperless',
   });
+}
+
+/** Gedeelde controle voor de twee beslissingen hieronder. */
+async function decisionUser(): Promise<
+  { ok: true; userId: string } | { ok: false; response: NextResponse }
+> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, response: NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 }) };
+  }
+  if (user.isDemo) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Demo-accounts bewaren niets' }, { status: 403 }),
+    };
+  }
+  return { ok: true, userId: user.id };
+}
+
+/**
+ * "Bewaar in archief": het tijdelijke document wordt een echt archiefdocument.
+ * `PATCH ?taskId=…` met `{keep: true}` — de enige weg waarlangs een scan bewaard
+ * blijft.
+ */
+export async function PATCH(req: Request) {
+  const who = await decisionUser();
+  if (!who.ok) return who.response;
+  const taskId = new URL(req.url).searchParams.get('taskId') ?? '';
+  const body = (await req.json().catch(() => null)) as { keep?: unknown } | null;
+  if (body?.keep !== true) {
+    return NextResponse.json({ error: 'Verwacht {keep: true}' }, { status: 400 });
+  }
+  const outcome = await keepScanTask(who.userId, taskId);
+  if (!outcome.ok) {
+    return NextResponse.json({ error: 'Onbekende opdracht' }, { status: 404 });
+  }
+  return NextResponse.json({ kept: outcome.documents, skipped: outcome.skipped, archived: true });
+}
+
+/** "Verwijder nu": tijdelijke documenten en de opdracht met de tekst gaan weg. */
+export async function DELETE(req: Request) {
+  const who = await decisionUser();
+  if (!who.ok) return who.response;
+  const taskId = new URL(req.url).searchParams.get('taskId') ?? '';
+  const outcome = await discardScanTask(who.userId, taskId);
+  if (!outcome.ok) {
+    return NextResponse.json({ error: 'Onbekende opdracht' }, { status: 404 });
+  }
+  return NextResponse.json({ deleted: outcome.documents, skipped: outcome.skipped });
 }

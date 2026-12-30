@@ -1,7 +1,16 @@
 import type { Worker } from 'tesseract.js';
 import type { ScanPage } from './scan-pages';
 
-export type Recognition = { text: string; missing: number[]; perPage: string[] };
+export type Recognition = {
+  text: string;
+  missing: number[];
+  perPage: string[];
+  /**
+   * Aanwezig als de tekst (deels) op de server herkend is: de pagina's staan daar
+   * dan tijdelijk en de gebruiker beslist of ze in het archief blijven (#81).
+   */
+  archive?: { taskId: string; pages: number };
+};
 
 /** One same-origin OCR worker for a complete batch. Original PDF text is safe to reuse only on uncropped pages. */
 export async function recognizePages(

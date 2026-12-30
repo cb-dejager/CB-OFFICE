@@ -23,8 +23,8 @@ export default function LegalPage() {
           </p>
           <p>
             {t(
-              'De scanner verwerkt camerabeelden, foto’s en pdf’s in je browser. De scans worden niet naar Office gestuurd. Voor een AI-concept worden je instructie, afzendernaam en de gekozen tekst pas op jouw verzoek met OpenAI gedeeld. In de voorbeeldmodus gebruiken we geen externe AI. Braini gebruikt voor de hulpfunctie vaste antwoorden in je browser. De hulpfunctie leest geen documenten en stuurt je chat niet door naar WhatsApp of support.',
-              'Der Scanner verarbeitet Kamerabilder, Fotos und PDFs im Browser. Scans werden nicht an Office gesendet. Für einen KI-Entwurf werden Anweisungen, Absendername und gewählter Text erst auf deinen Auftrag an OpenAI übermittelt. Der Beispielmodus nutzt keine externe KI. Braini verwendet für die Hilfefunktion feste Antworten im Browser, liest keine Dokumente und leitet den Chat nicht an WhatsApp oder den Support weiter.',
+              'De scanner verwerkt camerabeelden, foto’s en pdf’s in je browser. Alleen voor tekstherkenning gaan de pagina’s naar onze eigen server: daar staan ze tijdelijk met een aparte tag, ze verschijnen niet in je archief en ze worden automatisch verwijderd. Alleen als je in de scanner zelf ‘Bewaar in archief’ kiest, blijft het document in je persoonlijke archief staan. Voor een AI-concept worden je instructie, afzendernaam en de gekozen tekst pas op jouw verzoek met OpenAI gedeeld. In de voorbeeldmodus gebruiken we geen externe AI. Braini gebruikt voor de hulpfunctie vaste antwoorden in je browser. De hulpfunctie leest geen documenten en stuurt je chat niet door naar WhatsApp of support.',
+              'Der Scanner verarbeitet Kamerabilder, Fotos und PDFs im Browser. Nur zur Texterkennung gehen die Seiten auf unseren eigenen Server: dort liegen sie kurz mit einem eigenen Tag, erscheinen nicht in deinem Archiv und werden automatisch gelöscht. Nur wenn du im Scanner selbst „Im Archiv speichern“ wählst, bleibt das Dokument in deinem persönlichen Archiv. Für einen KI-Entwurf werden Anweisungen, Absendername und gewählter Text erst auf deinen Auftrag an OpenAI übermittelt. Der Beispielmodus nutzt keine externe KI. Braini verwendet für die Hilfefunktion feste Antworten im Browser, liest keine Dokumente und leitet den Chat nicht an WhatsApp oder den Support weiter.',
             )}
           </p>
           <h2 className="font-display border-t pt-6 text-2xl text-ink">
@@ -44,8 +44,8 @@ export default function LegalPage() {
           </p>
           <p>
             {t(
-              'Je kunt je accountgegevens en documenten exporteren of je account verwijderen via Mijn gegevens. Voor vragen over inzage, correctie of verwijdering kun je contact opnemen via ',
-              'Unter „Meine Daten“ kannst du deine Daten exportieren oder dein Konto löschen. Bei Fragen zu Auskunft, Berichtigung oder Löschung erreichst du uns unter ',
+              'Je kunt je accountgegevens en documenten exporteren of je account verwijderen via Mijn gegevens. Bij het verwijderen verdwijnt je account met brieven, contacten, inbox, passkeys, Braini-geheugen en je archiefdocumenten. Betaalde en verzonden bestellingen blijven als financiële regel bewaard — ordernummer, bedrag, datum en betaalreferentie, zonder naam, adres of brieftekst — omdat de boekhouding die zeven jaar moet kunnen aantonen. Voor vragen over inzage, correctie of verwijdering kun je contact opnemen via ',
+              'Unter „Meine Daten“ kannst du deine Daten exportieren oder dein Konto löschen. Beim Löschen verschwinden Konto, Briefe, Kontakte, Postfach, Passkeys, Braini-Gedächtnis und deine Archivdokumente. Bezahlte und versendete Bestellungen bleiben als Finanzbeleg erhalten — Bestellnummer, Betrag, Datum und Zahlungsreferenz, ohne Name, Adresse oder Brieftext —, weil die Buchhaltung sie sieben Jahre nachweisen muss. Bei Fragen zu Auskunft, Berichtigung oder Löschung erreichst du uns unter ',
             )}
             <a href="mailto:privacy@collabrains.nl" className="text-brand">
               privacy@collabrains.nl

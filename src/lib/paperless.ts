@@ -61,17 +61,7 @@ export async function ensurePaperlessTag(userId: string): Promise<{ tagId: numbe
   if (!cfg) throw new Error('Paperless niet geconfigureerd');
 
   const tagName = tagNameFor(userId);
-  // Tag al in Paperless (bijv. door een eerdere run na een DB-restore)? Hergebruiken.
-  const found = await api<{ results: Named[] }>(cfg, `/api/tags/?name=${encodeURIComponent(tagName)}&page_size=1`);
-  let tagId = found.results[0]?.id;
-  if (!tagId) {
-    const created = await api<Named>(cfg, '/api/tags/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: tagName, matching_algorithm: 0 }),
-    });
-    tagId = created.id;
-  }
+  const tagId = await findOrCreateTag(cfg, tagName);
 
   await db
     .insert(paperlessTags)
@@ -87,6 +77,45 @@ export async function ensurePaperlessTag(userId: string): Promise<{ tagId: numbe
   return row[0] ?? { tagId, tagName };
 }
 
+/**
+ * Tag met deze naam, of `null` als hij nog niet bestaat. Leest alleen: een
+ * lees-pad (het archief) hoort geen tags aan te maken.
+ */
+async function tagIdByName(cfg: { base: string; token: string }, name: string): Promise<number | null> {
+  const found = await api<{ results: Named[] }>(cfg, `/api/tags/?name=${encodeURIComponent(name)}&page_size=1`);
+  return found.results.find((tag) => tag.name === name)?.id ?? found.results[0]?.id ?? null;
+}
+
+async function findOrCreateTag(cfg: { base: string; token: string }, name: string): Promise<number> {
+  // Tag al in Paperless (bijv. door een eerdere run na een DB-restore)? Hergebruiken.
+  const existing = await tagIdByName(cfg, name);
+  if (existing) return existing;
+  const created = await api<Named>(cfg, '/api/tags/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, matching_algorithm: 0 }),
+  });
+  return created.id;
+}
+
+/**
+ * Tag waarmee een **tijdelijke** scan onderscheiden wordt van het echte archief.
+ * Documenten met deze tag zijn alleen materiaal voor de tekstherkenning en
+ * verdwijnen weer; pas bij "bewaar in archief" gaat de tag eraf (#81).
+ */
+export const TEMPORARY_TAG = 'office-scan-tijdelijk';
+
+/** Id van de tijdelijke tag, of `null` als er nooit een tijdelijke scan was. */
+export async function temporaryTagId(): Promise<number | null> {
+  const cfg = config();
+  if (!cfg) return null;
+  try {
+    return await tagIdByName(cfg, TEMPORARY_TAG);
+  } catch {
+    return null;
+  }
+}
+
 export async function listArchive(query: string, page = 1, tagId?: number): Promise<PaperlessStatus> {
   const cfg = config();
   if (!cfg) return { configured: false };
@@ -94,6 +123,9 @@ export async function listArchive(query: string, page = 1, tagId?: number): Prom
     const params = new URLSearchParams({ page_size: '25', page: String(page), ordering: '-created' });
     if (query.trim()) params.set('title_content', query.trim().slice(0, 120));
     if (tagId) params.set('tags__id__in', String(tagId));
+    // Tijdelijke scans (alleen bedoeld voor tekstherkenning) horen niet in het archief.
+    const tempTagId = await temporaryTagId();
+    if (tempTagId) params.set('tags__id__none', String(tempTagId));
     const [docs, correspondents, types, tags] = await Promise.all([
       api<{ count: number; results: any[] }>(cfg, `/api/documents/?${params}`),
       api<{ results: Named[] }>(cfg, '/api/correspondents/?page_size=500'),
@@ -231,12 +263,19 @@ export async function archiveText(
   }
 }
 
-/** Upload een document naar het persoonlijke archief van de gebruiker (komt in de klant-inbox/printruimte gebruikt).
- *  Paperless antwoordt met de UUID van de consumptie-taak; het document-ID volgt na OCR. */
+/**
+ * Upload een document naar het persoonlijke archief van de gebruiker (komt in de klant-inbox/printruimte gebruikt).
+ *  Paperless antwoordt met de UUID van de consumptie-taak; het document-ID volgt na OCR.
+ *
+ *  Met `temporary: true` krijgt het document óók de tag `office-scan-tijdelijk`: het
+ *  is dan alleen OCR-materiaal voor de scanner en wordt na de herkenning weer
+ *  verwijderd, tenzij de gebruiker het expliciet bewaart (#81).
+ */
 export async function uploadToArchive(
   userId: string,
   file: { name: string; type: string; buffer: Buffer },
   title?: string,
+  options: { temporary?: boolean } = {},
 ): Promise<{ ok: true; taskId: string } | { ok: false; reason: string }> {
   const cfg = config();
   if (!cfg) return { ok: false, reason: 'unconfigured' };
@@ -245,8 +284,10 @@ export async function uploadToArchive(
     const form = new FormData();
     form.append('document', new Blob([new Uint8Array(file.buffer)], { type: file.type }), file.name);
     form.append('title', (title || file.name.replace(/\.[^.]+$/, '')).slice(0, 255));
-    // Herhalen mag meerdere tags zetten; wij sturen er precies één (de persoonlijke tag).
+    // Herhalen mag meerdere tags zetten; wij sturen de persoonlijke tag, en bij een
+    // tijdelijke scan ook de tijdelijke tag.
     form.append('tags', String(tagId));
+    if (options.temporary) form.append('tags', String(await findOrCreateTag(cfg, TEMPORARY_TAG)));
     const res = await fetch(`${cfg.base}/api/documents/post_document/`, {
       method: 'POST',
       headers: { Authorization: `Token ${cfg.token}` },
@@ -259,4 +300,146 @@ export async function uploadToArchive(
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : 'onbekende fout' };
   }
+}
+
+/** Document-id's uit een opdracht, zonder dubbelen, in paginavolgorde. */
+function uniqueIds(ids: (number | null)[]): number[] {
+  return [...new Set(ids.filter((id): id is number => typeof id === 'number' && Number.isFinite(id)))];
+}
+
+/**
+ * Leest een document alleen als het de persoonlijke tag van deze gebruiker draagt.
+ * Zonder die controle zou een verkeerd of geraden id andermans brief kunnen wissen.
+ */
+async function ownedDocument(
+  cfg: { base: string; token: string },
+  tagId: number,
+  documentId: number,
+): Promise<{ tags: number[] } | null> {
+  const doc = await api<{ tags?: number[] }>(cfg, `/api/documents/${documentId}/`);
+  return Array.isArray(doc.tags) && doc.tags.includes(tagId) ? { tags: doc.tags } : null;
+}
+
+/**
+ * Alle document-id's in het archief van deze tag, ook voorbij de eerste pagina.
+ * Wordt gebruikt bij het wissen van een account: de tag-koppeling in de database
+ * is dan al weg, dus de tag-id moet van buiten komen.
+ */
+export async function listArchivedDocumentIds(
+  tagId: number,
+  maxPages = 20,
+): Promise<{ ok: boolean; ids: number[] }> {
+  const cfg = config();
+  if (!cfg) return { ok: false, ids: [] };
+  const ids: number[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    try {
+      const result = await api<{ results?: { id: number }[] }>(
+        cfg,
+        `/api/documents/?page_size=100&page=${page}&tags__id__in=${tagId}`,
+      );
+      const rows = result.results ?? [];
+      ids.push(...rows.map((row) => row.id));
+      if (rows.length < 100) return { ok: true, ids };
+    } catch {
+      return { ok: false, ids };
+    }
+  }
+  // Meer dan `maxPages` pagina's: wat we hebben wissen we, de rest staat in de log.
+  return { ok: false, ids };
+}
+
+export type DocumentBatchResult = {
+  /** Document-id's waar de actie lukte. */
+  done: number[];
+  /** Document-id's die niet van deze gebruiker zijn of niet meer bestaan. */
+  skipped: number[];
+};
+
+/**
+ * "Bewaar in archief": haalt de tijdelijke tag eraf, zodat het document een gewoon
+ * archiefdocument wordt. Uploaden hoeft niet opnieuw — dat zou de OCR nog eens
+ * laten lopen voor een document dat er al is.
+ */
+export async function keepArchivedDocuments(
+  userId: string,
+  documentIds: number[],
+): Promise<DocumentBatchResult> {
+  const cfg = config();
+  if (!cfg) return { done: [], skipped: uniqueIds(documentIds) };
+  const tempTagId = await temporaryTagId();
+  const { tagId } = await ensurePaperlessTag(userId);
+  const done: number[] = [];
+  const skipped: number[] = [];
+  for (const documentId of uniqueIds(documentIds)) {
+    try {
+      const doc = await ownedDocument(cfg, tagId, documentId);
+      if (!doc) {
+        skipped.push(documentId);
+        continue;
+      }
+      const tags = tempTagId ? doc.tags.filter((tag) => tag !== tempTagId) : doc.tags;
+      await api(cfg, `/api/documents/${documentId}/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags }),
+      });
+      done.push(documentId);
+    } catch {
+      skipped.push(documentId);
+    }
+  }
+  return { done, skipped };
+}
+
+/**
+ * Verwijdert tijdelijke scandocumenten uit Paperless. Weigert documenten zonder de
+ * persoonlijke tag van deze gebruiker: een verkeerd id mag nooit andermans
+ * archief raken. Wordt gebruikt bij "verwijder nu" en door de opruimtaak.
+ */
+export async function deleteArchivedDocuments(
+  userId: string,
+  documentIds: number[],
+  options: { tagId?: number } = {},
+): Promise<DocumentBatchResult> {
+  const cfg = config();
+  if (!cfg) return { done: [], skipped: uniqueIds(documentIds) };
+  const done: number[] = [];
+  const skipped: number[] = [];
+  // Bij het wissen van een account is de tag-koppeling in de database al weg;
+  // dan komt de tag-id van de aanroeper, zodat de eigendomscontrole blijft werken.
+  let tagId = options.tagId;
+  if (!tagId) {
+    try {
+      tagId = (await ensurePaperlessTag(userId)).tagId;
+    } catch {
+      return { done: [], skipped: uniqueIds(documentIds) };
+    }
+  }
+  for (const documentId of uniqueIds(documentIds)) {
+    let owned: { tags: number[] } | null;
+    try {
+      owned = await ownedDocument(cfg, tagId, documentId);
+    } catch (error) {
+      // Bestaat het document niet meer, dan valt er niets op te ruimen.
+      if (/Paperless 404/.test(String(error))) {
+        done.push(documentId);
+        continue;
+      }
+      skipped.push(documentId);
+      continue;
+    }
+    if (!owned) {
+      skipped.push(documentId);
+      continue;
+    }
+    try {
+      await api(cfg, `/api/documents/${documentId}/`, { method: 'DELETE' });
+      done.push(documentId);
+    } catch (error) {
+      if (/Paperless 404/.test(String(error))) done.push(documentId);
+      else skipped.push(documentId);
+    }
+  }
+  return { done, skipped };
 }

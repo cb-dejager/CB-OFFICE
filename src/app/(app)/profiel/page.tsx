@@ -181,8 +181,8 @@ export default function ProfilePage() {
               <>
                 <p className="mb-4 text-sm leading-relaxed text-mute">
                   {t(
-                    'Je verliest toegang tot je account en alle bijbehorende gegevens. Dit kun je niet terugdraaien.',
-                    'Du verlierst den Zugang zu deinem Konto und allen zugehörigen Daten. Dies lässt sich nicht rückgängig machen.',
+                    'Je verliest toegang tot je account en alle bijbehorende gegevens: brieven, contacten, inbox, passkeys, Braini-geheugen en je archief. Betaalde of verzonden bestellingen blijven als financiële regel bewaard (ordernummer, bedrag en datum, zonder naam, adres of brieftekst), omdat de boekhouding ze zeven jaar moet kunnen aantonen. Dit kun je niet terugdraaien.',
+                    'Du verlierst den Zugang zu deinem Konto und allen zugehörigen Daten: Briefe, Kontakte, Postfach, Passkeys, Braini-Gedächtnis und dein Archiv. Bezahlte oder versendete Bestellungen bleiben als Finanzbeleg erhalten (Bestellnummer, Betrag und Datum, ohne Name, Adresse oder Brieftext), weil die Buchhaltung sie sieben Jahre nachweisen muss. Das lässt sich nicht rückgängig machen.',
                   )}
                 </p>
                 <label className="form-label">

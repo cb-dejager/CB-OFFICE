@@ -3,17 +3,68 @@
 // Tekstherkenning met twee sporen:
 //   1. Pagina's met een tekstlaag (originele PDF) → direct hergebruiken, gratis en foutloos.
 //   2. Foto/scanpagina's → POST /api/scan/recognize (Paperless-OCR op jullie ICT).
-//      Faalt dat (geen Paperless, timeout, offline) → lokale tesseract via recognizePages.
+//      Dat antwoordt met 202 + taskId; hieronder wordt gepolld tot de taak klaar is.
+//      Faalt dat (geen Paperless, timeout, offline, 401/403) → lokale tesseract.
 // Demo-accounts (server 403) vallen automatisch terug op tesseract.
 
 import type { ScanPage } from './scan-pages';
 import { recognizePages, type Recognition } from './scan-output';
+
+type ServerPages = {
+  text?: string;
+  pages?: { text: string }[];
+  taskId?: string;
+  temporary?: boolean;
+};
+
+const POLL_INTERVAL_MS = 1500;
+const POLL_TIMEOUT_MS = 190_000;
+
+/**
+ * POST de pagina's en wacht op de taak door te pollen. Geeft `null` terug als het
+ * serverspoor niet lukt (401/403/404/503, netwerk, of te lang bezig) — de aanroeper
+ * valt dan terug op lokale herkenning. Een taak die deels slaagde komt hier wél
+ * terug: pagina's zonder tekst worden verderop lokaal herkend.
+ *
+ * De pagina's staan op de server alleen tijdelijk (zie `archive` in het resultaat):
+ * de gebruiker kiest daarna of ze in het archief blijven.
+ */
+async function recognizeOnServer(
+  form: FormData,
+  signal: AbortSignal,
+  report: (page: number, progress: number) => void,
+): Promise<ServerPages | null> {
+  const res = await fetch('/api/scan/recognize', { method: 'POST', body: form, signal });
+  if (!res.ok && res.status !== 202) return null;
+  const started = (await res.json()) as { taskId?: string; pages?: number };
+  if (!started.taskId) return null;
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  for (;;) {
+    if (signal.aborted) throw new DOMException('Afgebroken', 'AbortError');
+    if (Date.now() > deadline) return null;
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+    const poll = await fetch(`/api/scan/recognize?taskId=${encodeURIComponent(started.taskId)}`, {
+      signal,
+      cache: 'no-store',
+    });
+    if (poll.status === 202) {
+      report(1, 40);
+      continue;
+    }
+    if (!poll.ok) return null;
+    const data = (await poll.json()) as { status?: string; reason?: string } & ServerPages;
+    if (data.status === 'done') return { ...data, taskId: started.taskId };
+    if (data.status === 'failed') return null;
+    return null;
+  }
+}
 
 export async function recognizePagesSmart(
   pages: ScanPage[],
   report: (page: number, progress: number) => void,
   signal: AbortSignal,
 ): Promise<Recognition> {
+  let archive: Recognition['archive'] | undefined;
   // Split visuele pagina's (foto/bijsneden) en hergebruik paginatekst waar het mag.
   const visual: number[] = [];
   const results: (string | null)[] = pages.map(() => null);
@@ -33,9 +84,9 @@ export async function recognizePagesSmart(
     });
     report(1, 10);
     try {
-      const res = await fetch('/api/scan/recognize', { method: 'POST', body: form, signal });
-      if (res.ok) {
-        const data = (await res.json()) as { text?: string; pages?: { text: string }[] };
+      const data = await recognizeOnServer(form, signal, report);
+      if (data) {
+        if (data.taskId && data.temporary !== false) archive = { taskId: data.taskId, pages: visual.length };
         if (Array.isArray(data.pages) && data.pages.length === visual.length) {
           visual.forEach((pageIndex, position) => {
             results[pageIndex] = (data.pages![position]?.text ?? '').trim() || null;
@@ -71,5 +122,5 @@ export async function recognizePagesSmart(
   report(pages.length, 100);
   const merged = results.map((text) => (text ?? '').trim()).filter(Boolean).join('\n\n').slice(0, 30000);
   const missing = results.map((text, index) => (text?.trim() ? -1 : index + 1)).filter((n) => n > 0);
-  return { text: merged, missing, perPage: results.map((text) => (text ?? '').trim()) };
+  return { text: merged, missing, perPage: results.map((text) => (text ?? '').trim()), archive };
 }
