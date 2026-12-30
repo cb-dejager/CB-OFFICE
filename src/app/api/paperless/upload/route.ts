@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { uploadToArchive } from '@/lib/paperless';
+import { uploadToArchive, waitForArchiveDocument } from '@/lib/paperless';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,5 +40,12 @@ export async function POST(req: Request) {
     const status = result.reason === 'unconfigured' ? 503 : 502;
     return NextResponse.json({ error: 'Archiveren is niet gelukt', reason: result.reason }, { status });
   }
-  return NextResponse.json({ ok: true, taskId: result.taskId }, { status: 202 });
+  // Wacht op OCR/consumptie voordat de client het archief ververst. Anders kan het
+  // document pas later verschijnen terwijl de upload al als geslaagd lijkt.
+  const completed = await waitForArchiveDocument(user.id, result.taskId);
+  if (!completed.ok) {
+    const status = completed.reason === 'unconfigured' ? 503 : 502;
+    return NextResponse.json({ error: 'Archiveren is niet gelukt', reason: completed.reason }, { status });
+  }
+  return NextResponse.json({ ok: true, taskId: result.taskId, documentId: completed.documentId });
 }

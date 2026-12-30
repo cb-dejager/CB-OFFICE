@@ -162,23 +162,22 @@ async function latestTaggedDocumentId(cfg: { base: string; token: string }, tagI
   return docs.results?.[0]?.id ?? null;
 }
 
-/** Uploadt een bestand naar het persoonlijke archief en leest na OCR de volledige tekst uit. */
-export async function ocrViaPaperless(
-  userId: string,
-  file: { name: string; type: string; buffer: Buffer },
-): Promise<{ ok: true; text: string; documentId: number | null } | { ok: false; reason: string }> {
-  const cfg = config();
-  if (!cfg) return { ok: false, reason: 'unconfigured' };
-  const { tagId } = await ensurePaperlessTag(userId);
-  const uploaded = await uploadToArchive(userId, file);
-  if (!uploaded.ok) return uploaded;
+export type PaperlessDocumentIdResult =
+  | { ok: true; documentId: number }
+  | { ok: false; reason: string };
 
+/** Wacht tot Paperless de consumptie-taak heeft afgerond en het document-ID heeft. */
+async function waitForPaperlessDocumentId(
+  cfg: { base: string; token: string },
+  taskId: string,
+  tagId: number,
+): Promise<PaperlessDocumentIdResult> {
   const deadline = Date.now() + 75_000;
   while (Date.now() < deadline) {
     await sleep(2_000);
     let task: PaperlessTask | null = null;
     try {
-      task = await taskState(cfg, uploaded.taskId);
+      task = await taskState(cfg, taskId);
     } catch {
       continue; // tijdelijk onbereikbare tasks-API; opnieuw proberen tot de deadline
     }
@@ -190,13 +189,44 @@ export async function ocrViaPaperless(
       const fromTask = parseDocumentId(task?.result);
       const documentId = fromTask ?? (await latestTaggedDocumentId(cfg, tagId));
       if (!documentId) return { ok: false, reason: 'paperless-no-document' };
-      const doc = await api<{ content?: string }>(cfg, `/api/documents/${documentId}/`);
-      const text = (doc.content ?? '').replace(/\r/g, '').trim();
-      if (!text) return { ok: false, reason: 'paperless-empty-content' };
-      return { ok: true, text, documentId };
+      return { ok: true, documentId };
     }
   }
   return { ok: false, reason: 'timeout' };
+}
+
+/** Wacht op de Paperless-taak zodat een archiefupload pas succes meldt als het document er is. */
+export async function waitForArchiveDocument(
+  userId: string,
+  taskId: string,
+): Promise<PaperlessDocumentIdResult> {
+  const cfg = config();
+  if (!cfg) return { ok: false, reason: 'unconfigured' };
+  try {
+    const { tagId } = await ensurePaperlessTag(userId);
+    return await waitForPaperlessDocumentId(cfg, taskId, tagId);
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : 'onbekende fout' };
+  }
+}
+
+/** Uploadt een bestand naar het persoonlijke archief en leest na OCR de volledige tekst uit. */
+export async function ocrViaPaperless(
+  userId: string,
+  file: { name: string; type: string; buffer: Buffer },
+): Promise<{ ok: true; text: string; documentId: number | null } | { ok: false; reason: string }> {
+  const cfg = config();
+  if (!cfg) return { ok: false, reason: 'unconfigured' };
+  const { tagId } = await ensurePaperlessTag(userId);
+  const uploaded = await uploadToArchive(userId, file);
+  if (!uploaded.ok) return uploaded;
+
+  const completed = await waitForPaperlessDocumentId(cfg, uploaded.taskId, tagId);
+  if (!completed.ok) return completed;
+  const doc = await api<{ content?: string }>(cfg, `/api/documents/${completed.documentId}/`);
+  const text = (doc.content ?? '').replace(/\r/g, '').trim();
+  if (!text) return { ok: false, reason: 'paperless-empty-content' };
+  return { ok: true, text, documentId: completed.documentId };
 }
 
 /** Upload een document naar het persoonlijke archief van de gebruiker (komt in de klant-inbox/printruimte gebruikt).
