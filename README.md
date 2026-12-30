@@ -61,7 +61,7 @@ npm test
 npm run build
 ```
 
-`npm run check` voert lint, typecontrole en de unittests uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping` en de drie browserscripts.
+`npm run check` voert lint, typecontrole en de unittests uit (geen build); CI draait altijd de volledige lijst, plus `verify-mails`, `verify-shipping`, `npm run test:db` en de browserscripts hieronder. Elk browserscript is één CI-stap, zodat een gebroken sitemap niet verbergt dat de klantreis stuk is.
 
 De unittests staan in `tests/` (vitest, geen database nodig) en dekken de regels die geld, post en AI-uitvoer bepalen: `checkoutMode`/`providerFlags`, `customerOrder` (het weghalen van sessie en requestKey), `printWarnings`/`postcode`/`trackingLink`, de AI-sanitizer, passthrough van passkey- en inboxvalidatie, de tarief-/datalimieten en de veldplaceholders. `npm run test:watch` houdt ze tijdens het werk groen.
 
@@ -79,10 +79,16 @@ Met een draaiende lokale test-app kun je de klantreis, toegankelijkheid, scan en
 
 ```bash
 npx playwright install --with-deps chromium --only-shell
-node scripts/verify-customer.mjs
+node scripts/verify-customer.mjs   # Braini chat -> local draft -> studio
+node scripts/verify-seo.mjs        # hreflang, JSON-LD, sitemap, share cards, language switch
+node scripts/verify-layout.mjs     # 320px to 1440px, nothing spills out of the viewport
+node scripts/verify-a11y.mjs       # axe on home, chat, scanner, login, studio
+node scripts/verify-globe.mjs      # globe poster, 2D fallback, still toggle
 node scripts/verify-scanner.mjs
 node scripts/verify-preview.mjs
 ```
+
+De deelafbeeldingen `public/brand/office-nl.jpg` en `office-de.jpg` (1200×630, gebruikt als `og:image`) zijn gegenereerd met `node scripts/build-social.mjs` tegen een lokale app op `localhost:3000`; draai dat opnieuw na een wijziging in de hero of het merk en commit beide bestanden. Ontbreekt een van de twee, dan waarschuwt `preflight` en faalt `verify-seo`.
 
 Gebruik lokaal `http://localhost:3000` en niet `127.0.0.1`: Chromium accepteert geen IP-adres als WebAuthn RP ID. De scriptresultaten en screenshots komen in `test-results/`.
 

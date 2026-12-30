@@ -265,6 +265,17 @@ docker compose -f compose.standalone.yml up -d office
 - Web/checkout blijft `OFFICE_CHECKOUT=preview` totdat je `live` + Stripe-keys zet.
 - Poorten: `APP_PORT` (app), `OFFICE_DB_PORT`/`PAPERLESS_PORT` alleen localhost.
 
+## Deelafbeeldingen (og:image)
+
+`public/brand/office-nl.jpg` en `office-de.jpg` zijn de 1200×630-kaarten die elke
+pagina als `og:image` aanbiedt. Ze zijn **gegenereerd**, niet getekend: draai
+`node scripts/build-social.mjs` tegen een lokale app op `localhost:3000` (het
+script weigert een andere host), bekijk het resultaat en commit beide bestanden.
+Opnieuw genereren na elke wijziging in de hero, het woordmerk of de trust-bar.
+
+Ontbreekt een van de twee, dan waarschuwt `node scripts/preflight.mjs` en faalt de
+CI-stap `Browser · SEO` met de bestandsnaam en dit commando erbij.
+
 ## Uitrollen naar next.collabrains.nl
 
 De nieuwe app draait op **next.collabrains.nl** (oude live-omgeving

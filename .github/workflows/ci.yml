@@ -84,6 +84,18 @@ jobs:
       - name: Browser · customer journey
         run: node scripts/verify-customer.mjs
 
+      - name: Browser · SEO
+        run: node scripts/verify-seo.mjs
+
+      - name: Browser · layout
+        run: node scripts/verify-layout.mjs
+
+      - name: Browser · accessibility
+        run: node scripts/verify-a11y.mjs
+
+      - name: Browser · globe
+        run: node scripts/verify-globe.mjs
+
       - name: Browser · scanner
         run: node scripts/verify-scanner.mjs
 
