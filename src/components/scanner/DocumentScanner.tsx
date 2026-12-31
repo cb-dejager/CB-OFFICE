@@ -762,7 +762,7 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false,
                 )}
                 <button type="button" className="cb-btn cb-btn-ghost" disabled={busy} onClick={recognize}>
                   <ScanText size={18} />
-                  {result ? t('Tekst controleren', 'Text überprüfen') : t('Text herkennen', 'Text erkennen')}
+                  {result ? t('Tekst controleren', 'Text überprüfen') : t('Tekst herkennen', 'Text erkennen')}
                 </button>
                 {onSign && (
                   <button type="button" className="cb-btn cb-btn-ghost" disabled={busy} onClick={signScan}>
