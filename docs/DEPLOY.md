@@ -264,12 +264,23 @@ koppeling (één sleutel, of een sleutel zonder shipment-id).
 ## Klantmails: van Braini, in de kleuren van de site
 
 De twee mails die een klant na een bestelling krijgt ("Betaling gelukt" en "Je
-brief is op de post") komen van **Braini van CollaBrains**
-`<braini@collabrains.nl>`, met **antwoorden naar `office@collabrains.nl`**. Die
-twee zijn de standaard in de code (`src/lib/mailer.ts`), dus je hoeft ze niet te
-zetten; `MAIL_FROM`, `MAIL_SENDER_NAME` en `MAIL_REPLY_TO` bestaan alleen om een
-ander, geverifieerd domein te kunnen gebruiken. `node scripts/preflight.mjs`
-controleert of het geldige adressen zijn en meldt de afzender in de SMTP-regel.
+brief is op de post") komen van **Braini van CollaBrains
+`<support@collabrains.nl>`**, met **antwoorden naar `support@collabrains.nl`**.
+
+Waarom support@ en niet braini@: de afzender moet een mailbox zijn die bestaat
+en die je SMTP-provider mag gebruiken. support@ bestaat al; braini@ is de
+eindbestemming. Zodra `braini@collabrains.nl` is aangemaakt en met SPF, DKIM en
+DMARC is geautoriseerd, zet je één regel in het project-env:
+
+```
+MAIL_FROM=braini@collabrains.nl
+```
+
+De naam blijft "Braini van CollaBrains"; alleen het adres verandert. Antwoorden
+naar een andere mailbox (bijvoorbeeld office@)? Zet `MAIL_REPLY_TO`. Alle drie
+staan in `src/lib/mailer.ts` met een werkende standaard, dus zonder env werkt
+het ook. `node scripts/preflight.mjs` controleert of het geldige adressen zijn en
+noemt de afzender in de SMTP-regel.
 
 De opmaak is dezelfde als de site (nachtblauwe kop, violette knop, lavendel
 blok, logo en Braini als bijlage met een `cid:`-verwijzing). Er zit geen
@@ -684,4 +695,10 @@ Een rollback is pas klaar als `/api/health` groen is, een login met passkey lukt
 3. Project-env bevat gedeelde dienst-URL’s met NetBird-IP’s (geen wachtwoorden).
 4. `node scripts/preflight.mjs` → `READY` (of bewust geaccepteerde waarschuwingen).
 5. Domein → office:3000, HTTPS, Stripe-webhook, `OFFICE_CHECKOUT=test` eerst.
-6. Rollback-pad: vorige commit redeployen; migraties additive.
+6. **Mailafzender:** stuur één testbestelling en controleer dat de mail van
+   "Braini van CollaBrains" (`support@collabrains.nl`) komt, dat antwoorden bij
+   support@ landen, en dat SPF, DKIM en DMARC voor dat adres groen zijn
+   (`dig txt collabrains.nl`, `dig txt _dmarc.collabrains.nl`, of de
+   "authenticatie"-regel in de headers van de ontvangen mail). Pas daarna
+   `MAIL_FROM=braini@collabrains.nl` als die mailbox klaar is.
+7. Rollback-pad: vorige commit redeployen; migraties additive.

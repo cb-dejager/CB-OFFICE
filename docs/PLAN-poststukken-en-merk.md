@@ -124,9 +124,11 @@ de kaart blijft binnen het scherm en de globe schuift nooit over de invoervelden
 
 De betaalpagina's en de klantmails spreken dezelfde taal als de app.
 
-- **Afzender:** `Braini van CollaBrains <braini@collabrains.nl>`, antwoorden naar
-  `office@collabrains.nl` (`MAIL_SENDER_NAME`/`MAIL_REPLY_TO` als je een ander
-  geverifieerd domein gebruikt). Verstuur je zelf een brief per mail, dan gaat
+- **Afzender:** `Braini van CollaBrains <support@collabrains.nl>`, antwoorden
+  naar `support@collabrains.nl`. support@ bestaat al en mag via de SMTP-provider
+  versturen; zodra `braini@collabrains.nl` is aangemaakt en met SPF/DKIM/DMARC is
+  geautoriseerd, zet je `MAIL_FROM=braini@collabrains.nl` — de naam blijft,
+  alleen het adres verandert. Verstuur je zelf een brief per mail, dan gaat
   het antwoord naar jouw eigen adres.
 - **Opmaak:** dezelfde kleuren als de site — nachtblauwe kop met het logo,
   violette knop, lavendel Braini-blok, een tabel met bestelling, vervoerder en

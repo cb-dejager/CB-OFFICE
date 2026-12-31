@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BRAINI_ADDRESS,
   BRAINI_NAME,
-  OFFICE_REPLY_ADDRESS,
+  REPLY_ADDRESS,
+  SENDER_ADDRESS,
   mailEnvelope,
   mailFromAddress,
   mailReplyTo,
@@ -27,13 +27,23 @@ const order = {
 const origin = 'https://office.example.nl';
 
 describe('de afzender van klantmails', () => {
-  it('is Braini, met antwoorden bij office@', () => {
-    expect(mailFromAddress()).toBe(BRAINI_ADDRESS);
+  it('heet Braini en gebruikt voorlopig support@ als adres', () => {
+    expect(SENDER_ADDRESS).toBe('support@collabrains.nl');
+    expect(mailFromAddress()).toBe(SENDER_ADDRESS);
     expect(mailSenderName()).toBe(BRAINI_NAME);
-    expect(mailReplyTo()).toBe(OFFICE_REPLY_ADDRESS);
+    expect(mailReplyTo()).toBe(REPLY_ADDRESS);
+    expect(mailEnvelope()).toEqual({
+      from: { name: 'Braini van CollaBrains', address: 'support@collabrains.nl' },
+      replyTo: { name: 'CollaBrains support', address: 'support@collabrains.nl' },
+    });
+  });
+
+  it('schakelt naar braini@ zodra die mailbox er is', () => {
+    process.env.MAIL_FROM = 'braini@collabrains.nl';
+    process.env.MAIL_REPLY_TO = 'office@collabrains.nl';
     expect(mailEnvelope()).toEqual({
       from: { name: 'Braini van CollaBrains', address: 'braini@collabrains.nl' },
-      replyTo: { name: 'CollaBrains Office', address: 'office@collabrains.nl' },
+      replyTo: { name: 'CollaBrains support', address: 'office@collabrains.nl' },
     });
   });
 
@@ -50,8 +60,8 @@ describe('de afzender van klantmails', () => {
   it('valt terug op de merkstandaard als de omgeving onzin bevat', () => {
     process.env.MAIL_FROM = 'geen adres';
     process.env.MAIL_REPLY_TO = 'ook geen adres';
-    expect(mailFromAddress()).toBe(BRAINI_ADDRESS);
-    expect(mailReplyTo()).toBe(OFFICE_REPLY_ADDRESS);
+    expect(mailFromAddress()).toBe(SENDER_ADDRESS);
+    expect(mailReplyTo()).toBe(REPLY_ADDRESS);
   });
 
   it('laat geen regeleinden in de naam toe', () => {
@@ -71,7 +81,7 @@ describe('de klantmail zelf', () => {
     expect(mail.text).toMatch(/€\s1,74/);
     expect(mail.text).toContain(`${origin}/bestellingen/${order.id}`);
     expect(mail.html).toContain('Braini');
-    expect(mail.html).toContain('office@collabrains.nl');
+    expect(mail.html).toContain('support@collabrains.nl');
   });
 
   it('gebruikt de kleuren van de site en geen externe afbeeldingen', async () => {

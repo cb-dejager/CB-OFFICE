@@ -108,7 +108,7 @@ export async function customerMail(kind: 'paid' | 'sent', order: Receipt, origin
     ? t(`Je brief is op de post · ${order.number}`, `Dein Brief ist unterwegs · ${order.number}`)
     : t(`Betaling gelukt · ${order.number}`, `Zahlung erhalten · ${order.number}`);
   const replyNote = t(
-    `Antwoorden op deze mail komt bij ${mailReplyTo()} — ik lees mee.`,
+    `Antwoorden op deze mail komen bij ${mailReplyTo()} — ik lees mee.`,
     `Antworten auf diese Mail landen bei ${mailReplyTo()} — ich lese mit.`,
   );
   const rows = [

@@ -2,22 +2,30 @@ import nodemailer from 'nodemailer';
 import { mailConfigured } from './configuration';
 
 /**
- * De afzender is altijd Braini, niet "Office": klanten krijgen post van de
- * assistent die ze al kennen uit de app. Het adres staat vast (SPF/DKIM hangen
- * aan dat domein); een antwoord komt bij de mens uit bij office@.
+ * Klanten krijgen post van Braini — de assistent die ze al kennen uit de app —
+ * maar het adres moet een mailbox zijn die nu al bestaat en die je SMTP-server
+ * mag gebruiken. Daarom is dat voorlopig `support@collabrains.nl`. Zodra
+ * `braini@collabrains.nl` is aangemaakt en met SPF/DKIM/DMARC is geautoriseerd,
+ * zet je `MAIL_FROM=braini@collabrains.nl`: de naam blijft hetzelfde, alleen het
+ * adres verandert. Antwoorden landen standaard ook bij support@, waar een mens
+ * meeleest; `MAIL_REPLY_TO` kan dat naar office@ verschuiven.
  */
-export const BRAINI_ADDRESS = 'braini@collabrains.nl';
-export const OFFICE_REPLY_ADDRESS = 'office@collabrains.nl';
+export const SENDER_ADDRESS = 'support@collabrains.nl';
+export const REPLY_ADDRESS = 'support@collabrains.nl';
 export const BRAINI_NAME = 'Braini van CollaBrains';
 
 function clean(value?: string | null) {
   return (value || '').replace(/[\r\n]+/g, ' ').trim();
 }
 
-/** Het afzenderadres: `MAIL_FROM` als de eigenaar iets anders wil, anders Braini. */
+function valid(address: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+}
+
+/** Het afzenderadres: `MAIL_FROM` als de eigenaar iets anders wil, anders support@. */
 export function mailFromAddress() {
   const configured = clean(process.env.MAIL_FROM);
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configured) ? configured : BRAINI_ADDRESS;
+  return valid(configured) ? configured : SENDER_ADDRESS;
 }
 
 export function mailSenderName() {
@@ -27,7 +35,7 @@ export function mailSenderName() {
 /** Antwoorden gaan naar een mens, niet naar een verzendend account. */
 export function mailReplyTo() {
   const configured = clean(process.env.MAIL_REPLY_TO);
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configured) ? configured : OFFICE_REPLY_ADDRESS;
+  return valid(configured) ? configured : REPLY_ADDRESS;
 }
 
 /** Klaar om aan nodemailer te geven: naam én adres. */
@@ -36,7 +44,7 @@ export function mailFrom() {
 }
 
 export function mailEnvelope() {
-  return { from: mailFrom(), replyTo: { name: 'CollaBrains Office', address: mailReplyTo() } };
+  return { from: mailFrom(), replyTo: { name: 'CollaBrains support', address: mailReplyTo() } };
 }
 
 export function transport() {

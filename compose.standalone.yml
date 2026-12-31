@@ -119,9 +119,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       # Klantmails van Braini; antwoorden naar office@
-      MAIL_FROM: ${MAIL_FROM:-braini@collabrains.nl}
+      MAIL_FROM: ${MAIL_FROM:-support@collabrains.nl}
       MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-Braini van CollaBrains}
-      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-office@collabrains.nl}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-support@collabrains.nl}
       STALWART_URL: ${STALWART_URL:-}
       STALWART_INBOX_DOMAIN: ${STALWART_INBOX_DOMAIN:-}
       STALWART_ADMIN_TOKEN: ${STALWART_ADMIN_TOKEN:-}
