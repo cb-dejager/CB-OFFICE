@@ -100,7 +100,8 @@ Geen `POSTGRES_PASSWORD` meer nodig in de app; de bundled `database` in
 - **Niet:** een passkey-first IdP zoals Pocket ID. Authelia ondersteunt
   WebAuthn als **tweede** factor; de primaire login is wachtwoord/LDAP/file.
   Wil je passkey-only, voeg dan **CollaBrains-ID** toe als aparte app: dat is
-  Pocket ID met ons merk (naam, logo en globe-hero). De kant-en-klare set staat
+  Pocket ID op **`https://auth.collabrains.nl`** met ons merk (naam, logo en
+  globe-hero). De kant-en-klare set staat
   in `docs/idp/` met stap-voor-stap-instructies; Office zelf logt in via
   `/login` met passkeys en heeft de globe al.
 - **Office-login blijft passkey-only** — Authelia komt daar niet aan; het

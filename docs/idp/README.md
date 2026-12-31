@@ -16,10 +16,12 @@ afbeelding geüpload te worden zolang Office op `next.collabrains.nl` staat.
 
 ## Zo zet je het om (eenmalig, ±10 minuten)
 
-1. **Naam.** Pocket ID → Beheer → Instellingen → Applicatie: zet de applicatienaam
-   op `CollaBrains-ID` en de publieke URL op `https://id.collabrains.nl`.
-   Staat de dienst in Dokploy, zet dan ook `APP_NAME=CollaBrains-ID` in het
-   project-env, zodat mails en de browsertitel kloppen.
+1. **Naam.** Pocket ID draait op **`https://auth.collabrains.nl`**. Zet in
+   Beheer → Instellingen → Applicatie de applicatienaam op `CollaBrains-ID`
+   (publieke URL blijft `https://auth.collabrains.nl`). Staat de dienst in
+   Dokploy, zet dan ook `APP_NAME=CollaBrains-ID` en
+   `PUBLIC_APP_URL=https://auth.collabrains.nl` in het project-env, zodat mails
+   en de browsertitel kloppen.
 2. **Logo.** Beheer → Instellingen → Weergave → *Custom logo*: upload
    `collabrains-id-logo-dark.svg` (het inlogscherm is donker).
 3. **Huid.** Zelfde pagina → *Custom CSS*: plak de hele inhoud van
@@ -28,7 +30,8 @@ afbeelding geüpload te worden zolang Office op `next.collabrains.nl` staat.
 4. **Mail.** Zet de afzender van Pocket ID-mails op `CollaBrains-ID` en het
    antwoordadres op het adres uit `docs/DEPLOY.md` (Colofon).
 5. **OIDC-clients.** Hernoem de client die Office gebruikt naar
-   `CollaBrains-ID → Office`; de redirect-URI blijft ongewijzigd.
+   `CollaBrains-ID → Office`; de redirect-URI blijft ongewijzigd. Office zelf
+   logt in met passkeys op `/login`; deze IdP bedient de omliggende diensten.
 
 ## Hoe de CSS werkt (en waarom hij niet snel stuk gaat)
 
@@ -57,7 +60,7 @@ en niet in het beheerscherm.
 
 ## Controleren
 
-Open `/login` van de IdP op 390 px en op 1440 px breed: de kaart moet binnen het
+Open `https://auth.collabrains.nl` op 390 px en op 1440 px breed: de kaart moet binnen het
 scherm blijven, de globe mag nooit over de invoervelden schuiven en de
 focusrand moet zichtbaar zijn bij tabben. Op een telefoon staat de globe boven,
 zwakker, en de kaart bijna over de volle breedte.
