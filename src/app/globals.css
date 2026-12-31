@@ -683,3 +683,53 @@
     transform: none;
   }
 }
+
+/* Statuspagina's: 404, fout en laden (not-found.tsx, error.tsx, loading.tsx) */
+.status-page {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 70vh;
+  padding: 48px var(--gutter);
+  text-align: center;
+}
+.status-code {
+  font-family: var(--font-display, inherit);
+  font-size: clamp(56px, 12vw, 96px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-brand);
+}
+.status-text {
+  max-width: 44ch;
+  color: var(--color-mute);
+  line-height: 1.6;
+}
+.status-digest {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--color-mute);
+}
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+.status-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 3px solid var(--color-brand-tint);
+  border-top-color: var(--color-brand);
+  animation: status-spin 0.9s linear infinite;
+}
+@keyframes status-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-spinner { animation: none; }
+}
