@@ -398,6 +398,35 @@
   margin-top: 16px;
   border-radius: 12px;
 }
+/* Demo-hint bovenaan de scanner: wat Premium toevoegt (#premium). */
+.scan-premium-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #e4dcfa;
+  border-radius: 14px;
+  background: #f7f3ff;
+  color: #4b3670;
+}
+.scan-premium-hint svg {
+  flex: none;
+  color: #6d40db;
+}
+.scan-premium-hint p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.scan-premium-hint .cb-btn {
+  flex: none;
+  padding: 9px 16px;
+  font-size: 13px;
+}
+
 /* Archiefkeuze na server-herkenning: bewaren is een expliciete keuze (#81). */
 .scan-archive {
   margin-top: 16px;

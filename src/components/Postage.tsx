@@ -117,6 +117,15 @@ export function Postage() {
           </div>
         </div>
       </div>
+      <p className="postage-preview site-width">
+        {t(
+          'Ook per maand: Office Premium — de volledige scanner met tien pagina’s, tekstherkenning op onze server en je persoonlijke archief, plus je eigen klant-inbox.',
+          'Auch monatlich: Office Premium — der vollständige Scanner mit zehn Seiten, Texterkennung auf unserem Server und deinem persönlichen Archiv, plus dein eigenes Postfach.',
+        )}{' '}
+        <Link href="/prijzen" className="premium-inline">
+          {t('Bekijk Premium', 'Premium ansehen')} <ArrowRight size={14} />
+        </Link>
+      </p>
       {checkout !== 'live' && (
         <p className="postage-preview site-width">
           {checkout === 'unavailable'

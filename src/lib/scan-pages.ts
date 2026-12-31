@@ -1,6 +1,12 @@
 import type { CornerPoints, ScanicImageSource } from 'scanic';
 
 export const PAGE_LIMIT = 10;
+/**
+ * Wat een scanner zonder Premium mag: één pagina. Genoeg om te voelen wat de
+ * scanner doet (en om één pagina naar pdf te zetten), te weinig om het
+ * betaalde werk — tien pagina's, server-OCR en het archief — weg te geven.
+ */
+export const DEMO_PAGE_LIMIT = 1;
 export const FILE_LIMIT = 12 * 1024 * 1024;
 export const SCAN_TYPES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf';
 export type ScanFilter = 'color' | 'gray' | 'mono';
@@ -227,7 +233,17 @@ export async function photograph(video: HTMLVideoElement, quad: CornerPoints | n
   return newPage(canvas, true, '', crop);
 }
 
-export async function importPages(files: File[], remaining: number, signal: AbortSignal) {
+export async function importPages(
+  files: File[],
+  remaining: number,
+  signal: AbortSignal,
+  /**
+   * Meldt hoeveel pagina's van een pdf niet meekwamen omdat de limiet vol was.
+   * De scanner vertelt dat aan de gebruiker: zonder abonnement is dat de grens
+   * van de demo, met abonnement de grens van tien pagina's.
+   */
+  onTrim?: (skipped: number) => void,
+) {
   if (!files.length || files.length > remaining) throw new Error('page_count');
   const pages: ScanPage[] = [];
   for (const file of files) {
@@ -244,8 +260,9 @@ export async function importPages(files: File[], remaining: number, signal: Abor
       });
       try {
         const doc = await task.promise;
-        if (pages.length + doc.numPages > remaining) throw new Error('page_count');
-        for (let p = 1; p <= doc.numPages; p++) {
+        const take = Math.min(doc.numPages, remaining - pages.length);
+        if (take < doc.numPages) onTrim?.(doc.numPages - take);
+        for (let p = 1; p <= take; p++) {
           signal.throwIfAborted();
           const page = await doc.getPage(p);
           const content = await page.getTextContent();

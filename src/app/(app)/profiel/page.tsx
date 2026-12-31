@@ -16,6 +16,7 @@ import { useOffice } from '@/components/OfficeProvider';
 import { AddressEditor } from '@/components/AddressBook';
 import { PasskeySettings } from '@/components/PasskeySettings';
 import { InboxSettings } from '@/components/InboxSettings';
+import { PremiumSettings } from '@/components/PremiumSettings';
 import { BrainiMemorySettings } from '@/components/BrainiMemory';
 import { addressOf } from '@/lib/office';
 import { api, Loading, Modal, PageHead, useList, RequestError } from '@/components/UI';
@@ -126,6 +127,9 @@ export default function ProfilePage() {
         </section>
         <section className="cb-card p-6 md:col-span-2">
           <PasskeySettings />
+        </section>
+        <section className="md:col-span-2">
+          <PremiumSettings />
         </section>
         <section className="md:col-span-2">
           <InboxSettings />

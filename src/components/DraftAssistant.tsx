@@ -57,7 +57,7 @@ export function DraftAssistant({
   onChange: (change: Partial<Draft>) => void;
   onResult: (change: Partial<Draft>) => void;
 }) {
-  const { t, ai, claimTransfer } = useOffice();
+  const { t, ai, claimTransfer, premium } = useOffice();
   const transfer = useSearchParams().get('pick');
   const takeUpload = useEffectEvent((key: string) => {
     const data = claimTransfer(key);
@@ -249,7 +249,9 @@ export function DraftAssistant({
               </span>
               <b>{t('Scannen of uploaden', 'Scannen oder hochladen')}</b>
               <small>
-                {t('Camera, foto’s of pdf · tot 10 pagina’s', 'Kamera, Fotos oder PDF · bis zu 10 Seiten')}
+                {premium
+                  ? t('Camera, foto’s of pdf · tot 10 pagina’s', 'Kamera, Fotos oder PDF · bis zu 10 Seiten')
+                  : t('Camera, foto’s of pdf · demo van 1 pagina', 'Kamera, Fotos oder PDF · Demo mit 1 Seite')}
               </small>
             </button>
           )}

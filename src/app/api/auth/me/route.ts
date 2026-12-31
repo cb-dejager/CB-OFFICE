@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
+import { hasPremium } from '@/lib/premium';
 import { readJsonBody } from '@/lib/request-body';
 
 export async function GET() {
@@ -9,7 +10,11 @@ export async function GET() {
   const headers = { 'Cache-Control': 'private, no-store' };
   if (!user) return Response.json({ user: null }, { status: 401, headers });
   return Response.json(
-    { user: { id: user.id, email: user.email, name: user.name, locale: user.locale } },
+    {
+      user: { id: user.id, email: user.email, name: user.name, locale: user.locale },
+      // De client ververst hiermee na een geslaagde betaling zonder herladen.
+      premium: await hasPremium(user.id, user.isDemo),
+    },
     { headers },
   );
 }

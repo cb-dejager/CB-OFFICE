@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
   },
   // The app serves payment and address data behind passkeys, so every response
   // gets the same baseline. `/api/health` stays reachable without a session.
+  //
+  // De scanner is de enige plek die de camera nodig heeft. Een blanket
+  // `camera=()` zou hem stilzwijgend breken (de browser weigert dan zonder
+  // prompt), dus de drie pagina's met een camera krijgen `camera=(self)` en de
+  // rest houdt de camera dicht.
   async headers() {
     return [
       {
@@ -34,6 +39,10 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      ...['/scanner', '/gratis', '/generator'].map((source) => ({
+        source,
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' }],
+      })),
     ];
   },
 };

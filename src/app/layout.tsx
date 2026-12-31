@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { requestLanguage } from '@/lib/seo';
 import { getCurrentUser } from '@/lib/auth';
+import { hasPremium } from '@/lib/premium';
 import { checkoutMode, mailConfigured } from '@/lib/configuration';
 import { aiEnabled } from '@/lib/ai';
 import { OfficeProvider } from '@/components/OfficeProvider';
@@ -25,6 +26,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = account
     ? { id: account.id, name: account.name || account.email, email: account.email, demo: !!account.isDemo }
     : null;
+  // Premium = actief Stripe-abonnement; de scanner leest dit recht uit de context.
+  const premium = account ? await hasPremium(account.id, account.isDemo) : false;
   return (
     <html lang={locale} data-scroll-behavior="smooth">
       <body>
@@ -34,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           checkout={checkoutMode(user?.demo)}
           ai={aiEnabled() && !!user && !user.demo}
           mail={mailConfigured() && !!user && !user.demo}
+          premium={premium}
         >
           <BrainiHost contact={businessContact()}>{children}</BrainiHost>
         </OfficeProvider>

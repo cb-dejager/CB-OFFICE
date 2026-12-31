@@ -63,7 +63,14 @@ export async function recognizePagesSmart(
   pages: ScanPage[],
   report: (page: number, progress: number) => void,
   signal: AbortSignal,
+  /**
+   * `server: false` slaat het serverspoor over. Gebruikt de scanner zolang de
+   * gebruiker geen Premium heeft: dan herkent tesseract in het tabblad en
+   * verlaat de pagina het apparaat niet (de route antwoordt anders met 402).
+   */
+  options: { server?: boolean } = {},
 ): Promise<Recognition> {
+  const useServer = options.server !== false;
   let archive: Recognition['archive'] | undefined;
   // Split visuele pagina's (foto/bijsneden) en hergebruik paginatekst waar het mag.
   const visual: number[] = [];
@@ -74,7 +81,7 @@ export async function recognizePagesSmart(
     else visual.push(index);
   });
 
-  if (visual.length > 0) {
+  if (visual.length > 0 && useServer) {
     const form = new FormData();
     visual.forEach((pageIndex, position) => {
       const blob = pages[pageIndex].image;

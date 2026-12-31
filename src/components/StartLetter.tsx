@@ -9,7 +9,7 @@ import { AppIcon } from './Apps';
 import './start-letter.css';
 
 export function StartLetter() {
-  const { user, t } = useOffice();
+  const { user, t, premium } = useOffice();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const options = [
@@ -22,7 +22,9 @@ export function StartLetter() {
     {
       icon: 'scan',
       title: t('Brief scannen', 'Brief scannen'),
-      hint: t('Camera, foto’s of pdf · tot 10 pagina’s.', 'Kamera, Fotos oder PDF · bis zu 10 Seiten.'),
+      hint: premium
+        ? t('Camera, foto’s of pdf · tot 10 pagina’s.', 'Kamera, Fotos oder PDF · bis zu 10 Seiten.')
+        : t('Camera, foto’s of pdf · demo van 1 pagina.', 'Kamera, Fotos oder PDF · Demo mit 1 Seite.'),
       path: '/scanner',
     },
     {
