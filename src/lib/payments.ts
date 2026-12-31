@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { creditPurchase } from './credits';
+import { ensureLabel } from './shipping/assign';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
@@ -132,7 +133,9 @@ export async function handleStripeCallback(rawBody: string, signature: string | 
     await creditPurchase(session);
     return null;
   }
-  return reconcileSession(session, event.type);
+  const order = await reconcileSession(session, event.type);
+  if (order?.status === 'paid') await labelSafely(order.id);
+  return order;
 }
 
 async function releaseUnbound(order: StoredOrder, status: 'expired' | 'cancelled') {
@@ -204,4 +207,18 @@ export async function hostedPayment(
   const updated = await reconcileSession(session, action);
   if (!updated) throw new OrderProblem('order', 404);
   return { order: updated };
+}
+
+/**
+ * Barcode en verzendlabel horen bij een betaalde bestelling, maar mogen de
+ * webhook nooit laten klappen: een tweede bezorging van Stripe zou dan opnieuw
+ * een afboeking proberen. Een fout blijft zichtbaar in `orders.labelStatus`.
+ */
+export async function labelSafely(orderId: string) {
+  try {
+    return await ensureLabel(orderId);
+  } catch (error) {
+    console.error('[orders] label failed', orderId, error instanceof Error ? error.message : error);
+    return null;
+  }
 }

@@ -322,6 +322,21 @@ export const orders = pgTable(
     shippingMethod: varchar('shipping_method', { length: 30 }).default('standard'),
     priceCents: integer('price_cents').default(149),
     trackingCode: varchar('tracking_code', { length: 100 }),
+    // Eigen code per poststuk (CB + jaar + volgnummer + controleletter) en het
+    // resultaat van de vervoerderkoppeling. De code staat ook in het adresvenster
+    // van de definitieve brief, zodat printkamer en vervoerder hetzelfde lezen.
+    barcode: varchar('barcode', { length: 40 }).unique(),
+    labelStatus: varchar('label_status', { length: 20 }),
+    label: jsonb('label').$type<{
+      provider: 'sendcloud' | 'deutschepost' | 'internal';
+      barcode: string;
+      tracking: string | null;
+      url: string | null;
+      trackingUrl: string | null;
+      status: 'created' | 'failed';
+      error: string | null;
+      createdAt: string;
+    }>(),
     guestEmail: varchar('guest_email', { length: 255 }),
     snapshot: jsonb('snapshot'),
     // Legacy orders were simulations. No existing row may become a live print job.

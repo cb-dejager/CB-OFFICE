@@ -259,6 +259,32 @@ export function ShipmentDetails({ initial, returned }: { initial: Order; returne
               </li>
             )}
           </ol>
+          {order.barcode && (
+            <div className="post-tracker">
+              <p>{t('Poststuk', 'Sendung')}</p>
+              <b>{order.barcode}</b>
+              <div className="mt-2 flex flex-wrap gap-4">
+                <a
+                  className="mini-link"
+                  href={`/api/orders/${order.id}/document`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('Brief met code (pdf)', 'Brief mit Code (PDF)')}
+                  <ArrowUpRight size={15} />
+                </a>
+                <a
+                  className="mini-link"
+                  href={`/api/orders/${order.id}/label`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('Verzendlabel', 'Versandlabel')}
+                  <ArrowUpRight size={15} />
+                </a>
+              </div>
+            </div>
+          )}
           {step === 3 && order.trackingCode && (
             <div className="post-tracker">
               <p>Track & trace</p>

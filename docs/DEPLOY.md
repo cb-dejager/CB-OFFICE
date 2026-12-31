@@ -222,6 +222,37 @@ onbeperkt ondertekenen bevat. De pdf zelf wordt nooit geüpload.
 pdf kiezen, handtekening typen, op de pagina klikken, downloaden — en test
 daarna de grens (geen download meer, wel het aanbod).
 
+## Barcode en verzendlabel per poststuk
+
+Elk poststuk krijgt één code: `CB` + jaar + tien tekens uit het ordernummer + een
+controleletter (Luhn mod 36), samen vijftien tekens. Die code staat als QR in het
+adresvenster van de brief en als tekst onder de QR. De QR verwijst naar de
+track & trace-link van de vervoerder zodra die er is, anders naar `CBO:<code>`
+zodat de printkamer hem altijd kan scannen. `validBarcode()` keurt de
+controleletter, dus een typefout valt op vóór er iets gedrukt wordt.
+
+**Wanneer het gebeurt:** bij de overgang naar betaald — zowel in de webhook
+(`handleStripeCallback`) als in `/api/orders/[id]/payment`, dus een late of
+dubbele webhook maakt nooit een tweede code (`ensureLabel` claimt de code met
+`where barcode is null`). Een mislukte koppeling zet `labelStatus='failed'` en
+laat de bestelling verder met rust; de knop **Label opnieuw** in het
+beheerscherm probeert het nog eens.
+
+| Variabele | Wat het doet |
+| --- | --- |
+| `SHIPPING_PROVIDER` | `sendcloud`, `deutschepost` of `internal`; leeg = automatisch |
+| `SENDCLOUD_PUBLIC_KEY` / `SENDCLOUD_SECRET_KEY` | Sendcloud API-sleutels (Dokploy-secret, nooit in de repo) |
+| `SENDCLOUD_SHIPMENT_ID` | id van het shipment in Sendcloud (Verzending → Integraties → Uitgebreid) |
+| `DP_PARTNER_URL` / `DP_PARTNER_KEY` | Deutsche Post Partner-API voor Warenpost |
+| `DP_PARTNER_PRODUCT` | productcode bij Deutsche Post, standaard `WARENPOST` |
+
+Zonder sleutels werkt de keten gewoon door: we drukken ons eigen A6-label
+(`/api/orders/[id]/label`) en de brief met QR (`/api/orders/[id]/document`).
+Simulaties (`OFFICE_CHECKOUT=preview`) gebruiken **nooit** een echte koppeling,
+dus testen kost geen porto. `node scripts/preflight.mjs` meldt
+`shipping — own barcode + A6 label with QR` en weigert een half ingestelde
+koppeling (één sleutel, of een sleutel zonder shipment-id).
+
 ## Persoonlijk Paperless-archief (tag per gebruiker)
 
 

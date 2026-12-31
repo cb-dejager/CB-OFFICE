@@ -1,6 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { accountOrder, customerOrder, OrderProblem } from '@/lib/order-store';
-import { hostedPayment } from '@/lib/payments';
+import { hostedPayment, labelSafely } from '@/lib/payments';
 import { scheduleEmails } from '@/lib/order-emails';
 import { allowCall } from '@/lib/limits';
 import { readJsonBody } from '@/lib/request-body';
@@ -18,6 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return Response.json({ error: 'simulation' }, { status: 409 });
   try {
     const { order, url } = await hostedPayment(item, input.action);
+    if (order.status === 'paid') await labelSafely(order.id);
     if (order.paidAt && order.checkoutMode === 'live') scheduleEmails();
     return Response.json(
       { order: customerOrder(order), url },

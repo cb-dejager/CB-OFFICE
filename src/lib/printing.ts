@@ -1,10 +1,11 @@
 import type { jsPDF } from 'jspdf';
 import type { Mailing } from './office';
+import { qrPayload } from './shipping/barcode';
 import { Ink, decodeMark, type Mark } from './signature';
 
 export type Line = { x: number; y: number; text: string; size: number; bold: boolean; muted: boolean };
 export type SignPlacement = { mark: Mark; x: number; y: number; scale: number };
-export type Paper = { lines: Line[]; signature?: SignPlacement };
+export type Paper = { lines: Line[]; signature?: SignPlacement; qr?: { x: number; y: number; size: number } };
 const clean = (value?: string | null) =>
   (value || '')
     .replace(/\r\n?/g, '\n')
@@ -14,7 +15,14 @@ const countryName = (country?: string | null) =>
   country === 'DE' ? 'DEUTSCHLAND' : country === 'NL' ? 'NEDERLAND' : '';
 
 // Coordinates are millimetres; both the responsive SVG preview and printable PDF use this single layout.
-function layout(pdf: jsPDF, letter: Mailing): Paper[] {
+type AddressWindow = { qr: string; code: string };
+
+/**
+ * Het adresvenster is 90 × 45 mm op 20 mm van links en 45 mm van boven — de
+ * standaardmaat van een vensterenvelop. De QR staat rechtsonder in dat venster
+ * en de adresregels worden smaller, zodat er nooit tekst onder de code schuift.
+ */
+function layout(pdf: jsPDF, letter: Mailing, window?: AddressWindow): Paper[] {
   const sign = decodeMark(letter.signature);
   const pages: Paper[] = [{ lines: [] }];
   let sheet = pages[0];
@@ -40,20 +48,34 @@ function layout(pdf: jsPDF, letter: Mailing): Paper[] {
     .filter(Boolean)
     .join(' · ')
     .replaceAll('\n', ' · ');
+  const narrow = !!window;
   let pts = 7.4;
-  while (pts > 5.5 && wrap(returnLine, 82, pts).length > 3) pts -= 0.2;
-  wrap(returnLine, 82, pts)
+  while (pts > 5.5 && wrap(returnLine, narrow ? 60 : 82, pts).length > 3) pts -= 0.2;
+  wrap(returnLine, narrow ? 60 : 82, pts)
     .slice(0, 3)
     .forEach((s, i) => add(s, 22, 46 + i * 2.85, pts, false, true));
   const to = [recipient, toAddress, foreign && !toAddress.toUpperCase().includes(country) ? country : '']
     .filter(Boolean)
     .join('\n');
+  const addressWidth = narrow ? 62 : 81;
   let pt = 11;
-  while (pt > 7 && wrap(to, 81, pt).length * pt * 0.44 > 35) pt -= 0.5;
-  wrap(to, 81, pt)
+  while (pt > 7 && wrap(to, addressWidth, pt).length * pt * 0.44 > 35) pt -= 0.5;
+  wrap(to, addressWidth, pt)
     .slice(0, 11)
     .forEach((s, i) => add(s, 22, 56 + i * pt * 0.44, pt));
   // A previously signed letter keeps the day visible when it was signed.
+  // De QR hoort bij het poststuk, niet bij de brieftekst: één keer, op pagina 1.
+  if (window) {
+    const qrSize = 15;
+    const qrX = 103 - qrSize;
+    pdf.addImage(window.qr, 'PNG', qrX, 57, qrSize, qrSize);
+    // De code zelf loopt mee als gewone regel, zodat het schermvoorbeeld hem
+    // ook toont en er maar één plek is die de tekst zet.
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(5.2);
+    sheet.qr = { x: qrX, y: 57, size: qrSize };
+    add(window.code, 103 - pdf.getTextWidth(window.code), 75, 5.2, false, true);
+  }
   const printDate = sign?.date || letter.date;
   const date = new Intl.DateTimeFormat(letter.locale === 'de' ? 'de-DE' : 'nl-NL', {
     timeZone: 'Europe/Amsterdam',
@@ -167,9 +189,21 @@ function drawSignature(pdf: jsPDF, { mark, x, y, scale }: SignPlacement) {
   pdf.restoreGraphicsState();
 }
 
+async function qrImage(letter: Mailing) {
+  if (!letter.barcode) return null;
+  const { default: QRCode } = await import('qrcode');
+  const qr = await QRCode.toDataURL(qrPayload(letter.barcode, letter.trackingUrl), {
+    margin: 0,
+    errorCorrectionLevel: 'M',
+    width: 320,
+  });
+  return { qr, code: letter.barcode };
+}
+
 export async function previewPages(letter: Mailing) {
   const { jsPDF } = await import('jspdf');
-  return layout(new jsPDF({ format: 'a4', unit: 'mm' }), letter);
+  const window = await qrImage(letter).catch(() => null);
+  return layout(new jsPDF({ format: 'a4', unit: 'mm' }), letter, window || undefined);
 }
 export async function createPdf(documents: Mailing[]) {
   const { jsPDF } = await import('jspdf');
@@ -177,7 +211,10 @@ export async function createPdf(documents: Mailing[]) {
   pdf.setProperties({ creator: 'CollaBrains Office', title: 'CollaBrains Office' });
   let first = true;
   for (const letter of documents) {
-    for (const sheet of layout(pdf, letter)) {
+    // Eén QR per poststuk; mislukt de QR-generator, dan drukt de brief gewoon
+    // zonder code af in plaats van helemaal niet.
+    const window = await qrImage(letter).catch(() => null);
+    for (const sheet of layout(pdf, letter, window || undefined)) {
       if (!first) pdf.addPage('a4');
       first = false;
       if (letter.proof) {

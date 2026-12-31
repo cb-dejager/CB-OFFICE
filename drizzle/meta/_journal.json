@@ -57,6 +57,13 @@
       "when": 1798708276851,
       "tag": "0007_jittery_demogoblin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798714267970,
+      "tag": "0008_absent_the_twelve",
+      "breakpoints": true
     }
   ]
 }

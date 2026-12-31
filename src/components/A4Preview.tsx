@@ -20,6 +20,7 @@ export function A4Preview({
   date,
   locale,
   signature,
+  barcode,
 }: Partial<Mailing>) {
   const { t, de } = useOffice();
   const [papers, setPapers] = useState<Paper[]>([]);
@@ -48,6 +49,7 @@ export function A4Preview({
         signature,
         date,
         locale: lang,
+        barcode: barcode || null,
       })
         .then((p) => {
           if (!active) return;
@@ -77,6 +79,7 @@ export function A4Preview({
     signature,
     date,
     lang,
+    barcode,
   ]);
   function turn(n: number) {
     setIndex(n);
@@ -190,6 +193,28 @@ export function A4Preview({
               {line.text}
             </text>
           ))}
+          {papers[page]?.qr && (
+            <g>
+              <rect
+                x={papers[page].qr!.x}
+                y={papers[page].qr!.y}
+                width={papers[page].qr!.size}
+                height={papers[page].qr!.size}
+                fill="none"
+                stroke="#1c1c1c"
+                strokeWidth="0.2"
+              />
+              <text
+                x={papers[page].qr!.x + papers[page].qr!.size / 2}
+                y={papers[page].qr!.y + papers[page].qr!.size / 2}
+                fontSize="3.2"
+                fill="#606060"
+                textAnchor="middle"
+              >
+                QR
+              </text>
+            </g>
+          )}
           {placed && (
             <g className="a4-mark" transform={`translate(${placed.x} ${placed.y}) scale(${placed.scale})`}>
               <InkMark mark={placed.mark} />
