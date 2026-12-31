@@ -112,8 +112,8 @@ export default function LegalPage() {
           </h2>
           <p>
             {t(
-              'Wij drukken en verpakken je brief en dragen hem over aan de vervoerder die bij je bestemming hoort: PostNL voor Nederland, Deutsche Post voor Duitsland. De vervoerder doet de bezorging en is daarvoor verantwoordelijk volgens zijn eigen voorwaarden. Die voorwaarden gaan dus over het transport zelf — niet over de inhoud van je brief of over onze dienst.',
-              'Wir drucken und verpacken deinen Brief und übergeben ihn an den Carrier deines Ziellandes: PostNL für die Niederlande, Deutsche Post für Deutschland. Die Zustellung übernimmt der Carrier und ist dafür nach seinen eigenen Bedingungen verantwortlich. Diese Bedingungen betreffen den Transport selbst – nicht den Inhalt deines Briefs oder unsere Leistung.',
+              'Wij drukken en verpakken je brief en dragen hem over aan de vervoerder die bij je bestemming hoort: PostNL voor Nederland, Deutsche Post voor Duitsland. De vervoerder doet de bezorging en is daarvoor verantwoordelijk volgens zijn eigen voorwaarden. Die voorwaarden gaan dus over het transport zelf — niet over de inhoud van je brief of over onze dienst. De post naar Duitsland wordt bij ons op locatie door Deutsche Post opgehaald, nadat wij hem hebben geprint en geënvelopteerd.',
+              'Wir drucken und verpacken deinen Brief und übergeben ihn an den Carrier deines Ziellandes: PostNL für die Niederlande, Deutsche Post für Deutschland. Die Zustellung übernimmt der Carrier und ist dafür nach seinen eigenen Bedingungen verantwortlich. Diese Bedingungen betreffen den Transport selbst – nicht den Inhalt deines Briefs oder unsere Leistung. Die Post nach Deutschland wird bei uns vor Ort von der Deutschen Post abgeholt, nachdem wir sie gedruckt und kuvertiert haben.',
             )}
           </p>
           <ul className="ml-5 list-disc space-y-2">

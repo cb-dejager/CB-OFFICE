@@ -71,7 +71,7 @@ export async function customerMail(kind: 'paid' | 'sent', order: Receipt, origin
     : t('Betaling gelukt — ik ga je brief drukken', 'Zahlung erhalten — ich drucke deinen Brief');
   const intro = sent
     ? t(
-        `Ik heb je brief aan ${carrier} gegeven. Vanaf hier is het aan hen.`,
+        `Ik heb je brief aan ${carrier} meegegeven. Vanaf hier is het aan hen.`,
         `Ich habe deinen Brief an ${carrier} übergeben. Ab hier sind sie zuständig.`,
       )
     : t(

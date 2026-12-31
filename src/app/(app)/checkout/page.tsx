@@ -404,8 +404,8 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                   </li>
                   <li>
                     {t(
-                      `Wij printen, enveloperen en geven je brief af bij ${carrier}.`,
-                      `Wir drucken, kuvertieren und übergeben deinen Brief an ${carrier}.`,
+                      `Wij printen en enveloperen je brief; ${carrier} neemt hem mee.`,
+                      `Wir drucken und kuvertieren deinen Brief; ${carrier} nimmt ihn mit.`,
                     )}
                   </li>
                 </ol>
