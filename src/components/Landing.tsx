@@ -31,7 +31,7 @@ import type { ShippingProof } from '@/lib/shipping-proof';
 
 type IntroProps = { proof: ShippingProof; partner: boolean };
 
-function Intro({ proof, partner }: IntroProps) {
+function Intro({ proof }: IntroProps) {
   const { t, de } = useOffice();
   const locale = de ? 'de-DE' : 'nl-NL';
   const price = (priceCents.standard / 100).toLocaleString(locale, { minimumFractionDigits: 2 });
@@ -42,47 +42,6 @@ function Intro({ proof, partner }: IntroProps) {
       <section className="site-width first-scene" aria-labelledby="headline">
         <div className="hero-stage">
           <div className="hero-copy">
-            <div className="trust-bar" role="group" aria-label={t('Waarom klanten voor ons kiezen', 'Warum Kunden uns wählen')}>
-              <span className="trust-carriers">
-                <span className="trust-label">{t('Verzending via', 'Versand mit')}</span>
-                <Image src="/brand/postnl.svg" alt="PostNL" width={34} height={34} unoptimized />
-                <Image
-                  className="trust-dp"
-                  src="/brand/deutsche-post.svg"
-                  width={104}
-                  height={23}
-                  alt="Deutsche Post"
-                  unoptimized
-                />
-                {partner && (
-                  <span className="trust-partner">
-                    {t('In samenwerking met Deutsche Post', 'In Zusammenarbeit mit der Deutschen Post')}
-                  </span>
-                )}
-              </span>
-              <span className="trust-divider" aria-hidden="true" />
-              <span className="trust-item">
-                <ShieldCheck size={15} aria-hidden="true" />
-                {t('Veilig betalen met Stripe', 'Sicher zahlen mit Stripe')}
-              </span>
-              <span className="trust-item">
-                <Scale size={15} aria-hidden="true" />
-                {t('AVG-conform', 'DSGVO-konform')}
-              </span>
-              <span className="trust-item">
-                <KeyRound size={15} aria-hidden="true" />
-                {t('Passkey-login', 'Passkey-Login')}
-              </span>
-              {proof.reviews && (
-                <span className="trust-item trust-rating">
-                  <Star size={15} fill="currentColor" aria-hidden="true" />
-                  <b>
-                    {proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5
-                  </b>
-                  {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
-                </span>
-              )}
-            </div>
             <h1 id="headline" lang={de ? 'de' : 'nl'}>
               {t('Brieven sturen,', 'Briefe senden,')}
               <br />
@@ -142,6 +101,36 @@ function Intro({ proof, partner }: IntroProps) {
           <GlobeStage />
         </div>
         <AppGrid />
+        <div
+          className="trust-line"
+          role="group"
+          aria-label={t('Veilig betalen, privacy en inloggen', 'Sichere Zahlung, Datenschutz und Anmeldung')}
+        >
+          <span className="trust-item">
+            <ShieldCheck size={15} aria-hidden="true" />
+            {t('Veilig betalen met Stripe', 'Sicher zahlen mit Stripe')}
+          </span>
+          <span className="trust-sep" aria-hidden="true" />
+          <span className="trust-item">
+            <Scale size={15} aria-hidden="true" />
+            {t('AVG-conform', 'DSGVO-konform')}
+          </span>
+          <span className="trust-sep" aria-hidden="true" />
+          <span className="trust-item">
+            <KeyRound size={15} aria-hidden="true" />
+            {t('Passkey-login', 'Passkey-Login')}
+          </span>
+          {proof.reviews && (
+            <>
+              <span className="trust-sep" aria-hidden="true" />
+              <span className="trust-item trust-rating">
+                <Star size={15} fill="currentColor" aria-hidden="true" />
+                <b>{proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5</b>
+                {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
+              </span>
+            </>
+          )}
+        </div>
         <a
           className="explore-cue"
           href="#zo-werkt-het"
@@ -342,7 +331,7 @@ export function Landing({ proof, partner, templateCount }: IntroProps & { templa
         <Intro proof={proof} partner={partner} />
         <StatsStrip proof={proof} templateCount={templateCount} />
         <Workflow />
-        <Postage />
+        <Postage partner={partner} />
         <Questions />
         <section className="finale">
           <div className="site-width">
