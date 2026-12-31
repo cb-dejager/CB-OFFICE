@@ -5,11 +5,12 @@ import { db } from '@/db';
 import { passkeys } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
 import { consumeChallenge, webAuthnConfig } from '@/lib/webauthn';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const data = await request.json().catch(() => null) as { response?: RegistrationResponseJSON; challenge?: unknown } | null;
+  const data = await readJsonBody(request, 16_000) as { response?: RegistrationResponseJSON; challenge?: unknown } | null;
   const response = data?.response;
   const challenge = typeof data?.challenge === 'string' ? data.challenge : '';
   if (!response?.id || !challenge) return NextResponse.json({ error: 'Ongeldige passkey-reactie.' }, { status: 400 });

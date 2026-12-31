@@ -3,13 +3,14 @@ import { db } from '@/db';
 import { orders } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
 import { isId } from '@/lib/office';
+import { readJsonBody } from '@/lib/request-body';
 import { shippedLetter } from '@/lib/shipping-proof';
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user || user.isDemo) return Response.json({ error: 'Unauthorized' }, { status: 403 });
   const { id } = await params;
-  const data = await request.json().catch(() => null);
+  const data = await readJsonBody(request, 2_000);
   const stars: unknown = data?.stars;
   if (
     !isId(id) ||

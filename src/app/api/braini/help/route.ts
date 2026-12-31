@@ -3,6 +3,7 @@ import { helpReply, helpTopic, type BrainiTopic } from '@/lib/braini';
 import { allowCall } from '@/lib/limits';
 import { officeOrigin } from '@/lib/configuration';
 import { supportSite } from '@/lib/office-contact';
+import { readJsonBody } from '@/lib/request-body';
 
 const topics: Partial<Record<BrainiTopic, string>> = {
   scan: '/scanner',
@@ -33,9 +34,8 @@ export async function POST(request: Request) {
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
     return new Response(null, { status: 415, headers });
   }
-  if (Number(request.headers.get('content-length')) > 4096)
-    return new Response(null, { status: 413, headers });
-  const payload = await request.json().catch(() => null);
+  const payload = await readJsonBody(request, 4_096);
+  if (payload === null) return new Response(null, { status: 413, headers });
   if (
     typeof payload?.question !== 'string' ||
     !payload.question.trim() ||

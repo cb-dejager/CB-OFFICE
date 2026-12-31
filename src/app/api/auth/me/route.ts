@@ -2,16 +2,21 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) return Response.json({ user: null }, { status: 401 });
-  return Response.json({ user: { id: user.id, email: user.email, name: user.name, locale: user.locale } });
+  const headers = { 'Cache-Control': 'private, no-store' };
+  if (!user) return Response.json({ user: null }, { status: 401, headers });
+  return Response.json(
+    { user: { id: user.id, email: user.email, name: user.name, locale: user.locale } },
+    { headers },
+  );
 }
 export async function PUT(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.isDemo) return Response.json({ error: 'Unauthorized' }, { status: 403 });
-  const data = await request.json().catch(() => null);
+  const data = await readJsonBody(request, 2_000);
   const name = typeof data?.name === 'string' ? data.name.trim() : '';
   if (!name || name.length > 130) return Response.json({ error: 'Invalid name' }, { status: 400 });
   await db

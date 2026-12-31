@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { allowCall } from '@/lib/limits';
+import { readJsonBody } from '@/lib/request-body';
 import {
   createScanTask,
   discardScanTask,
@@ -144,7 +145,7 @@ export async function PATCH(req: Request) {
   const who = await decisionUser();
   if (!who.ok) return who.response;
   const taskId = new URL(req.url).searchParams.get('taskId') ?? '';
-  const body = (await req.json().catch(() => null)) as { keep?: unknown } | null;
+  const body = (await readJsonBody(req, 4_000)) as { keep?: unknown } | null;
   if (body?.keep !== true) {
     return NextResponse.json({ error: 'Verwacht {keep: true}' }, { status: 400 });
   }

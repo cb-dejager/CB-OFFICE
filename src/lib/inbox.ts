@@ -159,31 +159,50 @@ export async function claimInbox(userId: string, rawHandle: string, displayName:
   }
   if (row.status === 'active') return { ok: false, error: 'already-active' };
 
-  // Uniciteit: eerst lokaal, daarna leunt Stalwart op zijn eigen uniciteit.
-  const [taken] = await db
-    .select({ id: inboxes.id })
-    .from(inboxes)
-    .where(and(eq(inboxes.handle, handle)))
-    .limit(1);
-  if (taken) return { ok: false, error: 'taken' };
+  // Reserveer de handle atomair vóór de Stalwart-aanroep. De unieke index op
+  // inboxes.handle beslist welke klant wint; een pre-check met SELECT is geen
+  // slot en liet twee gelijktijdige claims beide bij Stalwart aankomen.
+  // Een al eerder gereserveerde pending-rij met dezelfde handle (na een
+  // mislukte vorige poging) mag gewoon opnieuw geprobeerd worden.
+  if (row.handle !== handle) {
+    try {
+      const reserved = await db
+        .update(inboxes)
+        .set({ handle, domain: cfg.domain, updatedAt: new Date() })
+        .where(and(eq(inboxes.id, row.id), eq(inboxes.status, 'pending')))
+        .returning({ id: inboxes.id });
+      if (reserved.length === 0) return { ok: false, error: 'suspended' };
+    } catch (error) {
+      if (isUniqueViolation(error)) return { ok: false, error: 'taken' };
+      throw error;
+    }
+  }
 
   let created: { email: string; stalwartId: number | null };
   try {
     created = await createInbox(handle, displayName);
   } catch (error) {
     console.error('inbox-claim: stalwart create failed', error);
+    // Laat de handle weer vrij zodat een nieuwe poging of een andere klant kan kiezen.
+    await db
+      .update(inboxes)
+      .set({ handle: null, updatedAt: new Date() })
+      .where(and(eq(inboxes.id, row.id), eq(inboxes.handle, handle), eq(inboxes.status, 'pending')))
+      .catch((releaseError) => console.error('inbox-claim: handle release failed', releaseError));
     return { ok: false, error: 'upstream' };
   }
-  const now = new Date();
   await db
     .update(inboxes)
-    .set({
-      handle,
-      domain: cfg.domain,
-      stalwartId: created.stalwartId,
-      status: 'active',
-      updatedAt: now,
-    })
+    .set({ stalwartId: created.stalwartId, status: 'active', updatedAt: new Date() })
     .where(eq(inboxes.id, row.id));
   return { ok: true, email: created.email };
+}
+
+/** Postgres unique_violation (23505), ook wanneer drizzle het in `cause` verpakt. */
+function isUniqueViolation(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e && depth < 5; depth++) {
+    if (typeof e === 'object' && 'code' in e && (e as { code?: unknown }).code === '23505') return true;
+    e = typeof e === 'object' && e !== null && 'cause' in e ? (e as { cause?: unknown }).cause : undefined;
+  }
+  return false;
 }

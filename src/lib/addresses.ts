@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { contacts, profiles } from '@/db/schema';
 import { getCurrentUser } from './auth';
 import { isId } from './office';
+import { readJsonBody } from './request-body';
 
 export async function writeAddress(req: Request, sender: boolean, id?: string) {
   const user = await getCurrentUser();
@@ -10,7 +11,7 @@ export async function writeAddress(req: Request, sender: boolean, id?: string) {
   const invalid = () => Response.json({ error: 'Invalid data' }, { status: 422 });
   if (id !== undefined && !isId(id)) return invalid();
   const userId = user.id;
-  const data = await req.json().catch(() => null);
+  const data = await readJsonBody(req, 16_000);
   const string = (key: string, limit: number) =>
     typeof data?.[key] === 'string' ? data[key].replaceAll('\u0000', '').trim().slice(0, limit) : '';
   const common = {

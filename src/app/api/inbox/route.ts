@@ -1,22 +1,19 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { claimInbox, getMyInbox, validateHandle } from '@/lib/inbox';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 });
-  return NextResponse.json(await getMyInbox(user.id));
+  return NextResponse.json(await getMyInbox(user.id), { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Niet ingelogd' }, { status: 401 });
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'invalid-body' }, { status: 400 });
-  }
+  const body: unknown = await readJsonBody(req, 2_000);
+  if (body === null) return NextResponse.json({ error: 'invalid-body' }, { status: 400 });
   const raw = (body as { handle?: unknown })?.handle;
   if (typeof raw !== 'string') return NextResponse.json({ error: 'invalid' }, { status: 400 });
   const { verdict } = validateHandle(raw);

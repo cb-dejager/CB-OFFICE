@@ -8,11 +8,12 @@ import { isId } from '@/lib/office';
 import { openFields } from '@/lib/document-fields';
 import { createPdf } from '@/lib/printing';
 import { allowCall } from '@/lib/limits';
+import { readJsonBody } from '@/lib/request-body';
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.isDemo) return Response.json({ error: 'Unauthorized' }, { status: 403 });
-  const data = await req.json().catch(() => null);
+  const data = await readJsonBody(req, 8_000);
   if (
     !isId(data?.letterId) ||
     typeof data?.to !== 'string' ||
