@@ -20,9 +20,13 @@ try {
   });
   await fallback.page.goto(root, { waitUntil: 'networkidle' });
   await fallback.page.locator('.globe-2d canvas').waitFor();
-  await fallback.page.screenshot({ path: 'test-results/globe-cpu.png' });
+  // Eerst stilstillen, dán het artefact: de 2D-globe tekent anders eindeloos
+  // door met requestAnimationFrame en dan duurt de schermafdruk op een machine
+  // zonder GPU veel te lang. Ruime time-out: dit artefact is voor mensen, het
+  // oordeel hieronder niet.
   await fallback.page.locator('.globe-motion').click();
   assert.equal(await fallback.page.locator('.cinematic-globe').getAttribute('data-still'), 'true');
+  await fallback.page.screenshot({ path: 'test-results/globe-cpu.png', timeout: 45_000 });
   await fallback.page.close();
 
   expectClean([...desktop.issues, ...fallback.issues]);
