@@ -1,6 +1,6 @@
 // Accessibility and runtime health of every state a customer can reach without
-// an account: the landing page, the Braini conversation, the scanner and the two
-// sign-up pages, on desktop and on a phone. Any axe violation, console error or
+// an account: the landing page, the Braini conversation, the scanner, the
+// signing tool, the prices and the two sign-up pages, on desktop and on a phone. Any axe violation, console error or
 // 404 in those states fails this step.
 import { expectClean, auditAccessibility, openBrowser, openPage, root } from './verify/lib.mjs';
 
@@ -15,7 +15,7 @@ try {
   await desktop.page.close();
 
   const mobile = await openPage(browser, { width: 390, height: 844 });
-  for (const path of ['/', '/scanner', '/login', '/gratis?start=ai']) {
+  for (const path of ['/', '/scanner', '/pdf-ondertekenen', '/prijzen', '/login', '/gratis?start=ai']) {
     await mobile.page.goto(root + path, { waitUntil: 'networkidle' });
     await auditAccessibility(mobile.page, mobile.issues, path);
   }

@@ -103,6 +103,18 @@ else if (premiumPrice) ok('premium', 'subscription checkout configured');
 else if (env('STRIPE_SECRET_KEY') && checkout === 'live')
   warn('premium', 'No STRIPE_PRICE_PREMIUM — /prijzen offers no subscription and the scanner stays a demo');
 else warn('premium', 'not configured — scanner stays a demo for everyone');
+// Tegoed voor pdf-ondertekenen is net als Premium optioneel; half ingesteld is
+// het echte risico (een knop die naar een onbestaande prijs verwijst).
+const creditsPrice = env('STRIPE_PRICE_CREDITS');
+const pack = env('STRIPE_CREDITS_PER_PACK') || '10';
+if (creditsPrice && !/^price_\S+$/.test(creditsPrice))
+  fail('credits', 'STRIPE_PRICE_CREDITS must be a Stripe Price id (price_…)');
+else if (creditsPrice && !env('STRIPE_SECRET_KEY'))
+  fail('credits', 'STRIPE_PRICE_CREDITS set without STRIPE_SECRET_KEY — nobody could buy');
+else if (!/^\d+$/.test(pack) || Number(pack) < 1 || Number(pack) > 1000)
+  fail('credits', 'STRIPE_CREDITS_PER_PACK must be a number between 1 and 1000');
+else if (creditsPrice) ok('credits', `credit pack of ${pack} configured`);
+else warn('credits', 'not configured — pdf-ondertekenen stays at the three free signatures');
 const smtpHost = env('SMTP_HOST'), smtpUser = env('SMTP_USER'), smtpPass = env('SMTP_PASS');
 if (!smtpHost && (smtpUser || smtpPass)) fail('SMTP', 'SMTP_USER/SMTP_PASS set without SMTP_HOST');
 if (smtpUser && !smtpPass) fail('SMTP', 'SMTP_USER set without SMTP_PASS');

@@ -150,13 +150,14 @@ Eén abonnement, twee dingen: de **volledige documentscanner** en de
 scanner leest dat recht via `src/lib/premium.ts`; er is geen tweede
 abonnementsbegrip naast Stripe.
 
-| | Zonder abonnement (demo) | Office Premium |
+| | Gratis (zonder abonnement) | Office Premium |
 |---|---|---|
-| Pagina's per scan | 1 | 10 |
+| Pagina's per scan | 10 | 10 |
 | Tekstherkenning | lokaal in de browser (tesseract) | op onze eigen server (Paperless) |
-| Pdf downloaden | ja, één pagina | ja, tot tien pagina's |
+| Pdf downloaden, draaien, bijsnijden, combineren | ja | ja |
 | Bewaren in archief | nee | ja, als de klant dat kiest |
 | Persoonlijke inbox | nee | ja |
+| Pdf ondertekenen | 3 anoniem + 3 met account | onbeperkt, zonder voetregel |
 
 **Instellen (eenmalig):**
 
@@ -169,9 +170,10 @@ abonnementsbegrip naast Stripe.
    `customer.subscription.updated` en `customer.subscription.deleted` — die
    events worden al verwerkt door `/api/stripe/webhook`.
 4. `node scripts/preflight.mjs` zegt nu `premium — subscription checkout
-   configured`. Zonder `STRIPE_PRICE_PREMIUM` blijft de knop weg, toont
-   `/prijzen` geen bedrag en is de scanner voor iedereen de demo; dat is een
-   geldige toestand, geen fout.
+   configured`. Zonder `STRIPE_PRICE_PREMIUM` blijft de knop weg en toont
+   `/prijzen` geen bedrag; dat is een geldige toestand, geen fout. De scanner
+   blijft dan gewoon gratis werken — het abonnement gaat over server-OCR, het
+   archief en de inbox, niet over scannen zelf.
 
 **Hoe het loopt:** `POST /api/premium/checkout` maakt een Checkout-sessie
 (`mode: subscription`) met het account in `client_reference_id` én in de
@@ -190,8 +192,35 @@ zet een rij in `inboxes` met `status='active'` (of `pending`) en een
 inbox en geen premium.
 
 **Testen zonder Stripe:** `node scripts/verify-scanner.mjs` zet zelf zo'n rij en
-een sessie klaar (met `DATABASE_URL`), test eerst de anonieme demo (één pagina,
-geen archief) en daarna de volledige Premium-flow, en ruimt het account weer op.
+een sessie klaar (met `DATABASE_URL`), test eerst de gratis scanner zonder
+account (twee pagina's, tekst lokaal, geen archief) en daarna de volledige
+Premium-flow, en ruimt het account weer op.
+
+## Tegoed voor pdf ondertekenen (credits)
+
+`/pdf-ondertekenen` laat iedereen drie pdf's gratis ondertekenen (teller in de
+browser), daarna nog drie met een account. Wie meer nodig heeft koopt een
+**tegoedpack** (`mode: payment`, één keer) of neemt Office Premium, dat
+onbeperkt ondertekenen bevat. De pdf zelf wordt nooit geüpload.
+
+**Instellen (eenmalig):**
+
+1. Maak in Stripe een **product** “Tegoed pdf ondertekenen” met een **one-off
+   price** (geen recurring). Noteer het `price_…`-id.
+2. Zet in het project-env: `STRIPE_PRICE_CREDITS=price_…` en
+   `STRIPE_CREDITS_PER_PACK=10` (aantal ondertekeningen per pack; 1–1000).
+3. De webhook heeft `checkout.session.completed` nodig — die verwerkt al
+   `handleStripeCallback`. Een sessie met `metadata.kind='credits'` wordt alleen
+   bijgeschreven in `credit_entries` (idempotent op de sessie-id) en raakt de
+   briefbestellingen niet aan.
+4. `node scripts/preflight.mjs` zegt `credits — pack configured`. Zonder
+   `STRIPE_PRICE_CREDITS` verbergt de tool het pack en verwijst hij naar
+   Premium; dat is een geldige toestand, geen fout. Het bedrag komt altijd uit
+   Stripe (`prices.retrieve`), nooit uit de code.
+
+**Controleren:** `node scripts/verify-sign.mjs` doet wat een klant doet —
+pdf kiezen, handtekening typen, op de pagina klikken, downloaden — en test
+daarna de grens (geen download meer, wel het aanbod).
 
 ## Persoonlijk Paperless-archief (tag per gebruiker)
 
@@ -473,12 +502,15 @@ blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    WEBAUTHN_RP_ID=next.collabrains.nl
    DATABASE_URL=postgresql://<user>:<wachtwoord>@<host-of-netbird-ip>:<port>/office_next
    OFFICE_CHECKOUT=preview
-   # Office Premium (abonnement). Zonder deze drie blijft de scanner een demo
-   # en toont /prijzen geen bedrag en geen abonneerknop — een geldige toestand,
-   # geen fout. Zie "Office Premium (abonnement)" hierboven.
+   # Stripe. Zonder deze regels blijft /prijzen zonder bedrag en zonder
+   # abonneerknop, en verbergt de onderteken-tool het tegoedpack — een geldige
+   # toestand, geen fout. Zie "Office Premium (abonnement)" en "Tegoed voor pdf
+   # ondertekenen (credits)" hierboven.
    STRIPE_SECRET_KEY=
    STRIPE_WEBHOOK_SECRET=
    STRIPE_PRICE_PREMIUM=price_…
+   STRIPE_PRICE_CREDITS=price_…
+   STRIPE_CREDITS_PER_PACK=10
    ```
 
    `OFFICE_CHECKOUT=preview` houdt betalingen in testmodus; pas op `live` als
@@ -504,8 +536,12 @@ blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    - Stripe-webhook: `https://next.collabrains.nl/api/stripe/webhook`
    - `/prijzen` → staat er een bedrag en een knop? Zo niet: `STRIPE_PRICE_PREMIUM`
      ontbreekt (preflight waarschuwt daarover). Eén testbetaling met een
-     testkaart moet eindigen op `/profiel?abonnement=actief`, waarna de scanner
-     tien pagina's doet en `Beheer abonnement` de portal opent.
+     testkaart moet eindigen op `/profiel?abonnement=actief`, waarna de
+     server-OCR en `Beheer abonnement` (de portal) werken.
+   - `/pdf-ondertekenen` → onderteken één pdf en kijk of de teller van 3 naar 2
+     gaat en het bestand een voetregel heeft. Staat er geen tegoedknop, dan
+     ontbreekt `STRIPE_PRICE_CREDITS`; na een testbetaling moet je op
+     `/pdf-ondertekenen?tegoed=actief` terugkomen met een saldo.
 6. **Daarna** — de service deployt elke push naar `release/next` opnieuw, dus
    een merge is vanaf dat moment de uitrol. Let op: een nieuwe env-variabele
    (zoals `STRIPE_PRICE_PREMIUM`) werkt pas na een redeploy. Passkeys binden aan

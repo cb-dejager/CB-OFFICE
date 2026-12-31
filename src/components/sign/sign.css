@@ -1,0 +1,52 @@
+/* De pagina onder de handtekening: een canvas met daarboven de sleepbare
+   handtekeningen. Alles in procenten, zodat de overlay precies meeschaalt met
+   het canvas dat pdf.js tekent. */
+.sign-stage {
+  position: relative;
+  width: 100%;
+  border: 1px solid #e6e2f1;
+  border-radius: 12px;
+  background: #fbfaff;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.sign-page-layer {
+  display: block;
+  width: 100%;
+  line-height: 0;
+}
+.sign-page-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+.sign-mark {
+  position: absolute;
+  cursor: grab;
+  outline: 1px dashed transparent;
+  border-radius: 4px;
+  touch-action: none;
+}
+.sign-mark:hover {
+  outline-color: #b9a4f2;
+}
+.sign-mark.is-selected {
+  outline-color: #6d40db;
+  background: rgba(109, 64, 219, 0.06);
+}
+.sign-mark-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sign-stage-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #6d40db;
+  background: rgba(251, 250, 255, 0.6);
+}

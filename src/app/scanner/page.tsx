@@ -29,15 +29,10 @@ export default function ScannerPage() {
         <div className="scanner-intro">
           <h1>{t('Documentscanner', 'Dokumentenscanner')}</h1>
           <p>
-            {premium
-              ? t(
-                  'Maak van meerdere pagina’s één pdf of gebruik de tekst voor een antwoord.',
-                  'Erstelle aus mehreren Seiten eine PDF oder verwende den Text für eine Antwort.',
-                )
-              : t(
-                  'Scan een pagina naar pdf of laat de tekst herkennen — gratis, in je eigen browser.',
-                  'Scanne eine Seite als PDF oder lasse den Text erkennen — kostenlos, in deinem Browser.',
-                )}
+            {t(
+              'Maak van meerdere pagina’s één pdf of gebruik de tekst voor een antwoord.',
+              'Erstelle aus mehreren Seiten eine PDF oder verwende den Text für eine Antwort.',
+            )}
           </p>
         </div>
         {!premium && (
@@ -45,8 +40,8 @@ export default function ScannerPage() {
             <Crown size={18} />
             <p>
               {t(
-                'Demo: één pagina, en de tekst wordt in je browser herkend. Met Office Premium scan je tot tien pagina’s, herkennen wij de tekst op onze eigen server en bewaar je scans in je persoonlijke archief.',
-                'Demo: eine Seite, Text wird im Browser erkannt. Mit Office Premium scannst du bis zu zehn Seiten, erkennen wir den Text auf unserem eigenen Server und speicherst Scans in deinem persönlichen Archiv.',
+                'Scannen, draaien, combineren en de tekst herkennen: dat werkt hier gratis en volledig, in je eigen browser. Met Office Premium doen wij de tekstherkenning op onze server (sneller, beter Nederlands en Duits), bewaren we scans in je archief als je dat wilt, en hoort je persoonlijke inbox erbij.',
+                'Scannen, drehen, zusammenfügen und Text erkennen: das funktioniert hier kostenlos und vollständig in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server (schneller, besser für Deutsch und Niederländisch), speichern Scans in deinem Archiv, wenn du willst, und dein persönliches Postfach ist inklusive.',
               )}
             </p>
             <Link className="cb-btn cb-btn-soft" href="/prijzen">
@@ -54,6 +49,10 @@ export default function ScannerPage() {
             </Link>
           </div>
         )}
+        <p className="scanner-intro-link">
+          {t('Een pdf ondertekenen in plaats van scannen?', 'Lieber eine PDF unterschreiben statt scannen?')}{' '}
+          <Link href="/pdf-ondertekenen">{t('Zet je handtekening op de pdf', 'Setze deine Unterschrift auf die PDF')}</Link>
+        </p>
         <DocumentScanner
           initialFiles={files}
           onUse={(text) => {

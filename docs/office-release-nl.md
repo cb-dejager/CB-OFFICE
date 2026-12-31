@@ -2,14 +2,21 @@
 
 ## Office Premium: de scanner als abonnement
 
-De documentscanner is vanaf deze versie een Premium-functie. Zonder abonnement
-blijft de scanner bruikbaar als demo: één pagina, randcorrectie en kleurfilters,
-pdf downloaden, en tekstherkenning volledig in de browser. Met Office Premium
-scan je tot tien pagina's, herkennen wij de tekst op onze eigen server (sneller
-en beter voor Nederlands en Duits) en bewaar je scans in je persoonlijke
-archief — alleen als je daar zelf voor kiest. Hetzelfde abonnement geeft de
-persoonlijke klant-inbox. Prijs, voorwaarden en opzeggen staan op `/prijzen` en
-in *Mijn gegevens*; opzeggen kan maandelijks via de beheerpagina van Stripe.
+De documentscanner is gratis en volledig in de browser: tot tien pagina's,
+camera of bestanden, randdetectie, perspectiefcorrectie, draaien, bijsnijden,
+kleurfilters, herschikken, delen, pdf downloaden en tekstherkenning met
+tesseract op het apparaat zelf. Office Premium verplaatst de tekstherkenning
+naar onze eigen server (sneller en beter voor Nederlands en Duits), bewaart
+scans in je persoonlijke archief — alleen als je daar zelf voor kiest — en geeft
+je de persoonlijke klant-inbox.
+
+Ondertekenen van pdf's (`/pdf-ondertekenen`) is gratis tot drie keer zonder
+account en nog eens drie keer met een account. Daarna koop je een tegoed of
+neem je Premium, dat onbeperkt ondertekenen bevat. De pdf zelf verlaat je
+apparaat nooit: alleen de teller staat op onze server.
+
+Prijs, voorwaarden en opzeggen staan op `/prijzen` en in *Mijn gegevens*;
+opzeggen kan maandelijks via de beheerpagina van Stripe.
 
 ## Twee verschillende applicaties
 

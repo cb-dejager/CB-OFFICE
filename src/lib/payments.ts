@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { creditPurchase } from './credits';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
@@ -124,6 +125,13 @@ export async function handleStripeCallback(rawBody: string, signature: string | 
   if (!checkoutEvents.has(event.type)) return null;
   const session = event.data.object as StripeSession;
   if (session.livemode !== event.livemode) throw new OrderProblem('session-mismatch', 409);
+  // Een teegoed-pack voor "pdf ondertekenen" is geen bestelling: het schrijft
+  // bij in het tegoed en raakt de orderstore niet aan. Vandaar de `kind`-check
+  // vóór `reconcileSession`, dat een order verwacht.
+  if (session.metadata?.kind === 'credits') {
+    await creditPurchase(session);
+    return null;
+  }
   return reconcileSession(session, event.type);
 }
 

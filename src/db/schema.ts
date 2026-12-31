@@ -381,3 +381,42 @@ export const notifications = pgTable('notifications', {
   isRead: boolean('is_read').default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Office Premium-tegoed (pdf ondertekenen): een ledger, geen saldo-kolom. Het
+// saldo is de som van de delta's, elke bijschrijving is te herleiden tot een
+// betaling en elke afschrijving tot een ondertekening. De unieke Stripe-sessie
+// per regel maakt de webhook idempotent — Stripe stuurt events opnieuw.
+export const creditEntries = pgTable(
+  'credit_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    reason: varchar('reason', { length: 40 }).notNull(),
+    stripeSessionId: varchar('stripe_session_id', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('credit_session_once').on(t.userId, t.stripeSessionId),
+    index('credit_user_created').on(t.userId, t.createdAt),
+  ],
+);
+
+// Eén regel per ondertekening door een ingelogde klant: de gratis telling (drie
+// per account), de afboeking van een tegoed, en de vraag hoeveel mensen dit
+// echt gebruiken. `paid_with` zegt welke van de drie het was.
+export const signatureJobs = pgTable(
+  'signature_jobs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pages: integer('pages').notNull().default(1),
+    paidWith: varchar('paid_with', { length: 20 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('signature_user_created').on(t.userId, t.createdAt)],
+);

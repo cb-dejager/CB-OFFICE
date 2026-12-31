@@ -7,8 +7,10 @@ uit drie dingen die los te leveren zijn: **(1)** de scanner teruggeven wat hij
 kwijt is, **(2)** een echte onderteken-tool voor pdf's, **(3)** de grens
 erbij: drie gratis, daarna tegoed of abonnement.
 
-Bedragen en packgroottes staan hieronder als `bedrag?` — die zijn van jou, niet
-van mij. Al het andere is een ontwerpkeuze die ik kan verantwoorden.
+**Status: gebouwd en getest.** De vier open vragen uit §6 zijn beantwoord; wat er
+besloten is en wat er nu staat, staat in §7. De bedragen zelf zijn nog van jou:
+die komen uit Stripe (`STRIPE_PRICE_CREDITS`) en de packgrootte uit
+`STRIPE_CREDITS_PER_PACK`, nooit uit de code.
 
 ---
 
@@ -84,10 +86,11 @@ Drie lagen, in deze volgorde:
    e-mail, geen wachtwoord. De uitvoer krijgt een kleine voetregel
    ("gemaakt met CollaBrains Office – pdf ondertekenen"), zodat de gratis
    versie zichzelf terugverdient aan vindbaarheid in plaats van aan ergernis.
-2. **Tegoed (credits)**: na inloggen kun je een pack kopen — `bedrag?` voor
-   `aantal?` ondertekeningen. Lose aankoop, geen abonnement, blijft staan tot
-   het op is. Zonder voetregel, en je handtekening wordt bewaard zodat je hem
-   niet opnieuw hoeft te tekenen.
+2. **Tegoed (credits)**: na inloggen kun je een pack kopen — het bedrag staat in
+   Stripe (`STRIPE_PRICE_CREDITS`), het aantal ondertekeningen in
+   `STRIPE_CREDITS_PER_PACK` (standaard 10). Losse aankoop, geen abonnement,
+   blijft staan tot het op is. Zonder voetregel. Is er geen prijs ingesteld, dan
+   verdwijnt de knop — we tonen nooit een verzonnen bedrag.
 3. **Office Premium**: onbeperkt ondertekenen, plus de Premium-kant van de
    scanner (server-OCR, archief) en de persoonlijke inbox. Maandelijks opzegbaar
    via de beheerpagina — dat bestaat al.
@@ -98,12 +101,12 @@ account vóór de eerste handtekening verliest die bezoeker. Drie gratis is
 genoeg om te voelen dat het werkt en te kort voor wie structureel ondertekent —
 en dat is precies de koper.
 
-**Waar de teller staat.** Dit is de enige plek in het plan waar ik een echte
-keuze van je nodig heb (zie de vragen onderaan): tellen op apparaat is
-drempelloos maar te omzeilen, tellen op account is waterdicht maar vraagt een
-inlog vóór de eerste handtekening. Mijn advies: **anoniem 3 op het apparaat,
-daarna een account met tegoed** — de drempel laag houden en de omzeiling
-accepteren; wie het expres omzeilt, was toch geen klant.
+**Waar de teller staat — besloten: hybride.** Drie anoniem op het apparaat
+(`localStorage`, sleutel `office.signatures.free`), daarna nog eens drie met een
+account (server, per gebruiker). De drempel blijft laag voor wie één contract
+heeft, en wie vaker ondertekent heeft een reden om een account te nemen. Wie de
+anonieme teller bewust leegt, was toch geen klant; de server telt voor
+ingelogde gebruikers altijd zelf.
 
 **Wat er in de database bij moet** (Drizzle, één migratie):
 
@@ -112,12 +115,12 @@ accepteren; wie het expres omzeilt, was toch geen klant.
   bijschrijving is te herleiden tot een betaling en elke afschrijving tot een
   ondertekening. Saldo = som. Een `stripe_session_id` met unieke index maakt de
   webhook idempotent (Stripe stuurt events opnieuw).
-- `signature_jobs` — `id, user_id (nullable), ip_hash, pages, used_credit
-  (bool), created_at`. Voor de telling, de fraudegrens en een eerlijk antwoord
-  op "hoeveel gebruiken mensen dit".
-- `saved_signatures` — `id, user_id, mark (text, hetzelfde formaat als
-  `letters.signature`), created_at`. Zodat een betalende klant zijn handtekening
-  hergebruikt in plaats van hem elke keer opnieuw te tekenen.
+- `signature_jobs` — `id, user_id, pages, paid_with, created_at`. Voor de
+  telling, de fraudegrens en een eerlijk antwoord op "hoeveel gebruiken mensen
+  dit". `paid_with` zegt of het een gratis beurt (`free`), een tegoed
+  (`credit`) of een abonnement (`premium`) was.
+- `saved_signatures` — nog niet gebouwd. Een bewaarde handtekening is een
+  aparte wens (en een aparte privacyvraag); nu teken je per sessie opnieuw.
 
 **Endpoints.**
 
@@ -126,7 +129,8 @@ accepteren; wie het expres omzeilt, was toch geen klant.
   credit af als de gratis telling op is). Weigert met `402` als er niets meer
   is; de client toont dan de twee knoppen (tegoed of abonnement).
 - `POST /api/sign/checkout` → Stripe Checkout in `mode: payment` met
-  `metadata.credit_pack` en `client_reference_id`; de webhook schrijft bij.
+  `metadata.kind = 'credits'`, `office_user_id` en `credits`, plus
+  `client_reference_id`; de webhook schrijft bij.
 - Webhook: in `handleStripeCallback` een tweede tak op metadata, naast de
   bestaande briefbestelling. Zelfde idempotentie-eis.
 
@@ -201,3 +205,42 @@ stap 3 is de eerste keer dat we geld vragen voor iets anders dan post verzenden.
    Premium onbeperkt ondertekenen bevat (advies: ja).
 4. **Voetregel in de gratis pdf?** Klein regeltje onderaan (advies: ja, dat is
    de eerlijke ruil voor gratis), of liever helemaal schoon en alleen de teller.
+
+---
+
+## 7 · Besluiten en wat er nu staat (30 december 2026)
+
+De vier vragen uit §6 zijn beantwoord. Dit is wat er daarna is gebouwd.
+
+| Vraag | Besluit | Wat dat in de code betekent |
+| --- | --- | --- |
+| Scanner gratis terug? | **Ja, volledig** | `PAGE_LIMIT = 10` voor iedereen; geen demopoort meer. Gratis = combineren, draaien, bijsnijden, volgorde, tekst herkennen in de browser (`tesseract`, `recognizePagesSmart({ server: false })`). Premium = server-OCR, archief, inbox, onbeperkt ondertekenen. |
+| Waar telt de 3? | **3 anoniem op het apparaat + 3 met account** | Anoniem: `localStorage` onder `office.signatures.free` (gelezen met `useSyncExternalStore`, dus geen hydration-verschil). Account: `users`-rij met `free`/`credit`/`premium`-volgorde in `consumeSignature()`. |
+| Wat kost het? | **Tegoedpack én Premium met onbeperkt ondertekenen** | `STRIPE_PRICE_CREDITS` + `STRIPE_CREDITS_PER_PACK` (default 10). Zonder prijs-id verbergt de tool het pack. Premium bevat onbeperkt ondertekenen. |
+| Voetregel in de gratis pdf? | **Ja, klein** | `watermarkText()` zet één regel onderaan: "Gemaakt met CollaBrains Office · pdf ondertekenen". Weg bij tegoed of Premium. |
+
+**Wat er staat.**
+
+- `/pdf-ondertekenen` — NL/DE, eigen `publicMetadata()`, `SoftwareApplication` +
+  `HowTo` + `FAQPage`, in de sitemap, en gelinkt vanuit de footer, `/scanner` en
+  `/prijzen`.
+- `src/lib/sign-pdf.ts` — pdf.js leest, `pdf-lib` schrijft; de tekst in de pdf
+  blijft scherp en selecteerbaar, en `pdfRectForMark()` zet de handtekening ook
+  goed bij een gedraaide pagina (0/90/180/270).
+- `src/components/sign/PdfSigner.tsx` — slepen, pagina kiezen, klikken om te
+  plaatsen, verslepen, formaat, verwijderen. Eerst de pdf maken, dán afboeken:
+  wie tegen de grens aanloopt, verliest geen tegoed aan een bestand dat hij niet
+  krijgt.
+- `credit_entries` + `signature_jobs` (migratie `0007`), `src/lib/credits.ts`,
+  `src/lib/sign-quota.ts`, de drie `/api/sign/*`-routes en de
+  `kind === 'credits'`-tak in `handleStripeCallback`.
+- Controles: `tests/sign-geometry.test.ts` (plaatsing en rotatie),
+  `tests/credits-config.test.ts` (prijs/pack-configuratie),
+  `tests/db/sign-quota.test.ts` (tellen, 402, idempotente bijschrijving),
+  `scripts/verify-sign.mjs` (uploaden → typen → plaatsen → downloaden, teller
+  3 → 2, daarna het aanbod) en de aangescherpte `verify-scanner.mjs`
+  (twee pagina's gratis, geen serveraanroep, geen archief).
+
+**Wat nog van jou komt.** Het Stripe Price-id voor het pack en de packgrootte in
+de omgeving (zie issue #93), en de branch van de Dokploy-service op
+`release/next` zetten — mergen alleen deployt niets.

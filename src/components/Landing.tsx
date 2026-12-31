@@ -161,8 +161,8 @@ function Questions() {
     [
       t('Hoe scan ik meerdere pagina’s?', 'Wie scanne ich mehrere Seiten?'),
       t(
-        'Open de documentscanner en maak per pagina een foto. Of selecteer meerdere foto’s en pdf’s tegelijk. Zonder abonnement scan je één pagina naar pdf; met Office Premium combineer je tot tien pagina’s, draaien en bijsnijden inbegrepen, herkennen wij de tekst op onze eigen server en bewaar je scans in je persoonlijke archief. Daarna download je één pdf of ga je met de tekst naar de Briefstudio.',
-        'Öffne den Dokumentenscanner und fotografiere die Seiten einzeln. Oder wähle mehrere Bilder und PDFs auf einmal. Ohne Abonnement scannst du eine Seite als PDF; mit Office Premium kombinierst du bis zu zehn Seiten, drehen und zuschneiden inklusive, erkennen wir den Text auf unserem eigenen Server und speicherst du Scans in deinem persönlichen Archiv. Danach lädst du eine PDF herunter oder gehst mit dem Text ins Briefstudio.',
+        'Open de documentscanner en maak per pagina een foto. Of selecteer meerdere foto’s en pdf’s tegelijk: je combineert tot tien pagina’s, draait en bijsnijdt ze en herkent de tekst — gratis, in je eigen browser. Met Office Premium doen wij de tekstherkenning op onze server en bewaar je scans in je persoonlijke archief. Daarna download je één pdf of ga je met de tekst naar de Briefstudio.',
+        'Öffne den Dokumentenscanner und fotografiere die Seiten einzeln. Oder wähle mehrere Bilder und PDFs auf einmal: du kombinierst bis zu zehn Seiten, drehst und schneidest sie zu und erkennst den Text — kostenlos, in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server und speicherst du Scans in deinem persönlichen Archiv. Danach lädst du eine PDF herunter oder gehst mit dem Text ins Briefstudio.',
       ),
     ],
     [
@@ -296,7 +296,7 @@ function StatsStrip({
   cells.push({
     icon: ScanLine,
     value: '10',
-    label: t('Pagina’s per scan met Premium', 'Seiten pro Scan mit Premium'),
+    label: t('Pagina’s per scan', 'Seiten pro Scan'),
   });
   if (cells.length < 3) {
     cells.push({
