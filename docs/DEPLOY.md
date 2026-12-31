@@ -420,7 +420,10 @@ punten:
    `next.collabrains.nl` opnieuw; passkeys van `office.collabrains.nl`
    blijven daar geldig en zijn hier onbruikbaar (by design).
 4. **Stripe-webhook** (zodra Stripe live gaat):
-   `https://next.collabrains.nl/api/stripe/webhook`.
+   `https://next.collabrains.nl/api/stripe/webhook`, met
+   `checkout.session.completed` voor de losse briefbestelling én
+   `customer.subscription.created`/`updated`/`deleted` voor Office Premium.
+   Zet in Stripe ook de **Billing Portal** aan, anders kan niemand opzeggen.
 5. **AI via jullie ICT:** zet in het **project-env** `AI_PROVIDER=ollama`,
    `OLLAMA_HOST=http://<netbird-ip-ict-host>:11434` (+ eventueel
    `AI_BASE_URL=http://<netbird-ip-ict-host>:11434/v1` en `OLLAMA_MODEL`).
@@ -436,12 +439,18 @@ punten:
 
 ## Deploy vanuit GitHub naar Dokploy (next.collabrains.nl)
 
-Concrete, afgeronde route om exact de stand van branch
-`arena/4b09eaf8-cb-office` (die draait ook als preview) op
-**next.collabrains.nl** te krijgen. `office.collabrains.nl` (live) blijft
-onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
+Concrete route om de stand van **`release/next`** — de branch waar elke PR
+landt — op **next.collabrains.nl** te krijgen. `office.collabrains.nl` (live)
+blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
 (`output: 'standalone'`, healthcheck op `/api/health`, migraties via
 `instrumentation.ts` bij serverstart).
+
+> **Een merge deployt niets.** Er zit geen uitrolworkflow in deze repo: alleen
+> `ci.yml`. Wat er op de server staat, bepaalt de **branch in de
+> Dokploy-service** plus de knop Deploy. Staat daar nog een oude
+> `arena/…`-branch (zoals eerder het geval was), dan komt een merge in
+> `release/next` daar nooit aan — dat is de eerste plek om te kijken als "het
+> staat er wel" niet klopt.
 
 1. **Verse database in collabrains-core** — niet de live PostAI-DB en niet de
    bestaande `office`-db: Dokploy → collabrains-core → **Create Service →
@@ -449,7 +458,9 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    gepubliceerde host:poort en credentials.
 2. **Compose-app vanuit GitHub** — Dokploy → collabrains-office (of nieuw
    project) → **Create Service → Compose**, source **GitHub**:
-   - Repository `cb-dejager/CB-OFFICE`, branch **`arena/4b09eaf8-cb-office`**
+   - Repository `cb-dejager/CB-OFFICE`, branch **`release/next`**
+     (zet dit één keer goed; een vaste arena-branch is een dood spoor — die
+     wordt na de merge opgeruimd en krijgt daarna nooit meer een commit)
    - **Compose Path**: `compose.yaml` (default is `docker-compose.yml` — pas aan)
    - Build verloopt via de repo-Dockerfile; `SKIP_DB_MIGRATIONS=1` zit hardcoded
      in de build-stage, dus de build raakt de DB niet aan
@@ -462,13 +473,20 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    WEBAUTHN_RP_ID=next.collabrains.nl
    DATABASE_URL=postgresql://<user>:<wachtwoord>@<host-of-netbird-ip>:<port>/office_next
    OFFICE_CHECKOUT=preview
+   # Office Premium (abonnement). Zonder deze drie blijft de scanner een demo
+   # en toont /prijzen geen bedrag en geen abonneerknop — een geldige toestand,
+   # geen fout. Zie "Office Premium (abonnement)" hierboven.
+   STRIPE_SECRET_KEY=
+   STRIPE_WEBHOOK_SECRET=
+   STRIPE_PRICE_PREMIUM=price_…
    ```
 
-   Eerste start migreert automatisch (advisory lock). Optioneel:
-   `CRON_SECRET`, `ADMIN_PASSWORD` (of `ADMIN_PASSWORD_HASH`, aan te maken met
+   `OFFICE_CHECKOUT=preview` houdt betalingen in testmodus; pas op `live` als
+   Stripe er echt geld mag aannemen. Eerste start migreert automatisch
+   (advisory lock). Optioneel: `CRON_SECRET`, `ADMIN_PASSWORD` (of
+   `ADMIN_PASSWORD_HASH`, aan te maken met
    `npm run admin:hash -- "<wachtwoord>"`;
    `PREVIEW_ADMIN_HASH` geldt alleen buiten `live` en wordt dan genegeerd),
-   `STRIPE_*` (blijft preview tot `live`),
    `PAPERLESS_URL`/`PAPERLESS_TOKEN` (ICT), `AI_PROVIDER=ollama` +
    `OLLAMA_HOST=http://<netbird-ict-host>:11434` (geen sleutel nodig on-prem).
    Gedeelde dienst-URL’s (zonder wachtwoorden) in project → Environment.
@@ -484,11 +502,15 @@ onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    - `node scripts/preflight.mjs` met `APP_ORIGIN`/`WEBAUTHN_RP_ID` op
      next.collabrains.nl → `READY`
    - Stripe-webhook: `https://next.collabrains.nl/api/stripe/webhook`
-6. **Daarna** — de service deployt elke push naar de branch opnieuw. Na merge
-   van PR #78 kun je de branch in de Dokploy-service omzetten naar
-   `release/next`. Passkeys binden aan `next.collabrains.nl` (rpId);
-   `DEUTSCHE_POST_PARTNERSHIP_CONFIRMED=true` alleen als ICT de partnership
-   bevestigt.
+   - `/prijzen` → staat er een bedrag en een knop? Zo niet: `STRIPE_PRICE_PREMIUM`
+     ontbreekt (preflight waarschuwt daarover). Eén testbetaling met een
+     testkaart moet eindigen op `/profiel?abonnement=actief`, waarna de scanner
+     tien pagina's doet en `Beheer abonnement` de portal opent.
+6. **Daarna** — de service deployt elke push naar `release/next` opnieuw, dus
+   een merge is vanaf dat moment de uitrol. Let op: een nieuwe env-variabele
+   (zoals `STRIPE_PRICE_PREMIUM`) werkt pas na een redeploy. Passkeys binden aan
+   `next.collabrains.nl` (rpId); `DEUTSCHE_POST_PARTNERSHIP_CONFIRMED=true`
+   alleen als ICT de partnership bevestigt.
 
 ## Back-ups, herstel en terugdraaien
 
