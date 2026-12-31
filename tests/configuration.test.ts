@@ -93,10 +93,12 @@ describe('officeOrigin', () => {
 });
 
 describe('mailConfigured', () => {
-  it('needs a host and sender address', () => {
-    env({ SMTP_HOST: 'smtp.example.nl' });
+  it('needs a host; de afzender heeft een merkstandaard', () => {
+    env({});
     expect(mailConfigured()).toBe(false);
     env({ MAIL_FROM: 'office@example.nl' });
+    expect(mailConfigured()).toBe(false);
+    env({ SMTP_HOST: 'smtp.example.nl' });
     expect(mailConfigured()).toBe(true);
   });
 

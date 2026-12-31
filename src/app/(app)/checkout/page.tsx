@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  Bot,
   CheckCircle2,
   CreditCard,
   Eye,
@@ -32,6 +33,7 @@ import { pageRates } from '@/lib/pricing';
 import { previewPages } from '@/lib/printing';
 import { completeAddress } from '@/lib/drafts';
 import './checkout.css';
+import '@/components/braini-note.css';
 
 const methods = ['iDEAL', 'PayPal', 'SEPA', 'Card'];
 
@@ -376,6 +378,38 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                   )}
                 </p>
               )}
+            </div>
+            {/* Braini legt uit wat er na de betaling gebeurt; daarna de knop. */}
+            <div className="braini-note">
+              <Bot size={20} aria-hidden />
+              <div>
+                <b>
+                  {t(
+                    `Ik druk je brief zodra de betaling binnen is — daarna meld ik me weer.`,
+                    `Ich drucke deinen Brief, sobald die Zahlung da ist — dann melde ich mich wieder.`,
+                  )}
+                </b>
+                <ol>
+                  <li>
+                    {t(
+                      `Je betaalt ${total}; de postzegel zit daarbij in.`,
+                      `Du zahlst ${total}; das Porto ist enthalten.`,
+                    )}
+                  </li>
+                  <li>
+                    {t(
+                      'Je betaalt bij Stripe. Je betaalgegevens gaan niet door onze servers.',
+                      'Du zahlst bei Stripe. Deine Zahlungsdaten laufen nicht über unsere Server.',
+                    )}
+                  </li>
+                  <li>
+                    {t(
+                      `Wij printen, enveloperen en geven je brief af bij ${carrier}.`,
+                      `Wir drucken, kuvertieren und übergeben deinen Brief an ${carrier}.`,
+                    )}
+                  </li>
+                </ol>
+              </div>
             </div>
             <div className="shipping-total">
               <b>{t('Totaal', 'Gesamt')}</b>

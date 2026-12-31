@@ -71,7 +71,10 @@ x-shared-env: &shared-env
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASS: ${SMTP_PASS:-}
-  MAIL_FROM: ${MAIL_FROM:-}
+  # Klantmails komen van Braini; antwoorden landen bij office@
+  MAIL_FROM: ${MAIL_FROM:-braini@collabrains.nl}
+  MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-Braini van CollaBrains}
+  MAIL_REPLY_TO: ${MAIL_REPLY_TO:-office@collabrains.nl}
 
 services:
   # ── Optionele lokale database (ALLEEN lokaal / CI; in Dokploy ──

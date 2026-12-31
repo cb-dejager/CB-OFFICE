@@ -1,4 +1,4 @@
-import { transport } from '@/lib/mailer';
+import { mailEnvelope, transport } from '@/lib/mailer';
 import { mailConfigured } from '@/lib/configuration';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -21,7 +21,6 @@ export async function POST(req: Request) {
     !/^[a-z0-9._%+\-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(data.to)
   )
     return Response.json({ error: 'Invalid request' }, { status: 422 });
-  const from = process.env.MAIL_FROM;
   if (!mailConfigured()) return Response.json({ error: 'SMTP unavailable' }, { status: 503 });
   const [letter] = await db
     .select()
@@ -37,7 +36,9 @@ export async function POST(req: Request) {
     const document = await createPdf([letter]);
     const mail = transport();
     const info = await mail.sendMail({
-      from,
+      ...mailEnvelope(),
+      // De ontvanger van deze brief antwoordt aan de afzender, niet aan Braini.
+      replyTo: { name: user.name || '', address: user.email },
       to: data.to,
       subject: (letter.subject || letter.title).replace(/[\r\n]/g, ' '),
       text:

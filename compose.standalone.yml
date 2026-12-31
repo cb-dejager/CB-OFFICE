@@ -118,7 +118,10 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      MAIL_FROM: ${MAIL_FROM:-}
+      # Klantmails van Braini; antwoorden naar office@
+      MAIL_FROM: ${MAIL_FROM:-braini@collabrains.nl}
+      MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-Braini van CollaBrains}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-office@collabrains.nl}
       STALWART_URL: ${STALWART_URL:-}
       STALWART_INBOX_DOMAIN: ${STALWART_INBOX_DOMAIN:-}
       STALWART_ADMIN_TOKEN: ${STALWART_ADMIN_TOKEN:-}

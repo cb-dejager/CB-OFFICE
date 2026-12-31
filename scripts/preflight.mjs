@@ -138,9 +138,13 @@ else ok('shipping', 'own barcode + A6 label with QR (no carrier API)');
 const smtpHost = env('SMTP_HOST'), smtpUser = env('SMTP_USER'), smtpPass = env('SMTP_PASS');
 if (!smtpHost && (smtpUser || smtpPass)) fail('SMTP', 'SMTP_USER/SMTP_PASS set without SMTP_HOST');
 if (smtpUser && !smtpPass) fail('SMTP', 'SMTP_USER set without SMTP_PASS');
-if (smtpHost && !env('MAIL_FROM')) fail('SMTP', 'MAIL_FROM missing');
-if (smtpHost && env('MAIL_FROM')) {
-  ok('SMTP', `${smtpHost}:${env('SMTP_PORT') || 587}`);
+const mailFrom = env('MAIL_FROM') || 'braini@collabrains.nl';
+const mailReply = env('MAIL_REPLY_TO') || 'office@collabrains.nl';
+const address = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+if (!address.test(mailFrom)) fail('SMTP', 'MAIL_FROM must be an e-mail address');
+else if (!address.test(mailReply)) fail('SMTP', 'MAIL_REPLY_TO must be an e-mail address');
+if (smtpHost) {
+  ok('SMTP', `${smtpHost}:${env('SMTP_PORT') || 587} · ${env('MAIL_SENDER_NAME') || 'Braini van CollaBrains'} <${mailFrom}>, antwoord naar ${mailReply}`);
   if (!env('CRON_SECRET') || env('CRON_SECRET').length < 24) warn('CRON_SECRET', 'Set a random 24+ character secret so deferred order emails can retry');
 }
 if (!smtpHost) warn('SMTP', 'No mail configured: payment and shipping emails stay queued');

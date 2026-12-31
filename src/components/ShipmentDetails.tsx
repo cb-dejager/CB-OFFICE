@@ -6,6 +6,7 @@ import Image from 'next/image';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bot,
   Check,
   Clipboard,
   Download,
@@ -28,6 +29,7 @@ import { A4Preview } from './A4Preview';
 import { useOffice } from './OfficeProvider';
 import { api, Modal } from './UI';
 import './shipment.css';
+import './braini-note.css';
 
 type PaymentAction = 'refresh' | 'resume' | 'cancel';
 function timestamp(date: string, de: boolean) {
@@ -208,6 +210,34 @@ export function ShipmentDetails({ initial, returned }: { initial: Order; returne
         </div>
         <Image src="/art/postbox.svg" width={268} height={268} alt="" unoptimized priority />
       </div>
+      {returned && !test && (pending || processing || step >= 1) && (
+        <div className="braini-note mt-5">
+          <Bot size={20} aria-hidden />
+          <div>
+            {step >= 1 ? (
+              <>
+                <b>{t('Betaling ontvangen — ik heb je brief.', 'Zahlung erhalten — dein Brief ist da.')}</b>
+                <p>
+                  {t(
+                    'Je hoeft niets meer te doen. Zodra de brief op de post is, stuur ik je een bericht.',
+                    'Du musst nichts mehr tun. Sobald der Brief unterwegs ist, melde ich mich.',
+                  )}
+                </p>
+              </>
+            ) : (
+              <>
+                <b>{t('Ik controleer je betaling…', 'Ich prüfe deine Zahlung…')}</b>
+                <p>
+                  {t(
+                    'Dit duurt meestal een paar seconden. Je hoeft niet opnieuw te betalen; deze pagina ververst zichzelf.',
+                    'Das dauert meist ein paar Sekunden. Bitte zahle nicht erneut; diese Seite aktualisiert sich selbst.',
+                  )}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {test && (
         <p className="notice mt-5">
           {t(

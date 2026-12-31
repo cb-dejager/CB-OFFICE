@@ -33,7 +33,7 @@ zelf-beheerde Postgres met meerdere databases — zie “Variant” hieronder).
 | Plek | Wat | Voorbeeld |
 |---|---|---|
 | **Collabrains-core → Environment** | Config voor de kernservices (eigen stack, eigen tabblad) | Authelia-secrets, Stalwart-keys — NIET in Office |
-| **collabrains-office → Project → Environment** | Gedeelde **dienst**-URL’s (geen wachtwoorden) | `AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_URL`, `AI_*`, `SMTP_*`, `MAIL_FROM`, `NETBIRD_*` |
+| **collabrains-office → Project → Environment** | Gedeelde **dienst**-URL’s (geen wachtwoorden) | `AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_URL`, `AI_*`, `SMTP_*`, `MAIL_FROM`, `MAIL_SENDER_NAME`, `MAIL_REPLY_TO`, `NETBIRD_*` |
 | **App → Environment** (office) | Office-specifiek | `DATABASE_URL`, `STALWART_ADMIN_TOKEN`, `APP_ORIGIN`, `WEBAUTHN_RP_ID`, `STRIPE_*`, `ADMIN_*`, `CRON_SECRET` |
 
 Eén bronregel: **data → core; dienst-URL’s → project-env of app-env; niets
@@ -260,6 +260,22 @@ Simulaties (`OFFICE_CHECKOUT=preview`) gebruiken **nooit** een echte koppeling,
 dus testen kost geen porto. `node scripts/preflight.mjs` meldt
 `shipping — own barcode + A6 label with QR` en weigert een half ingestelde
 koppeling (één sleutel, of een sleutel zonder shipment-id).
+
+## Klantmails: van Braini, in de kleuren van de site
+
+De twee mails die een klant na een bestelling krijgt ("Betaling gelukt" en "Je
+brief is op de post") komen van **Braini van CollaBrains**
+`<braini@collabrains.nl>`, met **antwoorden naar `office@collabrains.nl`**. Die
+twee zijn de standaard in de code (`src/lib/mailer.ts`), dus je hoeft ze niet te
+zetten; `MAIL_FROM`, `MAIL_SENDER_NAME` en `MAIL_REPLY_TO` bestaan alleen om een
+ander, geverifieerd domein te kunnen gebruiken. `node scripts/preflight.mjs`
+controleert of het geldige adressen zijn en meldt de afzender in de SMTP-regel.
+
+De opmaak is dezelfde als de site (nachtblauwe kop, violette knop, lavendel
+blok, logo en Braini als bijlage met een `cid:`-verwijzing). Er zit geen
+trackingpixel in en er wordt niets extern opgehaald; de tekstversie is compleet,
+zodat een mail zonder HTML ook klopt. Verstuur je zelf een brief per mail, dan
+is de afzender hetzelfde adres maar gaat een antwoord naar jouw eigen adres.
 
 ## Persoonlijk Paperless-archief (tag per gebruiker)
 

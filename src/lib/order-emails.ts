@@ -4,7 +4,7 @@ import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { orderEmails, orders, users } from '@/db/schema';
 import { mailConfigured, officeOrigin } from './configuration';
-import { transport } from './mailer';
+import { mailEnvelope, transport } from './mailer';
 import { customerMail } from './customer-mail';
 
 async function takeJob() {
@@ -47,6 +47,7 @@ export async function flushOrderEmails(max = 8) {
         const [row] = await db
           .select({
             email: users.email,
+            name: users.name,
             number: orders.orderNumber,
             amount: orders.priceCents,
             country: orders.recipientCountry,
@@ -65,8 +66,9 @@ export async function flushOrderEmails(max = 8) {
           !/^[\w.%+\-]+@[\w.\-]+\.[a-z]{2,}$/i.test(row.email)
         )
           throw new Error('Not deliverable');
+        // Van Braini, met een antwoordadres waar een mens meeleest.
         const message = await mail.sendMail({
-          from: process.env.MAIL_FROM,
+          ...mailEnvelope(),
           to: { name: '', address: row.email },
           ...(await customerMail(job.kind, { ...row, id: job.orderId }, origin)),
           messageId: `<office-${job.id}@${new URL(origin).hostname}>`,

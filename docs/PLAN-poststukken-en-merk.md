@@ -120,6 +120,27 @@ maakt `docs/idp/` daar **CollaBrains-ID** van:
 De CSS is naast elkaar op 1440 px en 390 px gerenderd voordat hij hier belandde:
 de kaart blijft binnen het scherm en de globe schuift nooit over de invoervelden.
 
+## Fase 7 · Post van Braini (betalen en mailen)
+
+De betaalpagina's en de klantmails spreken dezelfde taal als de app.
+
+- **Afzender:** `Braini van CollaBrains <braini@collabrains.nl>`, antwoorden naar
+  `office@collabrains.nl` (`MAIL_SENDER_NAME`/`MAIL_REPLY_TO` als je een ander
+  geverifieerd domein gebruikt). Verstuur je zelf een brief per mail, dan gaat
+  het antwoord naar jouw eigen adres.
+- **Opmaak:** dezelfde kleuren als de site — nachtblauwe kop met het logo,
+  violette knop, lavendel Braini-blok, een tabel met bestelling, vervoerder en
+  bedrag, en een voettekst met privacy/voorwaarden. Geen trackingpixel, niets
+  van buiten geladen, en een complete tekstversie.
+- **Toon:** de mail begroet je bij naam en is geschreven door Braini ("ik zet je
+  brief in de drukrij", "ik meld me weer"), met een eerlijke regel als er geen
+  track & trace is.
+- **Betaalpagina's:** bij het afrekenen staat nu een Braini-blok met wat er na de
+  betaling gebeurt (bedrag inclusief postzegel, betaling bij Stripe, printen en
+  overdragen aan de vervoerder). Kom je terug van Stripe, dan zegt de
+  bestelpagina of de betaling al binnen is of nog wordt gecontroleerd — met de
+  waarschuwing niet nog eens te betalen.
+
 ## Wat er nog moet gebeuren (buiten deze branch)
 
 1. **Uitrollen.** Dokploy, service-branch op `release/next`. Mergen deployt niets.
