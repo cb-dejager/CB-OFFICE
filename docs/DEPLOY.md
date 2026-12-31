@@ -97,10 +97,12 @@ Geen `POSTGRES_PASSWORD` meer nodig in de app; de bundled `database` in
 - **Wel:** lichte, snelle forward-auth-gateway voor diensten zónder eigen
   OIDC (webmail, printruimte, Paperless) én een OIDC-provider voor interne
   apps. Eén users-file of LDAP, groepen, access-control-regels per route.
-- **Niet:** een passkey-first IdP zoals PocketID. Authelia ondersteunt
+- **Niet:** een passkey-first IdP zoals Pocket ID. Authelia ondersteunt
   WebAuthn als **tweede** factor; de primaire login is wachtwoord/LDAP/file.
-  Wil je passkey-only, voeg PocketID toe als aparte app (of gebruik PocketID
-  i.p.v. Authelia en zet oauth2-proxy voor niet-OIDC-diensten).
+  Wil je passkey-only, voeg dan **CollaBrains-ID** toe als aparte app: dat is
+  Pocket ID met ons merk (naam, logo en globe-hero). De kant-en-klare set staat
+  in `docs/idp/` met stap-voor-stap-instructies; Office zelf logt in via
+  `/login` met passkeys en heeft de globe al.
 - **Office-login blijft passkey-only** — Authelia komt daar niet aan; het
   beschermt de omliggende diensten en eventueel het kantoorpaneel.
 
