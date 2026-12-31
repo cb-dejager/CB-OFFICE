@@ -166,7 +166,13 @@ export async function customerMail(kind: 'paid' | 'sent', order: Receipt, origin
       <tr>
         ${art ? `<td width="70" valign="top" style="padding:14px 0 14px 14px"><img src="cid:office-braini" alt="Braini" width="56" height="56" style="display:block;border-radius:50%;border:0"></td>` : ''}
         <td style="padding:14px 16px;font-size:14px;line-height:1.6">
-          <b style="color:${brand.violetSoft}">Braini · ${t('je Office-assistent', 'dein Office-Assistent')}</b><br>${escape(hint)}
+          <b style="color:${brand.violetSoft}">Braini · ${t('je Office-assistent', 'dein Office-Assistent')}</b>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 0"><tr>
+            <td width="18" height="3" style="background:${brand.violet};border-radius:2px;font-size:0;line-height:0">&nbsp;</td>
+            <td width="5" style="font-size:0;line-height:0">&nbsp;</td>
+            <td width="18" height="3" style="background:#b394ff;border-radius:2px;font-size:0;line-height:0">&nbsp;</td>
+          </tr></table>
+          <div style="margin-top:8px">${escape(hint)}</div>
         </td>
       </tr>
     </table>
@@ -182,7 +188,8 @@ export async function customerMail(kind: 'paid' | 'sent', order: Receipt, origin
     <p style="margin:0 0 10px;font-size:12px;color:${brand.mute}">${escape(replyNote)}</p>
     <p style="margin:0;font-size:12px;color:${brand.mute};border-top:1px solid ${brand.line};padding-top:12px">
       CollaBrains Office · <a href="${escape(new URL(origin).origin)}" style="color:${brand.violetSoft}">${escape(new URL(origin).host)}</a> ·
-      <a href="${escape(new URL(origin).origin)}/juridisch" style="color:${brand.violetSoft}">${t('Privacy &amp; voorwaarden', 'Datenschutz &amp; AGB')}</a>
+      <a href="${escape(new URL(origin).origin)}/juridisch" style="color:${brand.violetSoft}">${t('Privacy &amp; voorwaarden', 'Datenschutz &amp; AGB')}</a> ·
+      <a href="${escape(new URL(origin).origin)}/juridisch#colofon" style="color:${brand.violetSoft}">${t('Colofon', 'Impressum')}</a>
     </p>
   </td></tr>
 </table>

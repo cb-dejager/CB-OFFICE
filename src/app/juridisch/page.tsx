@@ -172,6 +172,47 @@ export default function LegalPage() {
           <h2 id="colofon" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
             {t('Colofon', 'Impressum')}
           </h2>
+          {/* De blokhaken zijn bewust zichtbaar: dit zijn de velden die de
+              eigenaar moet invullen voordat dit live gaat (zie ook docs/DEPLOY). */}
+          <dl className="grid gap-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
+            {[
+              [t('Handelsnaam', 'Firma / Inhaber'), '[CollaBrains Office · eigenaar]'],
+              [t('Adres', 'Anschrift'), '[straat, postcode, plaats, land]'],
+              [
+                t('Contact', 'Kontakt'),
+                '[telefoon] · support@collabrains.nl',
+              ],
+              [t('KvK', 'Registereintrag'), t('[KvK-nummer]', '[HRB 000000, Amtsgericht …]')],
+              [
+                t('Btw', 'Umsatzsteuer'),
+                t(
+                  '[btw-id NL000000000B00]',
+                  '[USt-IdNr. DE000000000] of: “Kleinunternehmer volgens § 19 UStG, geen btw vermeld”',
+                ),
+              ],
+              [
+                t('Verantwoordelijk voor de inhoud', 'Verantwortlich nach § 18 Abs. 2 MStV'),
+                '[naam, adres]',
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="font-bold text-ink">{label}</dt>
+                <dd className="m-0">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>
+            {t(
+              'Wij zijn niet verplicht en niet bereid deel te nemen aan geschillenbeslechting bij een consumentenautoriteit (in Duitsland § 36 VSBG). Klachten behandel je gewoon via support@collabrains.nl.',
+              'Wir sind nicht verpflichtet und nicht bereit, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen (§ 36 VSBG). Beschwerden behandelst du einfach über support@collabrains.nl.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Een onderneming met een Nederlandse inschrijving die aan Duitse klanten verkoopt, moet in Duitsland een Impressum volgens § 5 DDG kunnen tonen: naam, adres, snelle contactweg (e-mail is genoeg), rechtsvorm en — bij een UG of GmbH — het handelsregister en de vertegenwoordiger. Een kleinondernemer zonder btw-plicht zet in plaats van een USt-IdNr. de § 19 UStG-regel erbij. Vul de haken hierboven in en het klopt voor beide landen.',
+              'Ein Unternehmen mit niederländischer Eintragung, das an deutsche Kundinnen verkauft, braucht in Deutschland ein Impressum nach § 5 DDG: Name, Anschrift, schneller Kontaktweg (E-Mail genügt), Rechtsform und — bei UG oder GmbH — Handelsregister und Vertretungsberechtigter. Ein Kleinunternehmer ohne Umsatzsteuerpflicht setzt statt der USt-IdNr. den Hinweis nach § 19 UStG. Füll die Klammern oben aus, dann stimmt es für beide Länder.',
+            )}
+          </p>
           <p>
             CollaBrains Office ·{' '}
             <a className="text-brand" href="https://collabrains.nl/contact">
