@@ -246,6 +246,12 @@ beheerscherm probeert het nog eens.
 | `DP_PARTNER_URL` / `DP_PARTNER_KEY` | Deutsche Post Partner-API voor Warenpost |
 | `DP_PARTNER_PRODUCT` | productcode bij Deutsche Post, standaard `WARENPOST` |
 
+Dezelfde pdf gaat ook naar het persoonlijke archief van de afzender
+(`archiveOrderLetter`, kolom `orders.archived_at`): één document per bestelling,
+geclaimd met een voorwaardelijke update, dus een dubbele webhook levert nooit een
+tweede exemplaar. Zonder `PAPERLESS_URL`/`PAPERLESS_TOKEN` of bij een
+gastbestelling gebeurt er niets en blijft de bestelling staan.
+
 Zonder sleutels werkt de keten gewoon door: we drukken ons eigen A6-label
 (`/api/orders/[id]/label`) en de brief met QR (`/api/orders/[id]/document`).
 Simulaties (`OFFICE_CHECKOUT=preview`) gebruiken **nooit** een echte koppeling,

@@ -39,6 +39,7 @@ const orderFixture: StoredOrder = {
   barcode: null,
   labelStatus: null,
   label: null,
+  archivedAt: null,
   guestEmail: null,
   snapshot: null,
   checkoutMode: 'live',

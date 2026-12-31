@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { creditPurchase } from './credits';
+import { archiveOrderLetter } from './shipping/archive-order';
 import { ensureLabel } from './shipping/assign';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
@@ -215,10 +216,17 @@ export async function hostedPayment(
  * een afboeking proberen. Een fout blijft zichtbaar in `orders.labelStatus`.
  */
 export async function labelSafely(orderId: string) {
+  let label = null;
   try {
-    return await ensureLabel(orderId);
+    label = await ensureLabel(orderId);
   } catch (error) {
     console.error('[orders] label failed', orderId, error instanceof Error ? error.message : error);
-    return null;
   }
+  // Dezelfde pdf die naar de printer gaat, gaat ook het persoonlijke archief in.
+  try {
+    await archiveOrderLetter(orderId);
+  } catch (error) {
+    console.error('[orders] archive failed', orderId, error instanceof Error ? error.message : error);
+  }
+  return label;
 }

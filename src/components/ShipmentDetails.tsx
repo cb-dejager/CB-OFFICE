@@ -263,6 +263,11 @@ export function ShipmentDetails({ initial, returned }: { initial: Order; returne
             <div className="post-tracker">
               <p>{t('Poststuk', 'Sendung')}</p>
               <b>{order.barcode}</b>
+              {order.archivedAt && (
+                <small className="mt-2 block">
+                  {t('Bewaard in je archief.', 'In deinem Archiv gespeichert.')}
+                </small>
+              )}
               <div className="mt-2 flex flex-wrap gap-4">
                 <a
                   className="mini-link"

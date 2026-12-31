@@ -337,6 +337,9 @@ export const orders = pgTable(
       error: string | null;
       createdAt: string;
     }>(),
+    // Wanneer de definitieve brief in het persoonlijke archief van de afzender
+    // is gezet. NULL = nog niet (of geen archief geconfigureerd).
+    archivedAt: timestamp('archived_at'),
     guestEmail: varchar('guest_email', { length: 255 }),
     snapshot: jsonb('snapshot'),
     // Legacy orders were simulations. No existing row may become a live print job.
