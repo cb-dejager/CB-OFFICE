@@ -43,6 +43,35 @@ try {
   }
   assert.deepEqual(outOfBounds, [], 'layout spills outside the viewport at these widths');
   console.log(`OK: layout fits at ${widths.length} breakpoints from 320px to 1440px`);
+
+  // De abonnementspagina is de eerste publieke pagina met een prijskaart-grid en
+  // een knop naast een lange lijst; die twee mogen op smalle schermen niet
+  // buiten het scherm vallen.
+  const pricingSpills = [];
+  for (const width of [320, 390, 500, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${root}/prijzen`, { waitUntil: 'networkidle' });
+    // Gewone herhaalde metingen in plaats van waitForFunction: na een lange
+    // reeks resizes/navigaties wil de geïnjecteerde polling nog weleens blijven
+    // hangen, en dan meldt de controle een overloop die er niet is.
+    let fits = false;
+    for (let attempt = 0; attempt < 20 && !fits; attempt++) {
+      fits = await page.evaluate(
+        (w) =>
+          innerWidth === w &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll('main .cb-card, main .cb-btn')].every((el) => {
+            const box = el.getBoundingClientRect();
+            return box.left >= -1 && box.right <= innerWidth + 1;
+          }),
+        width,
+      );
+      if (!fits) await page.waitForTimeout(150);
+    }
+    if (!fits) pricingSpills.push(width);
+  }
+  assert.deepEqual(pricingSpills, [], 'the pricing page spills outside the viewport at these widths');
+  console.log('OK: pricing page fits at 320, 390, 500, 768, 1024 and 1440px');
 } finally {
   await browser.close();
 }

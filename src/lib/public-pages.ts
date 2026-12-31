@@ -11,12 +11,22 @@ export const publicPages = {
   },
   '/scanner': {
     nl: [
-      'Gratis documenten scannen naar pdf',
-      'Scan meerdere pagina’s met je camera of combineer foto’s en pdf’s. Corrigeer de randen, herken Nederlandse en Duitse tekst en download één pdf.',
+      'Documenten scannen naar pdf',
+      'Scan een pagina gratis naar pdf, of tot tien pagina’s met Office Premium: dan herkennen wij de tekst op onze eigen server en bewaar je scans in je persoonlijke archief.',
     ],
     de: [
-      'Dokumente kostenlos als PDF scannen',
-      'Scanne mehrere Seiten mit deiner Kamera oder kombiniere Fotos und PDFs. Ränder korrigieren, deutschen und niederländischen Text erkennen und PDF speichern.',
+      'Dokumente als PDF scannen',
+      'Scanne eine Seite kostenlos als PDF oder bis zu zehn Seiten mit Office Premium: dann erkennen wir den Text auf unserem eigenen Server und speicherst du Scans in deinem persönlichen Archiv.',
+    ],
+  },
+  '/prijzen': {
+    nl: [
+      'Office Premium: volledige scanner en persoonlijke inbox',
+      'Eén abonnement voor de volledige documentscanner (tien pagina’s, tekstherkenning op onze server, archief) en je persoonlijke klant-inbox. Zonder abonnement scan je één pagina gratis.',
+    ],
+    de: [
+      'Office Premium: vollständiger Scanner und persönliches Postfach',
+      'Ein Abonnement für den vollständigen Dokumentenscanner (zehn Seiten, Texterkennung auf unserem Server, Archiv) und dein persönliches Postfach. Ohne Abonnement scannst du eine Seite kostenlos.',
     ],
   },
   '/gratis': {

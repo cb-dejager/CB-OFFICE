@@ -7,7 +7,7 @@ Tweetalige (NL/DE) fullstack briefstudio voor Nederland en Duitsland. Next.js Ap
 ## Wat erin zit
 
 - Braini in de hulpchat, Briefstudio en tweetalige betaal- en verzendmails. Korte hulp blijft lokaal, een AI-brief vereist een apart verzoek.
-- `/scanner`: tot 10 pagina’s in één sessie, camera of bestanden, automatische randdetectie, perspectiefcorrectie, kleurfilters, herschikken, delen, pdf en tekstherkenning (server-OCR, tijdelijk; lokaal als fallback).
+- `/scanner`: tot 10 pagina’s in één sessie, camera of bestanden, automatische randdetectie, perspectiefcorrectie, kleurfilters, herschikken, delen, pdf en tekstherkenning. Zonder abonnement een demo van één pagina met tekstherkenning in de browser; met Office Premium tot tien pagina's, server-OCR en bewaren in je archief (`/prijzen`).
 - Verzendteller met alleen betaalde, afgegeven live orders. Eén vrijwillige score per bestelling. Geen vooringevulde recensies.
 - Dubbele taalvarianten, canonieke URL’s, robots, sitemap en deelafbeeldingen.
 

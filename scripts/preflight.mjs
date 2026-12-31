@@ -91,6 +91,18 @@ if (checkout === 'live') {
   else if (env('PREVIEW_ADMIN_HASH'))
     warn('PREVIEW_ADMIN_HASH', 'Set but ignored while OFFICE_CHECKOUT=live — remove it from the live environment');
 }
+// Office Premium is optional: without a recurring price the scanner stays a
+// demo for everyone and /prijzen shows no subscribe button. Half configuration
+// is the real risk, so say so loudly.
+const premiumPrice = env('STRIPE_PRICE_PREMIUM');
+if (premiumPrice && !/^price_\S+$/.test(premiumPrice))
+  fail('premium', 'STRIPE_PRICE_PREMIUM must be a Stripe Price id (price_…)');
+else if (premiumPrice && !env('STRIPE_SECRET_KEY'))
+  fail('premium', 'STRIPE_PRICE_PREMIUM set without STRIPE_SECRET_KEY — nobody could subscribe');
+else if (premiumPrice) ok('premium', 'subscription checkout configured');
+else if (env('STRIPE_SECRET_KEY') && checkout === 'live')
+  warn('premium', 'No STRIPE_PRICE_PREMIUM — /prijzen offers no subscription and the scanner stays a demo');
+else warn('premium', 'not configured — scanner stays a demo for everyone');
 const smtpHost = env('SMTP_HOST'), smtpUser = env('SMTP_USER'), smtpPass = env('SMTP_PASS');
 if (!smtpHost && (smtpUser || smtpPass)) fail('SMTP', 'SMTP_USER/SMTP_PASS set without SMTP_HOST');
 if (smtpUser && !smtpPass) fail('SMTP', 'SMTP_USER set without SMTP_PASS');

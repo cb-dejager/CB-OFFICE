@@ -176,7 +176,8 @@ export function BrandFooter() {
           <div>
             <h3>Office</h3>
             <Link href="/#zo-werkt-het">{t('Zo werkt het', 'So funktioniert’s')}</Link>
-            <Link href="/#tarieven">{t('Tarieven', 'Preise')}</Link>
+            <Link href="/prijzen">{t('Office Premium', 'Office Premium')}</Link>
+            <Link href="/#tarieven">{t('Tarieven per brief', 'Preise pro Brief')}</Link>
             <Link href="/sjablonen">{t('Sjablonen', 'Vorlagen')}</Link>
             <Link href="/scanner">{t('Documentscanner', 'Dokumentenscanner')}</Link>
             <Link href="/gratis">{t('Gratis tool', 'Gratis-Tool')}</Link>

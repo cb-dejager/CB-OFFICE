@@ -26,6 +26,7 @@ import { useOffice } from '../OfficeProvider';
 import { Camera } from './Camera';
 import { Crop } from './Crop';
 import {
+  DEMO_PAGE_LIMIT,
   editScan,
   importPages,
   PAGE_LIMIT,
@@ -76,7 +77,10 @@ function ScanArt() {
 }
 
 export default function DocumentScanner({ initialFiles, onUse, embedded = false }: Input) {
-  const { t } = useOffice();
+  const { t, premium } = useOffice();
+  // Zonder abonnement is de scanner een demo van één pagina; de volledige
+  // workflow (tien pagina's, server-OCR, archief) hoort bij Premium.
+  const pageLimit = premium ? PAGE_LIMIT : DEMO_PAGE_LIMIT;
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [selected, select] = useState(0);
   const [previous, setPrevious] = useState<{ pages: ScanPage[]; index: number } | null>(null);
@@ -96,12 +100,19 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
   const pageStrip = useRef<HTMLDivElement>(null);
   const current = pages[selected];
   const count = pages.length;
-  const isFull = count >= PAGE_LIMIT;
+  const isFull = count >= pageLimit;
   const busy = !!task;
-  const privateNote = t(
-    'Je scans blijven op dit apparaat. Alleen voor tekstherkenning staan pagina’s tijdelijk op onze server; daarna gaan ze weg.',
-    'Deine Scans bleiben auf diesem Gerät. Nur zur Texterkennung liegen Seiten kurz auf unserem Server; danach werden sie gelöscht.',
-  );
+  // De privacybelofte verschilt per laag: in de demo verlaat niets het apparaat,
+  // met Premium gaat alleen de pagina naar onze eigen server voor de herkenning.
+  const privateNote = premium
+    ? t(
+        'Je scans blijven op dit apparaat. Alleen voor tekstherkenning staan pagina’s tijdelijk op onze server; daarna gaan ze weg.',
+        'Deine Scans bleiben auf diesem Gerät. Nur zur Texterkennung liegen Seiten kurz auf unserem Server; danach werden sie gelöscht.',
+      )
+    : t(
+        'Deze demo werkt volledig in je browser: je pagina’s worden niet naar ons verstuurd.',
+        'Diese Demo arbeitet vollständig in deinem Browser: Deine Seiten werden nicht an uns gesendet.',
+      );
   const statuses = {
     files: t('Pagina’s voorbereiden…', 'Seiten vorbereiten…'),
     edit: t('Pagina aanpassen…', 'Seite bearbeiten…'),
@@ -113,8 +124,8 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
     if (err instanceof Error) {
       if (err.message === 'page_count')
         return t(
-          `Maximaal ${PAGE_LIMIT} pagina’s per scan. Kies minder bestanden of verwijder eerst een pagina.`,
-          `Maximal ${PAGE_LIMIT} Seiten pro Scan. Wähle weniger Dateien oder entferne zuerst eine Seite.`,
+          `Maximaal ${pageLimit} ${pageLimit === 1 ? 'pagina' : 'pagina’s'} per scan. Kies minder bestanden of verwijder eerst een pagina.`,
+          `Maximal ${pageLimit} ${pageLimit === 1 ? 'Seite' : 'Seiten'} pro Scan. Wähle weniger Dateien oder entferne zuerst eine Seite.`,
         );
       if (err.message === 'file_size')
         return t('Kies bestanden van maximaal 12 MB per stuk.', 'Wähle Dateien bis zu je 12 MB.');
@@ -205,10 +216,26 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
   function addFiles(files: File[]) {
     if (!files.length || busy) return;
     setView('pages');
+    let trimmed = 0;
     void run(
       'files',
-      (signal) => importPages(files, PAGE_LIMIT - count, signal),
-      (batch) => update([...pages, ...batch], count, false),
+      (signal) => importPages(files, pageLimit - count, signal, (skipped) => (trimmed = skipped)),
+      (batch) => {
+        update([...pages, ...batch], count, false);
+        // `update` ruimt de melding op; deze uitleg komt er dus na.
+        if (trimmed)
+          fail(
+            premium
+              ? t(
+                  `Maximaal ${PAGE_LIMIT} pagina’s per scan. ${trimmed} ${trimmed === 1 ? 'pagina is' : 'pagina’s zijn'} uit dit bestand niet toegevoegd.`,
+                  `Maximal ${PAGE_LIMIT} Seiten pro Scan. ${trimmed} ${trimmed === 1 ? 'Seite wurde' : 'Seiten wurden'} aus dieser Datei nicht hinzugefügt.`,
+                )
+              : t(
+                  'Deze demo scant één pagina. De volgende pagina’s uit dit bestand horen bij Office Premium.',
+                  'Diese Demo scannt eine Seite. Die weiteren Seiten aus dieser Datei gehören zu Office Premium.',
+                ),
+          );
+      },
     );
   }
   const receive = useEffectEvent(addFiles);
@@ -254,6 +281,7 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
             if (!signal.aborted) setProgress({ page, percent });
           },
           signal,
+          { server: premium },
         );
       },
       (text) => {
@@ -396,7 +424,7 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
                 saved = true;
               },
             );
-            if (!saved || count + 1 >= PAGE_LIMIT) setView('pages');
+            if (!saved || count + 1 >= pageLimit) setView('pages');
           }}
           fallback={() => cameraUpload.current?.click()}
           upload={() => upload.current?.click()}
@@ -636,7 +664,9 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
               <>
                 <div className="scan-label">
                   <Files size={16} />
-                  {t('Tot 10 pagina’s', 'Bis zu 10 Seiten')}
+                  {premium
+                    ? t('Tot 10 pagina’s', 'Bis zu 10 Seiten')
+                    : t('Demo · 1 pagina', 'Demo · 1 Seite')}
                 </div>
                 <h2>{t('Nieuwe scan', 'Neuer Scan')}</h2>
                 <p>

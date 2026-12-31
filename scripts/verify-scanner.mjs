@@ -1,11 +1,59 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { Client } from 'pg';
 import { jsPDF } from 'jspdf';
 import sharp from 'sharp';
 
 const base = process.env.PREVIEW_URL || 'http://localhost:3000';
 const results = 'test-results';
+
+/**
+ * De scanner is een Premium-functie: zonder abonnement is het een demo van één
+ * pagina met tekstherkenning in de browser. Deze controle test beide kanten,
+ * dus eerst anoniem (demo) en daarna met een neppe maar echte sessie van een
+ * betalende klant — een rij in `inboxes` met een abonnement is precies wat de
+ * Stripe-webhook ook achterlaat.
+ */
+async function seedSessions() {
+  const dsn = process.env.DATABASE_URL;
+  if (!dsn) return null;
+  const client = new Client({ connectionString: dsn });
+  await client.connect();
+  const ids = [];
+  async function account(label, subscription) {
+    const email = `${label}-${Date.now()}-${randomBytes(3).toString('hex')}@example.test`;
+    const {
+      rows: [user],
+    } = await client.query(
+      "insert into users (email, name, locale) values ($1, $2, 'nl') returning id",
+      [email, `Tester ${label}`],
+    );
+    ids.push(user.id);
+    const token = randomBytes(24).toString('hex');
+    await client.query(
+      "insert into sessions (user_id, token_hash, expires_at) values ($1, $2, now() + interval '3 hours')",
+      [user.id, createHash('sha256').update(token).digest('hex')],
+    );
+    if (subscription) {
+      // `pending`: betaald, maar nog geen inbox-handle gekozen — ook premium.
+      await client.query(
+        "insert into inboxes (user_id, status, domain, stripe_subscription_id, stripe_customer_id) values ($1, 'pending', 'example.test', 'sub_verify_scanner', 'cus_verify_scanner')",
+        [user.id],
+      );
+    }
+    return { id: user.id, token, cookie: { name: 'cbo_session', value: token, url: base } };
+  }
+  const premium = await account('premium', true);
+  const plain = await account('zonder-abo', false);
+  return { client, ids, premium, plain };
+}
+
+const seeded = await seedSessions();
+const premium = seeded?.premium ?? null;
+if (!seeded)
+  console.log('NOTE: DATABASE_URL not set — the Premium half of this check is skipped.');
 await mkdir(results, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
@@ -18,6 +66,7 @@ const browser = await chromium.launch({
   ],
 });
 const errors = [];
+const ocr = [];
 let page;
 const button = (name) => page.getByRole('button', { name, exact: true });
 const click = (name) => button(name).click();
@@ -52,14 +101,16 @@ const photo = {
     .jpeg({ quality: 95 })
     .toBuffer(),
 };
-async function start(width = 1280, height = 850) {
-  page = await browser.newPage({
+async function start(width = 1280, height = 850, { anonymous = false } = {}) {
+  const context = await browser.newContext({
     viewport: { width, height },
     isMobile: width < 600,
     hasTouch: width < 600,
     reducedMotion: 'reduce',
     acceptDownloads: true,
   });
+  if (!anonymous && premium) await context.addCookies([premium.cookie]);
+  page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', (err) => errors.push(`page: ${err.message}`));
   page.on('console', (msg) => {
@@ -74,6 +125,9 @@ async function start(width = 1280, height = 850) {
   // expected, so only that endpoint and that status are tolerated.
   const origin = new URL(base).origin;
   const OCR_PATH = new URL('/api/scan/recognize', base).pathname;
+  // Status van elke poging tot server-herkenning: 202 = geaccepteerd (Premium),
+  // 401/402 = geweigerd (demo). Zo bewijst deze controle beide kanten van de poort.
+  ocr.length = 0;
   page.on('request', (req) => {
     const url = new URL(req.url());
     if (url.origin !== origin) {
@@ -84,13 +138,64 @@ async function start(width = 1280, height = 850) {
   });
   page.on('response', (res) => {
     const url = new URL(res.url());
-    if (res.status() >= 400 && !(url.pathname === OCR_PATH && [401, 403].includes(res.status())))
+    if (url.pathname === OCR_PATH && res.request().method() === 'POST') ocr.push(res.status());
+    if (res.status() >= 400 && !(url.pathname === OCR_PATH && [401, 402, 403].includes(res.status())))
       errors.push(`${res.status()}: ${res.url().slice(0, 80)}`);
   });
 }
 try {
+  // --- Demo: zonder abonnement ------------------------------------------------
+  await start(1280, 850, { anonymous: true });
+  await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
+  await check('.scan-premium-hint');
+  assert.match(await page.locator('.scan-premium-hint').innerText(), /Premium/);
+  await upload([pdf]);
+  // Een pdf van twee pagina's in de demo: de eerste pagina komt mee, de rest
+  // wordt uitgelegd (en niet stilzwijgend weggegooid).
+  await page.locator('.scan-strip img').first().waitFor({ state: 'visible' });
+  await ready();
+  assert.equal(
+    await page.locator('.scan-strip img').count(),
+    1,
+    'Without a subscription the scanner is a one-page demo',
+  );
+  await check('.scan-warning');
+  assert.match(await page.locator('.scan-warning').first().innerText(), /Premium/);
+  const demoDownload = page.waitForEvent('download');
+  await click('Pdf downloaden (1)');
+  const demoFile = await readFile(await (await demoDownload).path());
+  assert.equal(
+    (demoFile.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length,
+    1,
+    'The demo still produces a one-page pdf',
+  );
+  await click('Tekst herkennen');
+  await check('.scan-reading');
+  assert.equal(
+    await page.locator('.scan-archive').count(),
+    0,
+    'A demo scan must never offer to keep a server copy',
+  );
+  assert.deepEqual(ocr, [], 'A demo must not even ask the server to read the page');
+  console.log('OK: demo — one page, pdf, local text recognition, no archive, no server call');
+
+  if (seeded) {
+    // De poort zit ook op de server: een ingelogde klant zonder abonnement krijgt
+    // 402, ook als een client het toch zou vragen. Zonder deze controle is de
+    // paywall alleen een vervelend scherm en geen grens.
+    const refused = await page.request.post(`${base}/api/scan/recognize`, {
+      headers: { cookie: `cbo_session=${seeded.plain.token}` },
+      multipart: { files: photo },
+    });
+    assert.equal(refused.status(), 402, 'A customer without a subscription must not get OCR');
+    console.log('OK: server refuses recognition without a subscription (402)');
+  }
+  await page.close();
+
+  // --- Premium: met abonnement ------------------------------------------------
   await start();
   await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
+  if (premium) assert.equal(await page.locator('.scan-premium-hint').count(), 0);
   await upload([pdf]);
   await check('.scan-strip');
   await ready();
@@ -114,15 +219,11 @@ try {
   await click('Tekst herkennen');
   await check('.scan-reading');
   assert.match(await page.locator('.scan-reading textarea').inputValue(), /Tweede pagina.*Eerste pagina/s);
-  // Anoniem is er niets op de server herkend, dus er valt ook niets te bewaren:
-  // de archiefkeuze mag hier niet staan (#81).
-  assert.equal(
-    await page.locator('.scan-archive').count(),
-    0,
-    'Anonymous scans must not offer to keep a server copy',
-  );
+  // Een pdf met tekst heeft niets te herkennen: die tekst komt uit het bestand,
+  // dus er gaat niets naar de server (dat is dezelfde afweging voor iedereen).
+  assert.deepEqual(ocr, [], 'A pdf with a text layer needs no OCR at all');
   await click('Naar de Briefstudio');
-  await page.waitForURL(/\/gratis\?start=scan/);
+  await page.waitForURL(/\/generator\?start=scan/);
   await page.waitForFunction(() =>
     document.querySelector('.original-source textarea')?.value.includes('Tweede pagina'),
   );
@@ -152,6 +253,12 @@ try {
   assert.equal(await page.locator('.scan-strip img').count(), 2);
   await click('Tekst herkennen');
   await check('.scan-reading');
+  // Foto's hebben geen tekstlaag: dit is de server-herkenning, en die moet voor
+  // een abonnee geaccepteerd worden (202). Paperless is in deze controle niet
+  // geconfigureerd, dus de client valt daarna terug op lokaal — dat mag.
+  assert.ok(ocr.length > 0, 'A subscriber should reach the server OCR route');
+  assert.ok(!ocr.includes(402), 'A subscriber must never be refused with 402');
+  assert.ok(!ocr.includes(403), 'A subscriber is not a demo account');
   const text = await page.locator('.scan-reading textarea').inputValue();
   console.log('OCR:', text.slice(0, 220));
   assert.ok((text.match(/2026/g) || []).length >= 2);
@@ -251,4 +358,9 @@ try {
   throw e;
 } finally {
   await browser.close();
+  if (seeded) {
+    // Eigen testaccounts opruimen; de database van de app blijft verder ongemoeid.
+    await seeded.client.query('delete from users where id = any($1::uuid[])', [seeded.ids]).catch(() => {});
+    await seeded.client.end().catch(() => {});
+  }
 }

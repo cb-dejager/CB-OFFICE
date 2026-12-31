@@ -11,7 +11,15 @@ type Handoff =
   | { kind: 'scan' | 'instruction'; text: string }
   | { kind: 'files'; files: File[] }
   | { kind: 'draft'; subject: string; body: string; deadlineHint: string };
-type Options = { user: OfficeUser; locale: Locale; ai: boolean; mail: boolean; checkout: Mode };
+type Options = {
+  user: OfficeUser;
+  locale: Locale;
+  ai: boolean;
+  mail: boolean;
+  checkout: Mode;
+  /** Actief Stripe-abonnement: volledige scanner (10 pagina's, server-OCR, archief). */
+  premium: boolean;
+};
 type OfficeValue = Options & {
   de: boolean;
   stageTransfer: (item: Handoff) => string;
@@ -27,6 +35,7 @@ export function OfficeProvider({
   ai,
   mail,
   checkout,
+  premium,
   children,
 }: Options & { children: ReactNode }) {
   const pathname = usePathname();
@@ -101,6 +110,7 @@ export function OfficeProvider({
         ai,
         mail,
         checkout,
+        premium,
         stageTransfer,
         claimTransfer,
         changeLanguage,

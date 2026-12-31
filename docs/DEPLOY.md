@@ -142,7 +142,59 @@ one-time letter-orders); maak in Stripe een subscription-price met
 `metadata.office_user_id` (of match op customer-email) en zet de webhook ook
 op `customer.subscription.created/updated/deleted`.
 
+## Office Premium (abonnement)
+
+Eén abonnement, twee dingen: de **volledige documentscanner** en de
+**persoonlijke klant-inbox**. Het recht komt uit Stripe en staat in de
+`inboxes`-rij (`customer.subscription.*` → `syncSubscriptionEntitlement`). De
+scanner leest dat recht via `src/lib/premium.ts`; er is geen tweede
+abonnementsbegrip naast Stripe.
+
+| | Zonder abonnement (demo) | Office Premium |
+|---|---|---|
+| Pagina's per scan | 1 | 10 |
+| Tekstherkenning | lokaal in de browser (tesseract) | op onze eigen server (Paperless) |
+| Pdf downloaden | ja, één pagina | ja, tot tien pagina's |
+| Bewaren in archief | nee | ja, als de klant dat kiest |
+| Persoonlijke inbox | nee | ja |
+
+**Instellen (eenmalig):**
+
+1. Maak in Stripe een **product** “Office Premium” met een **recurring price**
+   (maandelijks of jaarlijks). Noteer het `price_…`-id.
+2. Zet in het project-env: `STRIPE_PRICE_PREMIUM=price_…` (plus
+   `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `APP_ORIGIN`,
+   `OFFICE_CHECKOUT=live|test`).
+3. Zet de webhook op `customer.subscription.created`,
+   `customer.subscription.updated` en `customer.subscription.deleted` — die
+   events worden al verwerkt door `/api/stripe/webhook`.
+4. `node scripts/preflight.mjs` zegt nu `premium — subscription checkout
+   configured`. Zonder `STRIPE_PRICE_PREMIUM` blijft de knop weg, toont
+   `/prijzen` geen bedrag en is de scanner voor iedereen de demo; dat is een
+   geldige toestand, geen fout.
+
+**Hoe het loopt:** `POST /api/premium/checkout` maakt een Checkout-sessie
+(`mode: subscription`) met het account in `client_reference_id` én in de
+metadata van de sessie *en* van het abonnement. De webhook zet de `inboxes`-rij
+op `pending` (betaald, nog geen inbox-handle) of `active`; `premiumStatus()`
+behandelt beide als premium, `suspended` (opgezegd/verlopen) niet. De prijs op
+`/prijzen` komt uit Stripe (`prices.retrieve`), dus nooit een verzonnen bedrag.
+
+**Opzeggen** loopt via `POST /api/premium/portal` → Stripe Billing Portal
+(betaalmethode, facturen, opzeggen). Zonder die route zou een klant alleen via
+ons kunnen opzeggen; dat hoort niet.
+
+**Handmatig recht geven** (bijvoorbeeld voor een test of een zakelijke klant):
+zet een rij in `inboxes` met `status='active'` (of `pending`) en een
+`stripe_subscription_id`. Zet er géén abonnement-id in: dan is de rij alleen een
+inbox en geen premium.
+
+**Testen zonder Stripe:** `node scripts/verify-scanner.mjs` zet zelf zo'n rij en
+een sessie klaar (met `DATABASE_URL`), test eerst de anonieme demo (één pagina,
+geen archief) en daarna de volledige Premium-flow, en ruimt het account weer op.
+
 ## Persoonlijk Paperless-archief (tag per gebruiker)
+
 
 Elke ingelogde gebruiker krijgt **één eigen afgeschermd archief**; Office toont
 alleen diens documenten. De isolatie zit in Paperless zelf, niet in Office:

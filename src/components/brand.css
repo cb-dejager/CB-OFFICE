@@ -386,3 +386,18 @@
     gap: 4px;
   }
 }
+
+/* Premium-verwijzing onder de brieftarieven (#premium). */
+.postage-preview .premium-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+  color: #d9c8ff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.postage-preview .premium-inline:hover {
+  color: #fff;
+}

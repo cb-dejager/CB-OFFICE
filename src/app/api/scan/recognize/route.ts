@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { allowCall } from '@/lib/limits';
+import { hasPremium } from '@/lib/premium';
 import { readJsonBody } from '@/lib/request-body';
 import {
   createScanTask,
@@ -28,6 +29,10 @@ const ALLOWED = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/ti
  * een geslaagde scan als gateway-fout bij de klant terugkwam. De client pollt
  * `GET ?taskId=…` tot de taak klaar is en herkent mislukte pagina's lokaal.
  *
+ * **Premium.** Server-OCR hoort bij het abonnement: zonder actief abonnement
+ * antwoordt deze route met 402 en herkent de client lokaal (demo). Dat is één
+ * regel op één plek, zodat er geen tweede poort kan vergeten worden.
+ *
  * De pagina wordt voor de herkenning als document in Paperless van de gebruiker
  * gezet, met de persoonlijke tag én de tag `office-scan-tijdelijk`. Hij staat dus
  * **niet** in het archief: pas bij `PATCH {keep: true}` gaat de tijdelijke tag eraf
@@ -43,6 +48,10 @@ export async function POST(req: Request) {
   }
   if (user.isDemo) {
     return NextResponse.json({ error: 'Demo-accounts gebruiken lokale herkenning' }, { status: 403 });
+  }
+  if (!(await hasPremium(user.id))) {
+    // 402: de client herkent de pagina's lokaal en toont de upgrade-hint.
+    return NextResponse.json({ error: 'Premium', premium: false }, { status: 402 });
   }
   if (!allowCall('scan', user.id)) {
     return NextResponse.json({ error: 'Uurlimiet bereikt' }, { status: 429 });
@@ -119,7 +128,7 @@ export async function GET(req: Request) {
   });
 }
 
-/** Gedeelde controle voor de twee beslissingen hieronder. */
+/** Gedeelde controle voor de twee beslissingen hieronder (bewaren/verwijderen). */
 async function decisionUser(): Promise<
   { ok: true; userId: string } | { ok: false; response: NextResponse }
 > {
@@ -131,6 +140,12 @@ async function decisionUser(): Promise<
     return {
       ok: false,
       response: NextResponse.json({ error: 'Demo-accounts bewaren niets' }, { status: 403 }),
+    };
+  }
+  if (!(await hasPremium(user.id))) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: 'Premium', premium: false }, { status: 402 }),
     };
   }
   return { ok: true, userId: user.id };

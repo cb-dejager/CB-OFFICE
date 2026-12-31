@@ -75,7 +75,7 @@ export function helpReply(topic: BrainiTopic, de: boolean, ai: boolean) {
       'Hallo, ich bin Braini! Ich helfe dir mit deiner Post in Deutschland und den Niederlanden. Womit möchtest du anfangen?',
     ),
     scan: t(
-      'Leg je brief op een donkere ondergrond en houd je telefoon stil. Je kunt tot 10 pagina’s scannen of foto’s en pdf’s combineren. Kies daarna ‘Pdf downloaden’ of ‘Tekst herkennen’ om te antwoorden.',
+      'Leg je brief op een donkere ondergrond en houd je telefoon stil. Zonder abonnement scan je één pagina; met Premium tot 10 pagina’s, en je kunt foto’s en pdf’s combineren. Kies daarna ‘Pdf downloaden’ of ‘Tekst herkennen’ om te antwoorden.',
       'Lege den Brief auf einen dunklen Untergrund und halte das Handy ruhig. Du kannst bis zu 10 Seiten scannen oder Fotos und PDFs kombinieren. Wähle dann „PDF herunterladen“ oder „Text erkennen“, um zu antworten.',
     ),
     write: ai

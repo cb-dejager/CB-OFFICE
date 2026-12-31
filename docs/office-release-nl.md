@@ -1,5 +1,16 @@
 # CollaBrains Office — vrijgave en koppelingen
 
+## Office Premium: de scanner als abonnement
+
+De documentscanner is vanaf deze versie een Premium-functie. Zonder abonnement
+blijft de scanner bruikbaar als demo: één pagina, randcorrectie en kleurfilters,
+pdf downloaden, en tekstherkenning volledig in de browser. Met Office Premium
+scan je tot tien pagina's, herkennen wij de tekst op onze eigen server (sneller
+en beter voor Nederlands en Duits) en bewaar je scans in je persoonlijke
+archief — alleen als je daar zelf voor kiest. Hetzelfde abonnement geeft de
+persoonlijke klant-inbox. Prijs, voorwaarden en opzeggen staan op `/prijzen` en
+in *Mijn gegevens*; opzeggen kan maandelijks via de beheerpagina van Stripe.
+
 ## Twee verschillende applicaties
 
 Deze wijzigingen horen bij de Office-variant met de globe (basis `2a65351`). Dit is **niet** de GitHub-productiebranch `cb-dejager/CB-OFFICE:CB-LIVE-PRODUCTION` (vergelijkingsversie `7adb94c`). Die gebruikt onder andere PostAI-tabellen, een eigen autorisatie- en prijsmodel, een mailworker en eigen koppelingen. Een commit hier is geen deploy, PR of database-upgrade van PostAI.
