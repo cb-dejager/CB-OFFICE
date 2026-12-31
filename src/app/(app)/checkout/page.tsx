@@ -411,7 +411,11 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                     'Ik heb de afdruk en adressen gecontroleerd en ga akkoord met de ',
                     'Ich habe den Ausdruck und beide Anschriften geprüft und akzeptiere die ',
                   )}
-                  <Link href="/juridisch" target="_blank" className="font-bold text-brand underline">
+                  <Link
+                    href="/juridisch#voorwaarden"
+                    target="_blank"
+                    className="font-bold text-brand underline"
+                  >
                     {t('voorwaarden', 'Bedingungen')}
                   </Link>
                   {t(
@@ -436,6 +440,16 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                     Deutsche Post
                   </a>
                   .
+                  <small className="mt-2 block">
+                    {t(
+                      'Je brief wordt op maat gemaakt; na het bestellen geldt daarvoor geen herroepingsrecht. ',
+                      'Dein Brief wird nach deinen Angaben gefertigt; nach der Bestellung gilt dafür kein Widerrufsrecht. ',
+                    )}
+                    <Link href="/juridisch#herroeping" target="_blank" className="font-bold text-brand underline">
+                      {t('Lees hoe dat zit', 'Mehr dazu')}
+                    </Link>
+                    .
+                  </small>
                 </span>
               </label>
             )}

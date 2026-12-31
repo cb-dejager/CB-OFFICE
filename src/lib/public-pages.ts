@@ -71,12 +71,12 @@ export const publicPages = {
   },
   '/juridisch': {
     nl: [
-      'Privacy, voorwaarden en colofon',
-      'Lees hoe CollaBrains Office omgaat met persoonsgegevens, scans, beveiliging, betaling en verzending van brieven in Nederland en Duitsland.',
+      'Privacy, voorwaarden, vervoer en colofon',
+      'Hoe CollaBrains Office met je gegevens omgaat, welke voorwaarden gelden voor brieven via PostNL en Deutsche Post, en hoe het herroepingsrecht werkt.',
     ],
     de: [
-      'Datenschutz, AGB und Impressum',
-      'Informationen zur Verarbeitung personenbezogener Daten, zum Scannen, zu Zahlungen und zum Briefversand mit CollaBrains Office.',
+      'Datenschutz, AGB, Versand und Impressum',
+      'Wie CollaBrains Office deine Daten verarbeitet, welche Bedingungen für Briefe mit PostNL und Deutsche Post gelten und wie das Widerrufsrecht funktioniert.',
     ],
   },
 } as const;

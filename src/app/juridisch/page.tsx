@@ -11,8 +11,27 @@ export default function LegalPage() {
       <BrandHeader />
       <main className="mx-auto max-w-3xl px-5 py-12 md:py-20">
         <h1 className="font-display text-4xl">{t('Privacy & voorwaarden', 'Datenschutz & AGB')}</h1>
-        <div className="cb-card mt-8 space-y-5 p-6 text-[15px] leading-relaxed text-mute md:p-9">
-          <h2 className="font-display text-2xl text-ink">
+        {/* Spronglijst: de pagina is lang, en iedereen komt hier voor één sectie. */}
+        <nav aria-label={t('Op deze pagina', 'Auf dieser Seite')} className="mt-5 flex flex-wrap gap-2 text-sm">
+          {[
+            ['privacy', t('Privacy', 'Datenschutz')],
+            ['concepten', t('Concepten', 'Entwürfe')],
+            ['voorwaarden', t('Voorwaarden', 'Bedingungen')],
+            ['vervoer', t('Vervoer', 'Versand')],
+            ['herroeping', t('Herroeping', 'Widerruf')],
+            ['colofon', t('Colofon', 'Impressum')],
+          ].map(([anchor, label]) => (
+            <a
+              key={anchor}
+              href={`#${anchor}`}
+              className="rounded-full border border-[#e5e1f2] bg-white/70 px-3 py-1.5 font-semibold text-brand hover:border-brand"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div className="cb-card mt-6 space-y-5 p-6 text-[15px] leading-relaxed text-mute md:p-9">
+          <h2 id="privacy" className="font-display scroll-mt-24 text-2xl text-ink">
             {t('Privacyverklaring (AVG)', 'Datenschutzerklärung (DSGVO)')}
           </h2>
           <p>
@@ -27,7 +46,7 @@ export default function LegalPage() {
               'Der Scanner verarbeitet Kamerabilder, Fotos und PDFs im Browser: ohne Abonnement verlässt nichts dein Gerät, auch die Texterkennung nicht. Mit Office Premium gehen die Seiten zur Texterkennung auf unseren eigenen Server: dort liegen sie kurz mit einem eigenen Tag, erscheinen nicht in deinem Archiv und werden automatisch gelöscht. Das PDF-Unterzeichnen läuft vollständig in deinem Browser; deine Datei wird nicht hochgeladen und nur der Zähler deiner kostenlosen Unterschriften liegt auf unserem Server. Nur wenn du im Scanner selbst „Im Archiv speichern“ wählst, bleibt das Dokument in deinem persönlichen Archiv. Für einen KI-Entwurf werden Anweisungen, Absendername und gewählter Text erst auf deinen Auftrag an OpenAI übermittelt. Der Beispielmodus nutzt keine externe KI. Braini verwendet für die Hilfefunktion feste Antworten im Browser, liest keine Dokumente und leitet den Chat nicht an WhatsApp oder den Support weiter.',
             )}
           </p>
-          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+          <h2 id="concepten" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
             {t('Concepten en handtekeningen', 'Entwürfe und Unterschriften')}
           </h2>
           <p>
@@ -70,7 +89,9 @@ export default function LegalPage() {
               'Nach dem Versand kannst du die Bestellung freiwillig bewerten. Die Bewertung zählt ab drei Bewertungen zum anonymen Durchschnitt. Du kannst sie bei der Bestellung ändern oder zurückziehen. Über Telefon- oder WhatsApp-Links öffnest du den jeweiligen Dienst ohne Brief- oder Chatinhalte.',
             )}
           </p>
-          <h2 className="font-display border-t pt-6 text-2xl text-ink">{t('Voorwaarden', 'Bedingungen')}</h2>
+          <h2 id="voorwaarden" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
+            {t('Voorwaarden', 'Bedingungen')}
+          </h2>
           <p>
             {t(
               'Controleer de inhoud, adressen en termijnen altijd aan de hand van je origineel. Concepten zijn geen juridisch advies. Office berekent geen wettelijke termijnen en geeft geen bezorggarantie.',
@@ -86,7 +107,7 @@ export default function LegalPage() {
           <Link className="inline-block font-bold text-brand underline" href="/#tarieven">
             {t('Bekijk tarieven', 'Preise ansehen')} →
           </Link>
-          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+          <h2 id="vervoer" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
             {t('Vervoer door PostNL en Deutsche Post', 'Beförderung durch PostNL und Deutsche Post')}
           </h2>
           <p>
@@ -139,7 +160,7 @@ export default function LegalPage() {
               'Ein normaler Brief ist nicht versichert und hat keine Sendungsverfolgung; bei Einschreiben gibt der Carrier eine Nummer aus und es gilt seine Haftungsregelung. Einen verlorenen Brief meldest du innerhalb von 30 Tagen bei uns; wir reichen die Reklamation beim Carrier ein und halten dich auf dem Laufenden. Die Erstattung richtet sich nach dem Carrier und ist auf das in seinen Bedingungen Genannte begrenzt.',
             )}
           </p>
-          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+          <h2 id="herroeping" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
             {t('Herroepingsrecht', 'Widerrufsrecht')}
           </h2>
           <p>
@@ -148,7 +169,9 @@ export default function LegalPage() {
               'Dein Brief wird nach deinen Angaben mit Text, Anschriften und Unterschrift gefertigt und nach der Zahlung sofort gedruckt und versendet. Für einen bestellten Brief gilt daher grundsätzlich kein Widerrufsrecht. Bist du unsicher, ob dein Brief stimmt? Schreib uns vor der Bestellung. Für eine selbst heruntergeladene PDF gelten die üblichen Regeln.',
             )}
           </p>
-          <h2 className="font-display border-t pt-6 text-2xl text-ink">{t('Colofon', 'Impressum')}</h2>
+          <h2 id="colofon" className="font-display scroll-mt-24 border-t pt-6 text-2xl text-ink">
+            {t('Colofon', 'Impressum')}
+          </h2>
           <p>
             CollaBrains Office ·{' '}
             <a className="text-brand" href="https://collabrains.nl/contact">

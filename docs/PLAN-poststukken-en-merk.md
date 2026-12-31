@@ -76,7 +76,14 @@ code; die staffel is de jouwe en pas je in één tabel aan.
 - **Herroepingsrecht** — dat de brief op maat is en de uitzondering geldt, en wat
   er gebeurt als er al gedrukt is.
 - De toestemming bij het afrekenen noemt de vervoerder en linkt dezelfde
-  voorwaarden.
+  voorwaarden, met een eigen regel over het herroepingsrecht (in Duitsland moet
+  de klant dat vóór de bestelling weten).
+- Een spronglijst bovenaan (Privacy · Concepten · Voorwaarden · Vervoer ·
+  Herroeping · Colofon) en ankers per sectie, zodat `/juridisch#vervoer` en
+  `/juridisch#herroeping` werken vanuit de checkout en vanuit supportmails.
+- De titel en omschrijving voor de zoekmachine noemen de vervoerders en het
+  herroepingsrecht; `tests/seo-pages.test.ts` bewaakt dat elke publieke pagina in
+  twee talen een echte vertaling houdt.
 
 ## Fase 4 · Scannen en ondertekenen in één ronde (punt 1)
 
@@ -127,7 +134,7 @@ de kaart blijft binnen het scherm en de globe schuift nooit over de invoervelden
 ## Zo controleren we het
 
 ```bash
-npx vitest run                     # 126 tests, incl. prijs, barcode, QR-positie
+npx vitest run                     # 130 tests, incl. prijs, barcode, QR-positie, SEO
 npm run test:db                    # 88 tests, incl. label, archief, bestellingen
 npm run lint && npx tsc --noEmit
 node scripts/preflight.mjs         # shipping-regel, compose-dekking
