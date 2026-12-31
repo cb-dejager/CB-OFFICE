@@ -27,7 +27,9 @@ import { useOffice } from '@/components/OfficeProvider';
 import { A4Preview } from '@/components/A4Preview';
 import { Loading, Modal, PageHead, api } from '@/components/UI';
 import { type Letter, type Order } from '@/lib/office';
-import { euros, postCarrier, priceCents, printWarnings, routeName, type Shipping } from '@/lib/post';
+import { euros, postCarrier, priceFor, printWarnings, routeName, type Shipping } from '@/lib/post';
+import { pageRates } from '@/lib/pricing';
+import { previewPages } from '@/lib/printing';
 import { completeAddress } from '@/lib/drafts';
 import './checkout.css';
 
@@ -49,7 +51,12 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
   const [redirect, setRedirect] = useState('');
   const attempt = useRef('');
   const simulated = checkout === 'preview';
-  const total = euros(priceCents[option], de);
+  // Het aantal pagina's bepaalt de prijs; de A4-preview rekent dezelfde indeling
+  // als de printer, dus die telling is de echte.
+  const [pages, setPages] = useState(1);
+  const price = priceFor(letter?.recipientCountry, option, pages);
+  const total = euros(price.cents, de);
+  const rate = pageRates[price.carrier][option];
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -64,6 +71,19 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
       active = false;
     };
   }, [id]);
+  useEffect(() => {
+    if (!letter) return;
+    let alive = true;
+    previewPages(letter)
+      .then((sheets) => {
+        if (alive) setPages(sheets.length);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [letter]);
+
   async function submit() {
     if (!letter || busy || redirect) return;
     setMessage('');
@@ -313,15 +333,26 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                     {value === 'registered' ? ' · Track & trace' : ''}
                   </small>
                 </span>
-                <b>{euros(priceCents[value], de)}</b>
+                <b>{euros(priceFor(letter?.recipientCountry, value, pages).cents, de)}</b>
                 <span aria-hidden="true" className="method-radio">
                   {option === value && <Check size={12} strokeWidth={3} />}
                 </span>
               </button>
             ))}
             <p className="shipping-includes">
-              {t('Inclusief printen op A4, envelop en porto.', 'Inklusive A4-Druck, Umschlag und Porto.')}
+              {t(
+                'Inclusief printen op A4, envelop en porto. De eerste twee pagina’s zitten in de prijs, elke pagina daarna kost € 0,25 extra.',
+                'Inklusive A4-Druck, Umschlag und Porto. Die ersten zwei Seiten sind inklusive, jede weitere Seite kostet 0,25 € zusätzlich.',
+              )}
             </p>
+            {price.extraPages > 0 && (
+              <p className="shipping-includes" aria-live="polite">
+                {t(
+                  `Je brief telt ${price.pages} pagina’s: ${rate.included} inbegrepen + ${price.extraPages} × € 0,25.`,
+                  `Dein Brief hat ${price.pages} Seiten: ${rate.included} inklusive + ${price.extraPages} × 0,25 €.`,
+                )}
+              </p>
+            )}
             <div className="border-t pt-5">
               <h2 className="section-label">
                 <CreditCard size={19} />
@@ -383,6 +414,27 @@ function Checkout({ id, initial }: { id: string; initial: Shipping }) {
                   <Link href="/juridisch" target="_blank" className="font-bold text-brand underline">
                     {t('voorwaarden', 'Bedingungen')}
                   </Link>
+                  {t(
+                    ', inclusief de vervoersvoorwaarden van ',
+                    ', einschließlich der Beförderungsbedingungen von ',
+                  )}
+                  <a
+                    href="https://www.postnl.nl/algemene-voorwaarden/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-brand underline"
+                  >
+                    PostNL
+                  </a>
+                  {t(' en ', ' und ')}
+                  <a
+                    href="https://www.deutschepost.de/de/a/agb.html"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-brand underline"
+                  >
+                    Deutsche Post
+                  </a>
                   .
                 </span>
               </label>

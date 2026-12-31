@@ -83,9 +83,71 @@ export default function LegalPage() {
               'Drucken, Verpacken und Übergabe an PostNL oder Deutsche Post sind getrennte Schritte. Ein Download ist keine Versandbestätigung. Für als Test gekennzeichnete Bestellungen wird nichts abgebucht oder versendet. Echte Aufträge werden erst nach der Zahlungsbestätigung von Stripe bearbeitet.',
             )}
           </p>
-          <Link className="inline-block font-bold text-brand" href="/#tarieven">
+          <Link className="inline-block font-bold text-brand underline" href="/#tarieven">
             {t('Bekijk tarieven', 'Preise ansehen')} →
           </Link>
+          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+            {t('Vervoer door PostNL en Deutsche Post', 'Beförderung durch PostNL und Deutsche Post')}
+          </h2>
+          <p>
+            {t(
+              'Wij drukken en verpakken je brief en dragen hem over aan de vervoerder die bij je bestemming hoort: PostNL voor Nederland, Deutsche Post voor Duitsland. De vervoerder doet de bezorging en is daarvoor verantwoordelijk volgens zijn eigen voorwaarden. Die voorwaarden gaan dus over het transport zelf — niet over de inhoud van je brief of over onze dienst.',
+              'Wir drucken und verpacken deinen Brief und übergeben ihn an den Carrier deines Ziellandes: PostNL für die Niederlande, Deutsche Post für Deutschland. Die Zustellung übernimmt der Carrier und ist dafür nach seinen eigenen Bedingungen verantwortlich. Diese Bedingungen betreffen den Transport selbst – nicht den Inhalt deines Briefs oder unsere Leistung.',
+            )}
+          </p>
+          <ul className="ml-5 list-disc space-y-2">
+            <li>
+              <a
+                className="font-bold text-brand underline"
+                href="https://www.postnl.nl/algemene-voorwaarden/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                PostNL · {t('algemene voorwaarden', 'Allgemeine Bedingungen')}
+              </a>{' '}
+              {t(
+                '(onder meer voor de Priobrief en de Universele Postdienst)',
+                '(u. a. für den Priobrief und den Universaldienst)',
+              )}
+            </li>
+            <li>
+              <a
+                className="font-bold text-brand underline"
+                href="https://www.deutschepost.de/de/a/agb.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Deutsche Post · AGB {t('Brief National en Internationaal', 'Brief National und International')}
+              </a>{' '}
+              {t('(inclusief de regels voor Einschreiben)', '(inklusive der Regeln für Einschreiben)')}
+            </li>
+            <li>
+              <a
+                className="font-bold text-brand underline"
+                href="https://www.dhl.de/de/privatkunden/information/agb.html"
+                target="_blank"
+                rel="noreferrer"
+              >
+                DHL · AGB {t('en vervoersvoorwaarden', 'und Versandbedingungen')}
+              </a>{' '}
+              {t('(voor pakketten)', '(für Pakete)')}
+            </li>
+          </ul>
+          <p>
+            {t(
+              'Een gewone brief is niet verzekerd en heeft geen track & trace; kies je voor aangetekend (Einschreiben), dan geeft de vervoerder een code en geldt de aansprakelijkheidsregeling uit zijn voorwaarden. Een zoekgeraakte brief meld je binnen 30 dagen bij ons; wij dienen de klacht bij de vervoerder in en houden je op de hoogte. Vergoeding volgt de vervoerder en is beperkt tot wat in zijn voorwaarden staat.',
+              'Ein normaler Brief ist nicht versichert und hat keine Sendungsverfolgung; bei Einschreiben gibt der Carrier eine Nummer aus und es gilt seine Haftungsregelung. Einen verlorenen Brief meldest du innerhalb von 30 Tagen bei uns; wir reichen die Reklamation beim Carrier ein und halten dich auf dem Laufenden. Die Erstattung richtet sich nach dem Carrier und ist auf das in seinen Bedingungen Genannte begrenzt.',
+            )}
+          </p>
+          <h2 className="font-display border-t pt-6 text-2xl text-ink">
+            {t('Herroepingsrecht', 'Widerrufsrecht')}
+          </h2>
+          <p>
+            {t(
+              'Je brief wordt op maat gemaakt met jouw tekst, adressen en handtekening, en na betaling direct gedrukt en verzonden. Daarom geldt voor een bestelde brief in principe geen herroepingsrecht. Twijfel je of je brief goed is? Mail ons vóór je bestelt, dan kijken we mee. Een digitale pdf die je zelf downloadt, valt wel onder de gewone regels.',
+              'Dein Brief wird nach deinen Angaben mit Text, Anschriften und Unterschrift gefertigt und nach der Zahlung sofort gedruckt und versendet. Für einen bestellten Brief gilt daher grundsätzlich kein Widerrufsrecht. Bist du unsicher, ob dein Brief stimmt? Schreib uns vor der Bestellung. Für eine selbst heruntergeladene PDF gelten die üblichen Regeln.',
+            )}
+          </p>
           <h2 className="font-display border-t pt-6 text-2xl text-ink">{t('Colofon', 'Impressum')}</h2>
           <p>
             CollaBrains Office ·{' '}

@@ -87,6 +87,12 @@ export function Postage({ partner = false }: { partner?: boolean }) {
               </button>
             ))}
           </div>
+          <p className="postage-pages">
+            {t(
+              'De eerste twee pagina’s zitten in de prijs. Elke pagina daarna kost € 0,25 extra — het totaal zie je in de laatste stap.',
+              'Die ersten zwei Seiten sind inklusive. Jede weitere Seite kostet 0,25 € zusätzlich — die Gesamtsumme siehst du im letzten Schritt.',
+            )}
+          </p>
         </div>
         <div className="quote-pocket">
           <div className="quote-paper">

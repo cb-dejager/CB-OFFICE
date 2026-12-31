@@ -92,8 +92,8 @@ export function helpReply(topic: BrainiTopic, de: boolean, ai: boolean) {
       'In der Bibliothek findest du deutsche und niederländische Vorlagen zu Miete, Arbeit, Steuern und Kündigungen. Ersetze die Angaben in eckigen Klammern.',
     ),
     price: t(
-      `Een pdf downloaden is gratis. Standaardpost kost ${standard} per brief en aangetekende post ${registered}. Inclusief printen, envelop en porto, zonder abonnement.`,
-      `Der PDF-Download ist kostenlos. Ein Standardbrief kostet ${standard}, ein Einschreiben ${registered}. Druck, Umschlag und Porto sind inbegriffen. Kein Abo.`,
+      `Een pdf downloaden is gratis. Standaardpost kost ${standard} per brief en aangetekende post ${registered}, inclusief printen, envelop en porto. De eerste twee pagina’s zitten in de prijs; elke pagina daarna kost € 0,25 extra. Zonder abonnement.`,
+      `Der PDF-Download ist kostenlos. Ein Standardbrief kostet ${standard}, ein Einschreiben ${registered}, inklusive Druck, Umschlag und Porto. Die ersten zwei Seiten sind inklusive, jede weitere Seite kostet 0,25 € zusätzlich. Kein Abo.`,
     ),
     tracking: t(
       'Voor aangetekende post staat de verzendcode bij je bestelling zodra je brief is afgegeven. Standaardpost heeft geen track & trace. Ik kan je privédossiers hier niet inzien.',

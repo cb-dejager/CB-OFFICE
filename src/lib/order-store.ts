@@ -4,7 +4,7 @@ import { db } from '@/db';
 import { letters, notifications, orderEmails, orders, users } from '@/db/schema';
 import { checkoutMode } from '@/lib/configuration';
 import { isId } from '@/lib/office';
-import { priceCents, printWarnings } from '@/lib/post';
+import { priceFor, printWarnings } from '@/lib/post';
 import { previewPages } from '@/lib/printing';
 
 export type StoredOrder = typeof orders.$inferSelect;
@@ -205,7 +205,7 @@ export async function reserveOrder(user: Customer, input: OrderInput) {
         orderNumber: `CBO-${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`,
         ...fields,
         shippingMethod,
-        priceCents: priceCents[shippingMethod],
+        priceCents: priceFor(recipientCountry, shippingMethod, pages.length).cents,
         pageCount: pages.length,
         requestKey,
         checkoutMode: mode,

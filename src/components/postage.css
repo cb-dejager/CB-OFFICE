@@ -34,6 +34,12 @@
   height: 20px !important;
   border-radius: 3px;
 }
+.postage-pages {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #9a95b4;
+}
 .post-carriers-note {
   font-weight: 500;
   color: #8f8aa8;

@@ -1,7 +1,22 @@
 import type { Mailing } from '@/lib/office';
+import { pageRates, quoteFor, type Carrier } from '@/lib/pricing';
 
-export const priceCents = { standard: 149, registered: 399 } as const;
+// De basisprijs (t/m twee pagina's). De definitieve prijs per poststuk komt uit
+// `quoteFor()`, want elke pagina extra telt mee.
+export const priceCents = {
+  standard: pageRates.postnl.standard.base,
+  registered: pageRates.postnl.registered.base,
+} as const;
 export type Shipping = keyof typeof priceCents;
+
+/** Prijs voor dit poststuk: land van de ontvanger, verzendwijze en aantal pagina's. */
+export function priceFor(country: string | null | undefined, method: Shipping, pages: number) {
+  return quoteFor(country, method, pages);
+}
+
+export function carrierKey(country: string | null | undefined): Carrier {
+  return country === 'DE' ? 'deutschepost' : 'postnl';
+}
 export type Mode = 'preview' | 'test' | 'live' | 'unavailable';
 export type Language = 'nl' | 'de';
 export function euros(cents: number, de = false) {
