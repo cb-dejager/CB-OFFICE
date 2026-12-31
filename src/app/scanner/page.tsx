@@ -11,6 +11,12 @@ import DocumentScanner from '@/components/scanner/DocumentScanner';
 export default function ScannerPage() {
   const { t, stageTransfer, claimTransfer, user, premium } = useOffice();
   const [files, setFiles] = useState<File[]>();
+  // ?next=sign: na het scannen meteen door naar de handtekening.
+  const [next] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('next') === 'sign'
+      ? 'sign'
+      : '',
+  );
   const router = useRouter();
   const takeFiles = useEffectEvent((key: string) => {
     const item = claimTransfer(key);
@@ -55,6 +61,14 @@ export default function ScannerPage() {
         </p>
         <DocumentScanner
           initialFiles={files}
+          onSign={
+            next === 'sign'
+              ? (file) => {
+                  const key = stageTransfer({ kind: 'files', files: [file] });
+                  router.push(`/pdf-ondertekenen?pick=${key}`);
+                }
+              : undefined
+          }
           onUse={(text) => {
             const key = stageTransfer({ kind: 'scan', text });
             router.push(`${user ? '/generator' : '/gratis'}?start=scan&pick=${key}`);

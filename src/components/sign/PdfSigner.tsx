@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   Crown,
   Download,
@@ -64,7 +65,7 @@ function money(pack: CreditPack, de: boolean) {
  * het originele bestand in. De server kent alleen de teller.
  */
 export function PdfSigner() {
-  const { t, de, user, premium } = useOffice();
+  const { t, de, user, premium, claimTransfer } = useOffice();
   const query = useSearchParams();
   const stage = useRef<HTMLDivElement>(null);
   // De pagina wordt met de hand in deze laag gezet. Dat mag niet in de laag die
@@ -158,6 +159,27 @@ export function PdfSigner() {
     },
     [t],
   );
+
+  // Kwam je net uit de scanner ("Onderteken deze pdf")? Dan ligt de scan al
+  // klaar onder een eenmalige sleutel in de URL. De overname gebeurt in een
+  // microtaak: `takeFile` zet meteen state, en dat hoort niet in de body van
+  // een effect. De sleutel is eenmalig, dus een tweede ronde doet niets.
+  const pick = query.get('pick');
+  const claimRef = useRef(claimTransfer);
+  const takeRef = useRef(takeFile);
+  useEffect(() => {
+    claimRef.current = claimTransfer;
+    takeRef.current = takeFile;
+  });
+  useEffect(() => {
+    if (!pick) return;
+    const item = claimRef.current(pick);
+    const pdf =
+      item?.kind === 'files'
+        ? item.files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')
+        : null;
+    if (pdf) void Promise.resolve().then(() => takeRef.current(pdf));
+  }, [pick]);
 
   // De pagina tekenen; bij een andere pagina of een ander venster opnieuw.
   useEffect(() => {
@@ -358,30 +380,44 @@ export function PdfSigner() {
       </div>
 
       {!opened ? (
-        <label
-          className="cb-card flex cursor-pointer flex-col items-center justify-center gap-3 px-6 py-14 text-center"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            void takeFile(event.dataTransfer.files[0]);
-          }}
-        >
-          <FileUp size={34} className="text-[#6d40db]" aria-hidden />
-          <b className="font-display text-xl">
-            {busy === 'open'
-              ? t('Pdf openen…', 'PDF wird geöffnet…')
-              : t('Sleep je pdf hierheen', 'Zieh deine PDF hierher')}
-          </b>
-          <span className="text-sm text-mute">
-            {t('of klik om een bestand te kiezen · max 25 MB', 'oder klicke, um eine Datei zu wählen · max. 25 MB')}
-          </span>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            className="sr-only"
-            onChange={(event) => void takeFile(event.target.files?.[0])}
-          />
-        </label>
+        <>
+          <label
+            className="cb-card flex cursor-pointer flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              void takeFile(event.dataTransfer.files[0]);
+            }}
+          >
+            <FileUp size={34} className="text-[#6d40db]" aria-hidden />
+            <b className="font-display text-xl">
+              {busy === 'open'
+                ? t('Pdf openen…', 'PDF wird geöffnet…')
+                : t('Sleep je pdf hierheen', 'Zieh deine PDF hierher')}
+            </b>
+            <span className="text-sm text-mute">
+              {t('of klik om een bestand te kiezen · max 25 MB', 'oder klicke, um eine Datei zu wählen · max. 25 MB')}
+            </span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="sr-only"
+              onChange={(event) => void takeFile(event.target.files?.[0])}
+            />
+          </label>
+          <div className="cb-card mt-3 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <p className="text-sm text-mute">
+              {t(
+                'Nog op papier? Scan het document eerst — de pdf komt meteen hier terug om te ondertekenen.',
+                'Noch auf Papier? Scanne das Dokument zuerst — die PDF landet direkt hier zum Unterschreiben.',
+              )}
+            </p>
+            <Link className="cb-btn cb-btn-soft" href="/scanner?next=sign">
+              <Camera size={17} />
+              {t('Scannen en ondertekenen', 'Scannen und unterschreiben')}
+            </Link>
+          </div>
+        </>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
           <div className="cb-card p-4">

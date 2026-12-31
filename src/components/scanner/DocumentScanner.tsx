@@ -15,6 +15,7 @@ import {
   ImagePlus,
   LoaderCircle,
   LockKeyhole,
+  PenLine,
   RotateCw,
   ScanText,
   Share,
@@ -37,7 +38,13 @@ import {
 import type { Recognition } from '@/lib/scan-output';
 import './scanner.css';
 
-type Input = { initialFiles?: File[]; onUse: (text: string) => void; embedded?: boolean };
+type Input = {
+  initialFiles?: File[];
+  onUse: (text: string) => void;
+  embedded?: boolean;
+  /** Geef de scan door aan de onderteken-tool in plaats van hem te downloaden. */
+  onSign?: (file: File) => void;
+};
 type Operation = 'files' | 'edit' | 'recognize' | 'pdf';
 
 function Preview({ page, position }: { page: ScanPage; position: number }) {
@@ -75,7 +82,7 @@ function ScanArt() {
   );
 }
 
-export default function DocumentScanner({ initialFiles, onUse, embedded = false }: Input) {
+export default function DocumentScanner({ initialFiles, onUse, embedded = false, onSign }: Input) {
   const { t, premium } = useOffice();
   // Tien pagina's, draaien, bijsnijden, combineren: dat gebeurt allemaal in de
   // browser en kost ons niets, dus dat is voor iedereen. Wat wél geld kost —
@@ -368,6 +375,19 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
           link.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
+      },
+    );
+  }
+  // Scannen en dan ondertekenen: dezelfde pdf die "Pdf downloaden" maakt gaat
+  // mee naar /pdf-ondertekenen, zonder tussenstap op schijf.
+  function signScan() {
+    fail('');
+    void run(
+      'pdf',
+      async (signal) => readyPdf ?? (await import('@/lib/scan-output')).buildScanPdf(pages, signal),
+      (file) => {
+        setReadyPdf(file);
+        onSign?.(file);
       },
     );
   }
@@ -742,8 +762,14 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
                 )}
                 <button type="button" className="cb-btn cb-btn-ghost" disabled={busy} onClick={recognize}>
                   <ScanText size={18} />
-                  {result ? t('Tekst controleren', 'Text überprüfen') : t('Tekst herkennen', 'Text erkennen')}
+                  {result ? t('Tekst controleren', 'Text überprüfen') : t('Text herkennen', 'Text erkennen')}
                 </button>
+                {onSign && (
+                  <button type="button" className="cb-btn cb-btn-ghost" disabled={busy} onClick={signScan}>
+                    <PenLine size={18} />
+                    {t('Onderteken deze pdf', 'Diese PDF unterschreiben')}
+                  </button>
+                )}
               </div>
             ) : (
               <small>JPG, PNG, HEIC, WebP, PDF · {t('12 MB per bestand', '12 MB pro Datei')}</small>

@@ -32,6 +32,27 @@ try {
   assert.match(await page.locator('h1').innerText(), /PDF ondertekenen/i);
   assert.match(await page.locator('main').innerText(), /verlaat je apparaat niet/i);
 
+  // Scannen en ondertekenen: dezelfde pagina biedt de papieren route aan, en de
+  // scan komt als pdf terug in de tool — zonder download of upload.
+  const scanCta = page.getByRole('link', { name: /Scannen en ondertekenen/i });
+  assert.equal(await scanCta.getAttribute('href'), '/scanner?next=sign');
+  await scanCta.click();
+  await page.waitForURL(/\/scanner\?next=sign/);
+  // Een echte foto als "scan": dezelfde afbeelding die de sociale kaart gebruikt.
+  const photo = await readFile('public/brand/office-nl.jpg');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'brief.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  const signScan = page.getByRole('button', { name: /Onderteken deze pdf/i });
+  await signScan.waitFor({ state: 'visible', timeout: 30000 });
+  await signScan.click();
+  await page.waitForURL(/\/pdf-ondertekenen\?pick=/, { timeout: 30000 });
+  await page.locator('.sign-stage canvas').waitFor({ state: 'visible', timeout: 30000 });
+  console.log('OK: scan overgedragen aan pdf ondertekenen');
+
+  await page.goto(`${root}/pdf-ondertekenen`, { waitUntil: 'networkidle' });
   await page.locator('input[type=file]').setInputFiles({
     name: 'contract.pdf',
     mimeType: 'application/pdf',
