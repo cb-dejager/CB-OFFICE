@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Crown } from 'lucide-react';
+import { ChevronDown, Crown } from 'lucide-react';
 import { BrandHeader, BrandFooter } from '@/components/BrandHeader';
 import { useOffice } from '@/components/OfficeProvider';
 import DocumentScanner from '@/components/scanner/DocumentScanner';
@@ -42,18 +42,29 @@ export default function ScannerPage() {
           </p>
         </div>
         {!premium && (
-          <div className="scan-premium-hint" role="note">
-            <Crown size={18} />
-            <p>
-              {t(
-                'Scannen, draaien, combineren en de tekst herkennen: dat werkt hier gratis en volledig, in je eigen browser. Met Office Premium doen wij de tekstherkenning op onze server (sneller, beter Nederlands en Duits), bewaren we scans in je archief als je dat wilt, en hoort je persoonlijke inbox erbij.',
-                'Scannen, drehen, zusammenfügen und Text erkennen: das funktioniert hier kostenlos und vollständig in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server (schneller, besser für Deutsch und Niederländisch), speichern Scans in deinem Archiv, wenn du willst, und dein persönliches Postfach ist inklusive.',
-              )}
-            </p>
-            <Link className="cb-btn cb-btn-soft" href="/prijzen">
-              {t('Bekijk Premium', 'Premium ansehen')}
-            </Link>
-          </div>
+          <details className="scan-premium-hint">
+            <summary>
+              <Crown size={18} />
+              <span className="scan-premium-title">
+                {t('Gratis in je browser', 'Kostenlos im Browser')}
+              </span>
+              <span className="scan-premium-more">
+                {t('Wat doet Premium?', 'Was macht Premium?')}
+              </span>
+              <ChevronDown size={16} className="scan-premium-caret" aria-hidden="true" />
+            </summary>
+            <div className="scan-premium-body">
+              <p>
+                {t(
+                  'Scannen, draaien, combineren en de tekst herkennen: dat werkt hier gratis en volledig, in je eigen browser. Met Office Premium doen wij de tekstherkenning op onze server (sneller, beter Nederlands en Duits), bewaren we scans in je archief als je dat wilt, en hoort je persoonlijke inbox erbij.',
+                  'Scannen, drehen, zusammenfügen und Text erkennen: das funktioniert hier kostenlos und vollständig in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server (schneller, besser für Deutsch und Niederländisch), speichern Scans in deinem Archiv, wenn du willst, und dein persönliches Postfach ist inklusive.',
+                )}
+              </p>
+              <Link className="cb-btn cb-btn-soft" href="/prijzen">
+                {t('Bekijk Premium', 'Premium ansehen')}
+              </Link>
+            </div>
+          </details>
         )}
         <p className="scanner-intro-link">
           {t('Een pdf ondertekenen in plaats van scannen?', 'Lieber eine PDF unterschreiben statt scannen?')}{' '}
