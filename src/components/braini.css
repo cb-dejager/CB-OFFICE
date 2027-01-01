@@ -351,7 +351,7 @@
   .braini-hello {
     --portrait: clamp(86px, 22vw, 112px);
     right: -1.6%;
-    bottom: 2%;
+    bottom: calc(3% + env(safe-area-inset-bottom, 0px));
   }
   .braini-bubble {
     font-size: 11.5px;
@@ -364,7 +364,9 @@
     width: 55px;
     height: 55px;
     right: 12px;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    /* Safari's onderbalk en de huisbalk van iOS liggen óók in de viewport;
+       zonder deze marge verdween de onderkant van de knop erachter. */
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   }
   .braini-fab span {
     width: 21px;
