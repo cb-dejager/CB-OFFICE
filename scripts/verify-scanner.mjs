@@ -149,9 +149,14 @@ try {
   await start(1280, 850, { anonymous: true });
   await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
   await check('.scan-premium-hint');
-  // De hint verkoopt Premium, maar zegt ook dat scannen zelf gratis is.
-  assert.match(await page.locator('.scan-premium-hint').innerText(), /Premium/);
-  assert.match(await page.locator('.scan-premium-hint').innerText(), /gratis/);
+  // De hint is ingeklapt: één regel die Premium noemt, en pas opengeklapt de
+  // uitleg (inclusief de belofte dat scannen zelf gratis blijft).
+  const hint = page.locator('.scan-premium-hint');
+  assert.match(await hint.locator('summary').innerText(), /premium/i);
+  assert.match(await hint.locator('summary').innerText(), /gratis/i);
+  await hint.locator('summary').click();
+  assert.match(await hint.innerText(), /browser/i, 'Opengeklapt noemt de hint de browser');
+  assert.match(await hint.innerText(), /gratis/i);
   await upload([pdf]);
   // Een pdf van twee pagina's komt er gratis ook als twee pagina's in — de
   // volledige scanner is geen demo meer.
