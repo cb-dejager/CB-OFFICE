@@ -557,7 +557,11 @@ blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    - Repository `cb-dejager/CB-OFFICE`, branch **`release/next`**
      (zet dit één keer goed; een vaste arena-branch is een dood spoor — die
      wordt na de merge opgeruimd en krijgt daarna nooit meer een commit)
-   - **Compose Path**: `compose.yaml` (default is `docker-compose.yml` — pas aan)
+   - **Compose Path**: `./` — laat dit de hoofdmap van de repo. Dokploy gebruikt
+     dit veld als *werkmap* (hij schrijft zijn `.env` erin), dus een pad naar
+     een los bestand geeft `cannot create …/.env: Directory nonexistent`.
+     De repo heeft daarom een `docker-compose.yml` die `compose.standalone.yml`
+     binnenhaalt: app + Postgres in één stack, zonder dubbele waarheid.
    - Build verloopt via de repo-Dockerfile; `SKIP_DB_MIGRATIONS=1` zit hardcoded
      in de build-stage, dus de build raakt de DB niet aan
    - De services `database` (profiel `local`) en `ollama` (profiel `ai`) starten

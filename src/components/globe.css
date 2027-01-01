@@ -3,6 +3,7 @@
   inset: -8%;
   pointer-events: none;
   isolation: isolate;
+  overflow: hidden;
 }
 .globe-viewport,
 .globe-2d,
@@ -18,7 +19,16 @@
   pointer-events: none;
 }
 .globe-viewport {
+  /* Twee manieren om het vierkante posterbeeld tot een bol te knippen: de mask
+   * geeft de zachte rand, de clip-path is de harde ondergrens. Zonder mask
+   * (oudere engine, mask uitgeschakeld, `mask`-preview uit) stond het hele
+   * vierkant van /brand/globe.webp over de hero — een lichte lap achter de
+   * tekst. De clip-path bestaat uit zichzelf en cropt dat altijd weg. */
+  -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
   mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  clip-path: circle(50% at 52% 49%);
 }
 .globe-viewport::before {
   content: '';

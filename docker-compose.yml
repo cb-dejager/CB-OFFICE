@@ -1,0 +1,6 @@
+# Dokploy (en de meeste hosts) kijken standaard naar een bestand met deze naam
+# in de hoofdmap van de repo, en schrijven hun eigen .env in de map eromheen.
+# De echte stack staat in compose.standalone.yml, zodat er één waarheid is:
+# dit bestand trekt hem alleen binnen.
+include:
+  - compose.standalone.yml
