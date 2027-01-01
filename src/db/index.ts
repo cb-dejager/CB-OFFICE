@@ -1,7 +1,20 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
+/**
+ * During `next build` the pages are collected before any container or database
+ * exists. A build host (Nixpacks, a bare `docker build`, CI) has no
+ * DATABASE_URL, and we still want the bundle to compile: the pool is never
+ * opened at build time, it is opened on the first request inside the runtime.
+ * Only a *missing* URL at runtime is fatal.
+ */
+const building =
+  process.env.NEXT_PHASE === "phase-production-build" ||
+  process.env.SKIP_DB_MIGRATIONS === "1";
+
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  (building ? "postgresql://build:build@127.0.0.1:5432/build_only" : undefined);
 
 if (!databaseUrl) {
   throw new Error("DATABASE_URL is required");
