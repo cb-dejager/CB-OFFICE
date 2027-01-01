@@ -33,7 +33,7 @@ zelf-beheerde Postgres met meerdere databases — zie “Variant” hieronder).
 | Plek | Wat | Voorbeeld |
 |---|---|---|
 | **Collabrains-core → Environment** | Config voor de kernservices (eigen stack, eigen tabblad) | Authelia-secrets, Stalwart-keys — NIET in Office |
-| **collabrains-office → Project → Environment** | Gedeelde **dienst**-URL’s (geen wachtwoorden) | `AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_URL`, `AI_*`, `SMTP_*`, `MAIL_FROM`, `NETBIRD_*` |
+| **collabrains-office → Project → Environment** | Gedeelde **dienst**-URL’s (geen wachtwoorden) | `AUTHELIA_URL`, `STALWART_URL`, `PAPERLESS_URL`, `AI_*`, `SMTP_*`, `MAIL_FROM`, `MAIL_SENDER_NAME`, `MAIL_REPLY_TO`, `NETBIRD_*` |
 | **App → Environment** (office) | Office-specifiek | `DATABASE_URL`, `STALWART_ADMIN_TOKEN`, `APP_ORIGIN`, `WEBAUTHN_RP_ID`, `STRIPE_*`, `ADMIN_*`, `CRON_SECRET` |
 
 Eén bronregel: **data → core; dienst-URL’s → project-env of app-env; niets
@@ -97,10 +97,13 @@ Geen `POSTGRES_PASSWORD` meer nodig in de app; de bundled `database` in
 - **Wel:** lichte, snelle forward-auth-gateway voor diensten zónder eigen
   OIDC (webmail, printruimte, Paperless) én een OIDC-provider voor interne
   apps. Eén users-file of LDAP, groepen, access-control-regels per route.
-- **Niet:** een passkey-first IdP zoals PocketID. Authelia ondersteunt
+- **Niet:** een passkey-first IdP zoals Pocket ID. Authelia ondersteunt
   WebAuthn als **tweede** factor; de primaire login is wachtwoord/LDAP/file.
-  Wil je passkey-only, voeg PocketID toe als aparte app (of gebruik PocketID
-  i.p.v. Authelia en zet oauth2-proxy voor niet-OIDC-diensten).
+  Wil je passkey-only, voeg dan **CollaBrains-ID** toe als aparte app: dat is
+  Pocket ID op **`https://auth.collabrains.nl`** met ons merk (naam, logo en
+  globe-hero). De kant-en-klare set staat
+  in `docs/idp/` met stap-voor-stap-instructies; Office zelf logt in via
+  `/login` met passkeys en heeft de globe al.
 - **Office-login blijft passkey-only** — Authelia komt daar niet aan; het
   beschermt de omliggende diensten en eventueel het kantoorpaneel.
 
@@ -150,13 +153,14 @@ Eén abonnement, twee dingen: de **volledige documentscanner** en de
 scanner leest dat recht via `src/lib/premium.ts`; er is geen tweede
 abonnementsbegrip naast Stripe.
 
-| | Zonder abonnement (demo) | Office Premium |
+| | Gratis (zonder abonnement) | Office Premium |
 |---|---|---|
-| Pagina's per scan | 1 | 10 |
+| Pagina's per scan | 10 | 10 |
 | Tekstherkenning | lokaal in de browser (tesseract) | op onze eigen server (Paperless) |
-| Pdf downloaden | ja, één pagina | ja, tot tien pagina's |
+| Pdf downloaden, draaien, bijsnijden, combineren | ja | ja |
 | Bewaren in archief | nee | ja, als de klant dat kiest |
 | Persoonlijke inbox | nee | ja |
+| Pdf ondertekenen | 3 anoniem + 3 met account | onbeperkt, zonder voetregel |
 
 **Instellen (eenmalig):**
 
@@ -169,9 +173,10 @@ abonnementsbegrip naast Stripe.
    `customer.subscription.updated` en `customer.subscription.deleted` — die
    events worden al verwerkt door `/api/stripe/webhook`.
 4. `node scripts/preflight.mjs` zegt nu `premium — subscription checkout
-   configured`. Zonder `STRIPE_PRICE_PREMIUM` blijft de knop weg, toont
-   `/prijzen` geen bedrag en is de scanner voor iedereen de demo; dat is een
-   geldige toestand, geen fout.
+   configured`. Zonder `STRIPE_PRICE_PREMIUM` blijft de knop weg en toont
+   `/prijzen` geen bedrag; dat is een geldige toestand, geen fout. De scanner
+   blijft dan gewoon gratis werken — het abonnement gaat over server-OCR, het
+   archief en de inbox, niet over scannen zelf.
 
 **Hoe het loopt:** `POST /api/premium/checkout` maakt een Checkout-sessie
 (`mode: subscription`) met het account in `client_reference_id` én in de
@@ -190,8 +195,99 @@ zet een rij in `inboxes` met `status='active'` (of `pending`) en een
 inbox en geen premium.
 
 **Testen zonder Stripe:** `node scripts/verify-scanner.mjs` zet zelf zo'n rij en
-een sessie klaar (met `DATABASE_URL`), test eerst de anonieme demo (één pagina,
-geen archief) en daarna de volledige Premium-flow, en ruimt het account weer op.
+een sessie klaar (met `DATABASE_URL`), test eerst de gratis scanner zonder
+account (twee pagina's, tekst lokaal, geen archief) en daarna de volledige
+Premium-flow, en ruimt het account weer op.
+
+## Tegoed voor pdf ondertekenen (credits)
+
+`/pdf-ondertekenen` laat iedereen drie pdf's gratis ondertekenen (teller in de
+browser), daarna nog drie met een account. Wie meer nodig heeft koopt een
+**tegoedpack** (`mode: payment`, één keer) of neemt Office Premium, dat
+onbeperkt ondertekenen bevat. De pdf zelf wordt nooit geüpload.
+
+**Instellen (eenmalig):**
+
+1. Maak in Stripe een **product** “Tegoed pdf ondertekenen” met een **one-off
+   price** (geen recurring). Noteer het `price_…`-id.
+2. Zet in het project-env: `STRIPE_PRICE_CREDITS=price_…` en
+   `STRIPE_CREDITS_PER_PACK=10` (aantal ondertekeningen per pack; 1–1000).
+3. De webhook heeft `checkout.session.completed` nodig — die verwerkt al
+   `handleStripeCallback`. Een sessie met `metadata.kind='credits'` wordt alleen
+   bijgeschreven in `credit_entries` (idempotent op de sessie-id) en raakt de
+   briefbestellingen niet aan.
+4. `node scripts/preflight.mjs` zegt `credits — pack configured`. Zonder
+   `STRIPE_PRICE_CREDITS` verbergt de tool het pack en verwijst hij naar
+   Premium; dat is een geldige toestand, geen fout. Het bedrag komt altijd uit
+   Stripe (`prices.retrieve`), nooit uit de code.
+
+**Controleren:** `node scripts/verify-sign.mjs` doet wat een klant doet —
+pdf kiezen, handtekening typen, op de pagina klikken, downloaden — en test
+daarna de grens (geen download meer, wel het aanbod).
+
+## Barcode en verzendlabel per poststuk
+
+Elk poststuk krijgt één code: `CB` + jaar + tien tekens uit het ordernummer + een
+controleletter (Luhn mod 36), samen vijftien tekens. Die code staat als QR in het
+adresvenster van de brief en als tekst onder de QR. De QR verwijst naar de
+track & trace-link van de vervoerder zodra die er is, anders naar `CBO:<code>`
+zodat de printkamer hem altijd kan scannen. `validBarcode()` keurt de
+controleletter, dus een typefout valt op vóór er iets gedrukt wordt.
+
+**Wanneer het gebeurt:** bij de overgang naar betaald — zowel in de webhook
+(`handleStripeCallback`) als in `/api/orders/[id]/payment`, dus een late of
+dubbele webhook maakt nooit een tweede code (`ensureLabel` claimt de code met
+`where barcode is null`). Een mislukte koppeling zet `labelStatus='failed'` en
+laat de bestelling verder met rust; de knop **Label opnieuw** in het
+beheerscherm probeert het nog eens.
+
+| Variabele | Wat het doet |
+| --- | --- |
+| `SHIPPING_PROVIDER` | `sendcloud`, `deutschepost` of `internal`; leeg = automatisch |
+| `SENDCLOUD_PUBLIC_KEY` / `SENDCLOUD_SECRET_KEY` | Sendcloud API-sleutels (Dokploy-secret, nooit in de repo) |
+| `SENDCLOUD_SHIPMENT_ID` | id van het shipment in Sendcloud (Verzending → Integraties → Uitgebreid) |
+| `DP_PARTNER_URL` / `DP_PARTNER_KEY` | Deutsche Post Partner-API voor Warenpost |
+| `DP_PARTNER_PRODUCT` | productcode bij Deutsche Post, standaard `WARENPOST` |
+
+Dezelfde pdf gaat ook naar het persoonlijke archief van de afzender
+(`archiveOrderLetter`, kolom `orders.archived_at`): één document per bestelling,
+geclaimd met een voorwaardelijke update, dus een dubbele webhook levert nooit een
+tweede exemplaar. Zonder `PAPERLESS_URL`/`PAPERLESS_TOKEN` of bij een
+gastbestelling gebeurt er niets en blijft de bestelling staan.
+
+Zonder sleutels werkt de keten gewoon door: we drukken ons eigen A6-label
+(`/api/orders/[id]/label`) en de brief met QR (`/api/orders/[id]/document`).
+Simulaties (`OFFICE_CHECKOUT=preview`) gebruiken **nooit** een echte koppeling,
+dus testen kost geen porto. `node scripts/preflight.mjs` meldt
+`shipping — own barcode + A6 label with QR` en weigert een half ingestelde
+koppeling (één sleutel, of een sleutel zonder shipment-id).
+
+## Klantmails: van Braini, in de kleuren van de site
+
+De twee mails die een klant na een bestelling krijgt ("Betaling gelukt" en "Je
+brief is op de post") komen van **Braini van CollaBrains
+`<support@collabrains.nl>`**, met **antwoorden naar `support@collabrains.nl`**.
+
+Waarom support@ en niet braini@: de afzender moet een mailbox zijn die bestaat
+en die je SMTP-provider mag gebruiken. support@ bestaat al; braini@ is de
+eindbestemming. Zodra `braini@collabrains.nl` is aangemaakt en met SPF, DKIM en
+DMARC is geautoriseerd, zet je één regel in het project-env:
+
+```
+MAIL_FROM=braini@collabrains.nl
+```
+
+De naam blijft "Braini van CollaBrains"; alleen het adres verandert. Antwoorden
+naar een andere mailbox (bijvoorbeeld office@)? Zet `MAIL_REPLY_TO`. Alle drie
+staan in `src/lib/mailer.ts` met een werkende standaard, dus zonder env werkt
+het ook. `node scripts/preflight.mjs` controleert of het geldige adressen zijn en
+noemt de afzender in de SMTP-regel.
+
+De opmaak is dezelfde als de site (nachtblauwe kop, violette knop, lavendel
+blok, logo en Braini als bijlage met een `cid:`-verwijzing). Er zit geen
+trackingpixel in en er wordt niets extern opgehaald; de tekstversie is compleet,
+zodat een mail zonder HTML ook klopt. Verstuur je zelf een brief per mail, dan
+is de afzender hetzelfde adres maar gaat een antwoord naar jouw eigen adres.
 
 ## Persoonlijk Paperless-archief (tag per gebruiker)
 
@@ -473,12 +569,15 @@ blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    WEBAUTHN_RP_ID=next.collabrains.nl
    DATABASE_URL=postgresql://<user>:<wachtwoord>@<host-of-netbird-ip>:<port>/office_next
    OFFICE_CHECKOUT=preview
-   # Office Premium (abonnement). Zonder deze drie blijft de scanner een demo
-   # en toont /prijzen geen bedrag en geen abonneerknop — een geldige toestand,
-   # geen fout. Zie "Office Premium (abonnement)" hierboven.
+   # Stripe. Zonder deze regels blijft /prijzen zonder bedrag en zonder
+   # abonneerknop, en verbergt de onderteken-tool het tegoedpack — een geldige
+   # toestand, geen fout. Zie "Office Premium (abonnement)" en "Tegoed voor pdf
+   # ondertekenen (credits)" hierboven.
    STRIPE_SECRET_KEY=
    STRIPE_WEBHOOK_SECRET=
    STRIPE_PRICE_PREMIUM=price_…
+   STRIPE_PRICE_CREDITS=price_…
+   STRIPE_CREDITS_PER_PACK=10
    ```
 
    `OFFICE_CHECKOUT=preview` houdt betalingen in testmodus; pas op `live` als
@@ -504,8 +603,12 @@ blijft onaangeroerd. De repo bevat een werkende multi-stage Dockerfile
    - Stripe-webhook: `https://next.collabrains.nl/api/stripe/webhook`
    - `/prijzen` → staat er een bedrag en een knop? Zo niet: `STRIPE_PRICE_PREMIUM`
      ontbreekt (preflight waarschuwt daarover). Eén testbetaling met een
-     testkaart moet eindigen op `/profiel?abonnement=actief`, waarna de scanner
-     tien pagina's doet en `Beheer abonnement` de portal opent.
+     testkaart moet eindigen op `/profiel?abonnement=actief`, waarna de
+     server-OCR en `Beheer abonnement` (de portal) werken.
+   - `/pdf-ondertekenen` → onderteken één pdf en kijk of de teller van 3 naar 2
+     gaat en het bestand een voetregel heeft. Staat er geen tegoedknop, dan
+     ontbreekt `STRIPE_PRICE_CREDITS`; na een testbetaling moet je op
+     `/pdf-ondertekenen?tegoed=actief` terugkomen met een saldo.
 6. **Daarna** — de service deployt elke push naar `release/next` opnieuw, dus
    een merge is vanaf dat moment de uitrol. Let op: een nieuwe env-variabele
    (zoals `STRIPE_PRICE_PREMIUM`) werkt pas na een redeploy. Passkeys binden aan
@@ -593,4 +696,10 @@ Een rollback is pas klaar als `/api/health` groen is, een login met passkey lukt
 3. Project-env bevat gedeelde dienst-URL’s met NetBird-IP’s (geen wachtwoorden).
 4. `node scripts/preflight.mjs` → `READY` (of bewust geaccepteerde waarschuwingen).
 5. Domein → office:3000, HTTPS, Stripe-webhook, `OFFICE_CHECKOUT=test` eerst.
-6. Rollback-pad: vorige commit redeployen; migraties additive.
+6. **Mailafzender:** stuur één testbestelling en controleer dat de mail van
+   "Braini van CollaBrains" (`support@collabrains.nl`) komt, dat antwoorden bij
+   support@ landen, en dat SPF, DKIM en DMARC voor dat adres groen zijn
+   (`dig txt collabrains.nl`, `dig txt _dmarc.collabrains.nl`, of de
+   "authenticatie"-regel in de headers van de ontvangen mail). Pas daarna
+   `MAIL_FROM=braini@collabrains.nl` als die mailbox klaar is.
+7. Rollback-pad: vorige commit redeployen; migraties additive.

@@ -71,7 +71,10 @@ x-shared-env: &shared-env
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASS: ${SMTP_PASS:-}
-  MAIL_FROM: ${MAIL_FROM:-}
+  # Klantmails komen van Braini; antwoorden landen bij office@
+  MAIL_FROM: ${MAIL_FROM:-support@collabrains.nl}
+  MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-Braini van CollaBrains}
+  MAIL_REPLY_TO: ${MAIL_REPLY_TO:-support@collabrains.nl}
 
 services:
   # ── Optionele lokale database (ALLEEN lokaal / CI; in Dokploy ──
@@ -125,6 +128,16 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PRICE_PREMIUM: ${STRIPE_PRICE_PREMIUM:-}
+      STRIPE_PRICE_CREDITS: ${STRIPE_PRICE_CREDITS:-}
+      STRIPE_CREDITS_PER_PACK: ${STRIPE_CREDITS_PER_PACK:-10}
+      # Verzendlabels (leeg = eigen barcode + eigen label, geen koppeling)
+      SHIPPING_PROVIDER: ${SHIPPING_PROVIDER:-}
+      SENDCLOUD_PUBLIC_KEY: ${SENDCLOUD_PUBLIC_KEY:-}
+      SENDCLOUD_SECRET_KEY: ${SENDCLOUD_SECRET_KEY:-}
+      SENDCLOUD_SHIPMENT_ID: ${SENDCLOUD_SHIPMENT_ID:-}
+      DP_PARTNER_URL: ${DP_PARTNER_URL:-}
+      DP_PARTNER_KEY: ${DP_PARTNER_KEY:-}
+      DP_PARTNER_PRODUCT: ${DP_PARTNER_PRODUCT:-WARENPOST}
       OFFICE_CHECKOUT: ${OFFICE_CHECKOUT:-preview}
       # Beheer & planning
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

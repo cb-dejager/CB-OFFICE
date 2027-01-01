@@ -27,7 +27,15 @@ export type Mailing = Pick<
   | 'recipientName'
   | 'recipientAddress'
   | 'recipientCountry'
-> & { locale?: string | null; date?: string; proof?: boolean; signature?: string | null };
+> & {
+  locale?: string | null;
+  date?: string;
+  proof?: boolean;
+  signature?: string | null;
+  /** Code van dit poststuk; hij verschijnt als QR in het adresvenster. */
+  barcode?: string | null;
+  trackingUrl?: string | null;
+};
 
 export function formatDay(date: string | Date, de: boolean, includeYear = true) {
   return new Intl.DateTimeFormat(de ? 'de-DE' : 'nl-NL', {
@@ -79,6 +87,7 @@ export function orderMail(order: Order): Mailing {
     ...order,
     date: order.createdAt,
     signature: (order.snapshot as { signature?: string } | null)?.signature || null,
+    trackingUrl: order.label?.trackingUrl ?? null,
     locale:
       (order.snapshot as { locale?: string } | null)?.locale ||
       (order.recipientCountry === 'DE' ? 'de' : 'nl'),

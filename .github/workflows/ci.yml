@@ -99,6 +99,9 @@ jobs:
       - name: Browser · scanner
         run: node scripts/verify-scanner.mjs
 
+      - name: Browser · pdf ondertekenen
+        run: node scripts/verify-sign.mjs
+
       - name: Browser · preview
         run: node scripts/verify-preview.mjs
 

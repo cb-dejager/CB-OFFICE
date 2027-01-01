@@ -46,50 +46,25 @@
   pointer-events: auto;
   animation: appear-up 0.52s var(--cb-ease) backwards;
 }
-.trust-bar {
-  display: inline-flex;
+.trust-line {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  width: max-content;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 15px auto 0;
   max-width: 100%;
-  padding: 8px 14px;
-  border-radius: 16px;
   font-size: 12.5px;
+  font-weight: 575;
   color: #b9b6cd;
   line-height: 1.4;
-  font-weight: 575;
-  background: linear-gradient(115deg, #b8b4ff14, #c2bdff08);
-  border: 1px solid #d7cdff2b;
-  backdrop-filter: blur(6px);
 }
-.trust-carriers {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.trust-carriers img {
-  width: 28px;
-  height: auto;
-}
-.trust-carriers .trust-dp {
-  width: 92px;
-  border-radius: 3px;
-}
-.trust-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #e7e4f5;
-  text-transform: none;
-}
-.trust-partner {
-  font-size: 11.5px;
-  color: #9691b0;
-}
-.trust-divider {
-  width: 1px;
-  height: 20px;
-  background: #d5d2fc2b;
+.trust-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #7b76a3;
+  flex: none;
 }
 .trust-item {
   display: inline-flex;
@@ -298,7 +273,9 @@
     --nav-height: 76px;
   }
   .first-scene {
-    --stage: clamp(486px, calc(100svh - var(--nav-height) - 170px), 585px);
+    /* Ook op een 700px hoog venster moet de trust-regel onder de app-dock
+       volledig in beeld passen; daarom zakt de minimumhoogte mee. */
+    --stage: clamp(456px, calc(100svh - var(--nav-height) - 170px), 585px);
   }
   .hero-stage {
     padding-block: 30px;
@@ -318,16 +295,10 @@
     font-size: 15px;
     padding-inline: 24px;
   }
-  .trust-bar {
-    padding: 6px 11px;
-    font-size: 11px;
-    gap: 6px 9px;
-  }
-  .trust-carriers .trust-dp {
-    width: 76px;
-  }
-  .trust-divider {
-    display: none;
+  .trust-line {
+    font-size: 11.5px;
+    gap: 7px 11px;
+    margin-top: 10px;
   }
   .assurances {
     margin-top: 15px;
@@ -389,13 +360,10 @@
     gap: 13px;
     flex-wrap: wrap;
   }
-  .trust-bar {
+  .trust-line {
     font-size: 11px;
-    padding: 6px 11px;
-    gap: 5px 9px;
-  }
-  .trust-carriers .trust-dp {
-    width: 78px;
+    gap: 6px 10px;
+    margin-top: 11px;
   }
 }
 @media (max-width: 760px) {
@@ -423,12 +391,14 @@
     margin: 17px 0 clamp(22px, 5.4vw, 29px);
     line-height: 1.08;
   }
-  .trust-bar {
-    padding: 7px 12px;
+  .trust-line {
     font-size: 11px;
-    gap: 6px 10px;
-    justify-content: center;
-    margin-inline: auto;
+    gap: 6px 9px;
+    margin-top: 13px;
+    padding-inline: 4px;
+  }
+  .trust-sep {
+    display: none;
   }
   .hero-copy > p {
     font-size: clamp(14px, 3.82vw, 16.5px);

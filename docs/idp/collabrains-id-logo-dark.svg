@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" role="img" aria-label="CollaBrains-ID">
+  <title>CollaBrains-ID</title>
+  <g fill="none" stroke="#b08aff" stroke-width="4.2" stroke-linecap="round">
+    <circle cx="48" cy="48" r="30" />
+    <ellipse cx="48" cy="48" rx="13" ry="30" />
+    <path d="M18 48h60" />
+    <path d="M24 31c14 6 34 6 48 0" />
+    <path d="M24 65c14-6 34-6 48 0" />
+  </g>
+  <text x="96" y="60" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.2" fill="#f4f1ff">
+    CollaBrains<tspan fill="#b08aff">-ID</tspan>
+  </text>
+</svg>

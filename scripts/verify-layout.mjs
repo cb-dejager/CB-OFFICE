@@ -45,33 +45,46 @@ try {
   console.log(`OK: layout fits at ${widths.length} breakpoints from 320px to 1440px`);
 
   // De abonnementspagina is de eerste publieke pagina met een prijskaart-grid en
-  // een knop naast een lange lijst; die twee mogen op smalle schermen niet
-  // buiten het scherm vallen.
-  const pricingSpills = [];
-  for (const width of [320, 390, 500, 768, 1024, 1440]) {
+  // een knop naast een lange lijst; de onderteken-tool heeft een eigen lap
+  // (dropzone, paginabalk, knoppen). Beide mogen op smalle schermen niet buiten
+  // het scherm vallen.
+  async function pageFits(width, selector) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${root}/prijzen`, { waitUntil: 'networkidle' });
     // Gewone herhaalde metingen in plaats van waitForFunction: na een lange
     // reeks resizes/navigaties wil de geïnjecteerde polling nog weleens blijven
     // hangen, en dan meldt de controle een overloop die er niet is.
-    let fits = false;
-    for (let attempt = 0; attempt < 20 && !fits; attempt++) {
-      fits = await page.evaluate(
-        (w) =>
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const fits = await page.evaluate(
+        ([w, sel]) =>
           innerWidth === w &&
           document.documentElement.scrollWidth <= innerWidth &&
-          [...document.querySelectorAll('main .cb-card, main .cb-btn')].every((el) => {
+          [...document.querySelectorAll(sel)].every((el) => {
             const box = el.getBoundingClientRect();
             return box.left >= -1 && box.right <= innerWidth + 1;
           }),
-        width,
+        [width, selector],
       );
-      if (!fits) await page.waitForTimeout(150);
+      if (fits) return true;
+      await page.waitForTimeout(150);
     }
-    if (!fits) pricingSpills.push(width);
+    return false;
+  }
+
+  const pricingSpills = [];
+  for (const width of [320, 390, 500, 768, 1024, 1440]) {
+    await page.goto(`${root}/prijzen`, { waitUntil: 'networkidle' });
+    if (!(await pageFits(width, 'main .cb-card, main .cb-btn'))) pricingSpills.push(width);
   }
   assert.deepEqual(pricingSpills, [], 'the pricing page spills outside the viewport at these widths');
   console.log('OK: pricing page fits at 320, 390, 500, 768, 1024 and 1440px');
+
+  const signSpills = [];
+  for (const width of [320, 390, 500, 768, 1024, 1440]) {
+    await page.goto(`${root}/pdf-ondertekenen`, { waitUntil: 'networkidle' });
+    if (!(await pageFits(width, 'main .cb-card, main .cb-btn'))) signSpills.push(width);
+  }
+  assert.deepEqual(signSpills, [], 'de onderteken-pagina valt buiten het scherm op deze breedtes');
+  console.log('OK: pdf ondertekenen fits at 320, 390, 500, 768, 1024 and 1440px');
 } finally {
   await browser.close();
 }

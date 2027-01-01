@@ -31,7 +31,7 @@ import type { ShippingProof } from '@/lib/shipping-proof';
 
 type IntroProps = { proof: ShippingProof; partner: boolean };
 
-function Intro({ proof, partner }: IntroProps) {
+function Intro({ proof }: IntroProps) {
   const { t, de } = useOffice();
   const locale = de ? 'de-DE' : 'nl-NL';
   const price = (priceCents.standard / 100).toLocaleString(locale, { minimumFractionDigits: 2 });
@@ -42,47 +42,6 @@ function Intro({ proof, partner }: IntroProps) {
       <section className="site-width first-scene" aria-labelledby="headline">
         <div className="hero-stage">
           <div className="hero-copy">
-            <div className="trust-bar" role="group" aria-label={t('Waarom klanten voor ons kiezen', 'Warum Kunden uns wählen')}>
-              <span className="trust-carriers">
-                <span className="trust-label">{t('Verzending via', 'Versand mit')}</span>
-                <Image src="/brand/postnl.svg" alt="PostNL" width={34} height={34} unoptimized />
-                <Image
-                  className="trust-dp"
-                  src="/brand/deutsche-post.svg"
-                  width={104}
-                  height={23}
-                  alt="Deutsche Post"
-                  unoptimized
-                />
-                {partner && (
-                  <span className="trust-partner">
-                    {t('In samenwerking met Deutsche Post', 'In Zusammenarbeit mit der Deutschen Post')}
-                  </span>
-                )}
-              </span>
-              <span className="trust-divider" aria-hidden="true" />
-              <span className="trust-item">
-                <ShieldCheck size={15} aria-hidden="true" />
-                {t('Veilig betalen met Stripe', 'Sicher zahlen mit Stripe')}
-              </span>
-              <span className="trust-item">
-                <Scale size={15} aria-hidden="true" />
-                {t('AVG-conform', 'DSGVO-konform')}
-              </span>
-              <span className="trust-item">
-                <KeyRound size={15} aria-hidden="true" />
-                {t('Passkey-login', 'Passkey-Login')}
-              </span>
-              {proof.reviews && (
-                <span className="trust-item trust-rating">
-                  <Star size={15} fill="currentColor" aria-hidden="true" />
-                  <b>
-                    {proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5
-                  </b>
-                  {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
-                </span>
-              )}
-            </div>
             <h1 id="headline" lang={de ? 'de' : 'nl'}>
               {t('Brieven sturen,', 'Briefe senden,')}
               <br />
@@ -142,6 +101,36 @@ function Intro({ proof, partner }: IntroProps) {
           <GlobeStage />
         </div>
         <AppGrid />
+        <div
+          className="trust-line"
+          role="group"
+          aria-label={t('Veilig betalen, privacy en inloggen', 'Sichere Zahlung, Datenschutz und Anmeldung')}
+        >
+          <span className="trust-item">
+            <ShieldCheck size={15} aria-hidden="true" />
+            {t('Veilig betalen met Stripe', 'Sicher zahlen mit Stripe')}
+          </span>
+          <span className="trust-sep" aria-hidden="true" />
+          <span className="trust-item">
+            <Scale size={15} aria-hidden="true" />
+            {t('AVG-conform', 'DSGVO-konform')}
+          </span>
+          <span className="trust-sep" aria-hidden="true" />
+          <span className="trust-item">
+            <KeyRound size={15} aria-hidden="true" />
+            {t('Passkey-login', 'Passkey-Login')}
+          </span>
+          {proof.reviews && (
+            <>
+              <span className="trust-sep" aria-hidden="true" />
+              <span className="trust-item trust-rating">
+                <Star size={15} fill="currentColor" aria-hidden="true" />
+                <b>{proof.reviews.average.toLocaleString(locale, { minimumFractionDigits: 1 })}/5</b>
+                {proof.reviews.total.toLocaleString(locale)} {t('beoordelingen', 'Bewertungen')}
+              </span>
+            </>
+          )}
+        </div>
         <a
           className="explore-cue"
           href="#zo-werkt-het"
@@ -161,8 +150,8 @@ function Questions() {
     [
       t('Hoe scan ik meerdere pagina’s?', 'Wie scanne ich mehrere Seiten?'),
       t(
-        'Open de documentscanner en maak per pagina een foto. Of selecteer meerdere foto’s en pdf’s tegelijk. Zonder abonnement scan je één pagina naar pdf; met Office Premium combineer je tot tien pagina’s, draaien en bijsnijden inbegrepen, herkennen wij de tekst op onze eigen server en bewaar je scans in je persoonlijke archief. Daarna download je één pdf of ga je met de tekst naar de Briefstudio.',
-        'Öffne den Dokumentenscanner und fotografiere die Seiten einzeln. Oder wähle mehrere Bilder und PDFs auf einmal. Ohne Abonnement scannst du eine Seite als PDF; mit Office Premium kombinierst du bis zu zehn Seiten, drehen und zuschneiden inklusive, erkennen wir den Text auf unserem eigenen Server und speicherst du Scans in deinem persönlichen Archiv. Danach lädst du eine PDF herunter oder gehst mit dem Text ins Briefstudio.',
+        'Open de documentscanner en maak per pagina een foto. Of selecteer meerdere foto’s en pdf’s tegelijk: je combineert tot tien pagina’s, draait en bijsnijdt ze en herkent de tekst — gratis, in je eigen browser. Met Office Premium doen wij de tekstherkenning op onze server en bewaar je scans in je persoonlijke archief. Daarna download je één pdf of ga je met de tekst naar de Briefstudio.',
+        'Öffne den Dokumentenscanner und fotografiere die Seiten einzeln. Oder wähle mehrere Bilder und PDFs auf einmal: du kombinierst bis zu zehn Seiten, drehst und schneidest sie zu und erkennst den Text — kostenlos, in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server und speicherst du Scans in deinem persönlichen Archiv. Danach lädst du eine PDF herunter oder gehst mit dem Text ins Briefstudio.',
       ),
     ],
     [
@@ -296,7 +285,7 @@ function StatsStrip({
   cells.push({
     icon: ScanLine,
     value: '10',
-    label: t('Pagina’s per scan met Premium', 'Seiten pro Scan mit Premium'),
+    label: t('Pagina’s per scan', 'Seiten pro Scan'),
   });
   if (cells.length < 3) {
     cells.push({
@@ -342,7 +331,7 @@ export function Landing({ proof, partner, templateCount }: IntroProps & { templa
         <Intro proof={proof} partner={partner} />
         <StatsStrip proof={proof} templateCount={templateCount} />
         <Workflow />
-        <Postage />
+        <Postage partner={partner} />
         <Questions />
         <section className="finale">
           <div className="site-width">

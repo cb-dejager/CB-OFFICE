@@ -34,11 +34,13 @@ type Props = {
   value: string;
   name: string;
   demo: boolean;
+  /** Waar de handtekening heen gaat; de kleine lettertjes verschillen. */
+  purpose?: 'letter' | 'pdf';
   apply: (value: string) => void;
   close: () => void;
 };
 
-export function SignaturePad({ value, name, demo, apply, close }: Props) {
+export function SignaturePad({ value, name, demo, purpose = 'letter', apply, close }: Props) {
   const { t } = useOffice();
   const [method, setMethod] = useState<'pen' | 'type'>('pen');
   const [ink, setInk] = useState<InkName>('blue');
@@ -259,10 +261,15 @@ export function SignaturePad({ value, name, demo, apply, close }: Props) {
             )}
           </div>
           <p className="sign-disclosure">
-            {t(
-              'Alleen voor deze brief. Bij wijzigingen in tekst of adres onderteken je opnieuw. Dit is een visuele handtekening, geen gekwalificeerde elektronische handtekening.',
-              'Nur für diesen Brief. Nach Text- oder Adressänderungen bitte erneut unterschreiben. Dies ist eine sichtbare, keine qualifizierte elektronische Signatur.',
-            )}
+            {purpose === 'pdf'
+              ? t(
+                  'Je handtekening wordt als laag in jouw pdf gezet; het origineel blijft intact. Dit is een visuele handtekening, geen gekwalificeerde elektronische handtekening.',
+                  'Deine Unterschrift wird als Ebene in deine PDF gesetzt; das Original bleibt erhalten. Dies ist eine sichtbare, keine qualifizierte elektronische Signatur.',
+                )
+              : t(
+                  'Alleen voor deze brief. Bij wijzigingen in tekst of adres onderteken je opnieuw. Dit is een visuele handtekening, geen gekwalificeerde elektronische handtekening.',
+                  'Nur für diesen Brief. Nach Text- oder Adressänderungen bitte erneut unterschreiben. Dies ist eine sichtbare, keine qualifizierte elektronische Signatur.',
+                )}
           </p>
         </>
       )}

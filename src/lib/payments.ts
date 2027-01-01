@@ -1,4 +1,7 @@
 import Stripe from 'stripe';
+import { creditPurchase } from './credits';
+import { archiveOrderLetter } from './shipping/archive-order';
+import { ensureLabel } from './shipping/assign';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { orders } from '@/db/schema';
@@ -124,7 +127,16 @@ export async function handleStripeCallback(rawBody: string, signature: string | 
   if (!checkoutEvents.has(event.type)) return null;
   const session = event.data.object as StripeSession;
   if (session.livemode !== event.livemode) throw new OrderProblem('session-mismatch', 409);
-  return reconcileSession(session, event.type);
+  // Een teegoed-pack voor "pdf ondertekenen" is geen bestelling: het schrijft
+  // bij in het tegoed en raakt de orderstore niet aan. Vandaar de `kind`-check
+  // vóór `reconcileSession`, dat een order verwacht.
+  if (session.metadata?.kind === 'credits') {
+    await creditPurchase(session);
+    return null;
+  }
+  const order = await reconcileSession(session, event.type);
+  if (order?.status === 'paid') await labelSafely(order.id);
+  return order;
 }
 
 async function releaseUnbound(order: StoredOrder, status: 'expired' | 'cancelled') {
@@ -196,4 +208,25 @@ export async function hostedPayment(
   const updated = await reconcileSession(session, action);
   if (!updated) throw new OrderProblem('order', 404);
   return { order: updated };
+}
+
+/**
+ * Barcode en verzendlabel horen bij een betaalde bestelling, maar mogen de
+ * webhook nooit laten klappen: een tweede bezorging van Stripe zou dan opnieuw
+ * een afboeking proberen. Een fout blijft zichtbaar in `orders.labelStatus`.
+ */
+export async function labelSafely(orderId: string) {
+  let label = null;
+  try {
+    label = await ensureLabel(orderId);
+  } catch (error) {
+    console.error('[orders] label failed', orderId, error instanceof Error ? error.message : error);
+  }
+  // Dezelfde pdf die naar de printer gaat, gaat ook het persoonlijke archief in.
+  try {
+    await archiveOrderLetter(orderId);
+  } catch (error) {
+    console.error('[orders] archive failed', orderId, error instanceof Error ? error.message : error);
+  }
+  return label;
 }

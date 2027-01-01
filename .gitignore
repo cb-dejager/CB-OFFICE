@@ -13,3 +13,9 @@ test-results/
 !.env.example
 .DS_Store
 .vercel
+
+# Vrijgave-artefacten (zip/tarball/checksums) worden buiten de repo bewaard en
+# horen niet in een commit: ze zijn groot en per build anders.
+/cb-office-*.zip
+/cb-office-*.tar.gz
+/CHECKSUMS.txt

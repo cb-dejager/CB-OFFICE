@@ -15,6 +15,7 @@ import {
   ImagePlus,
   LoaderCircle,
   LockKeyhole,
+  PenLine,
   RotateCw,
   ScanText,
   Share,
@@ -26,7 +27,6 @@ import { useOffice } from '../OfficeProvider';
 import { Camera } from './Camera';
 import { Crop } from './Crop';
 import {
-  DEMO_PAGE_LIMIT,
   editScan,
   importPages,
   PAGE_LIMIT,
@@ -38,7 +38,13 @@ import {
 import type { Recognition } from '@/lib/scan-output';
 import './scanner.css';
 
-type Input = { initialFiles?: File[]; onUse: (text: string) => void; embedded?: boolean };
+type Input = {
+  initialFiles?: File[];
+  onUse: (text: string) => void;
+  embedded?: boolean;
+  /** Geef de scan door aan de onderteken-tool in plaats van hem te downloaden. */
+  onSign?: (file: File) => void;
+};
 type Operation = 'files' | 'edit' | 'recognize' | 'pdf';
 
 function Preview({ page, position }: { page: ScanPage; position: number }) {
@@ -76,11 +82,12 @@ function ScanArt() {
   );
 }
 
-export default function DocumentScanner({ initialFiles, onUse, embedded = false }: Input) {
+export default function DocumentScanner({ initialFiles, onUse, embedded = false, onSign }: Input) {
   const { t, premium } = useOffice();
-  // Zonder abonnement is de scanner een demo van één pagina; de volledige
-  // workflow (tien pagina's, server-OCR, archief) hoort bij Premium.
-  const pageLimit = premium ? PAGE_LIMIT : DEMO_PAGE_LIMIT;
+  // Tien pagina's, draaien, bijsnijden, combineren: dat gebeurt allemaal in de
+  // browser en kost ons niets, dus dat is voor iedereen. Wat wél geld kost —
+  // server-OCR, het archief — hoort bij Premium; daar is `premium` voor.
+  const pageLimit = PAGE_LIMIT;
   const [pages, setPages] = useState<ScanPage[]>([]);
   const [selected, select] = useState(0);
   const [previous, setPrevious] = useState<{ pages: ScanPage[]; index: number } | null>(null);
@@ -124,8 +131,8 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
     if (err instanceof Error) {
       if (err.message === 'page_count')
         return t(
-          `Maximaal ${pageLimit} ${pageLimit === 1 ? 'pagina' : 'pagina’s'} per scan. Kies minder bestanden of verwijder eerst een pagina.`,
-          `Maximal ${pageLimit} ${pageLimit === 1 ? 'Seite' : 'Seiten'} pro Scan. Wähle weniger Dateien oder entferne zuerst eine Seite.`,
+          `Maximaal ${pageLimit} pagina’s per scan. Kies minder bestanden of verwijder eerst een pagina.`,
+          `Maximal ${pageLimit} Seiten pro Scan. Wähle weniger Dateien oder entferne zuerst eine Seite.`,
         );
       if (err.message === 'file_size')
         return t('Kies bestanden van maximaal 12 MB per stuk.', 'Wähle Dateien bis zu je 12 MB.');
@@ -225,15 +232,10 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
         // `update` ruimt de melding op; deze uitleg komt er dus na.
         if (trimmed)
           fail(
-            premium
-              ? t(
-                  `Maximaal ${PAGE_LIMIT} pagina’s per scan. ${trimmed} ${trimmed === 1 ? 'pagina is' : 'pagina’s zijn'} uit dit bestand niet toegevoegd.`,
-                  `Maximal ${PAGE_LIMIT} Seiten pro Scan. ${trimmed} ${trimmed === 1 ? 'Seite wurde' : 'Seiten wurden'} aus dieser Datei nicht hinzugefügt.`,
-                )
-              : t(
-                  'Deze demo scant één pagina. De volgende pagina’s uit dit bestand horen bij Office Premium.',
-                  'Diese Demo scannt eine Seite. Die weiteren Seiten aus dieser Datei gehören zu Office Premium.',
-                ),
+            t(
+              `Maximaal ${PAGE_LIMIT} pagina’s per scan. ${trimmed} ${trimmed === 1 ? 'pagina is' : 'pagina’s zijn'} uit dit bestand niet toegevoegd.`,
+              `Maximal ${PAGE_LIMIT} Seiten pro Scan. ${trimmed} ${trimmed === 1 ? 'Seite wurde' : 'Seiten wurden'} aus dieser Datei nicht hinzugefügt.`,
+            ),
           );
       },
     );
@@ -373,6 +375,19 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
           link.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
+      },
+    );
+  }
+  // Scannen en dan ondertekenen: dezelfde pdf die "Pdf downloaden" maakt gaat
+  // mee naar /pdf-ondertekenen, zonder tussenstap op schijf.
+  function signScan() {
+    fail('');
+    void run(
+      'pdf',
+      async (signal) => readyPdf ?? (await import('@/lib/scan-output')).buildScanPdf(pages, signal),
+      (file) => {
+        setReadyPdf(file);
+        onSign?.(file);
       },
     );
   }
@@ -664,9 +679,7 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
               <>
                 <div className="scan-label">
                   <Files size={16} />
-                  {premium
-                    ? t('Tot 10 pagina’s', 'Bis zu 10 Seiten')
-                    : t('Demo · 1 pagina', 'Demo · 1 Seite')}
+                  {t('Tot 10 pagina’s', 'Bis zu 10 Seiten')}
                 </div>
                 <h2>{t('Nieuwe scan', 'Neuer Scan')}</h2>
                 <p>
@@ -751,6 +764,12 @@ export default function DocumentScanner({ initialFiles, onUse, embedded = false 
                   <ScanText size={18} />
                   {result ? t('Tekst controleren', 'Text überprüfen') : t('Tekst herkennen', 'Text erkennen')}
                 </button>
+                {onSign && (
+                  <button type="button" className="cb-btn cb-btn-ghost" disabled={busy} onClick={signScan}>
+                    <PenLine size={18} />
+                    {t('Onderteken deze pdf', 'Diese PDF unterschreiben')}
+                  </button>
+                )}
               </div>
             ) : (
               <small>JPG, PNG, HEIC, WebP, PDF · {t('12 MB per bestand', '12 MB pro Datei')}</small>

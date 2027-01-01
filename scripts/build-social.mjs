@@ -12,10 +12,11 @@ try {
       .home-page { height:630px; overflow:hidden; } .night-section,.finale,.brand-footer { display:none; }
       .office-header { border:0; } .office-nav { height:140px; }
       .office-wordmark { font-size:27px; }
-      .main-links,.office-nav-end,.app-dock,.explore-cue,.hero-actions,.assurances,.post-carriers,.globe-motion,.braini-bubble { display:none !important; }
+      /* De kaart is een stille reclame: alleen kop, belofte en cijfers. De
+         trust-regel hoort bij de app-dock op de pagina zelf. */
+      .main-links,.office-nav-end,.app-dock,.explore-cue,.hero-actions,.assurances,.post-carriers,.trust-line,.globe-motion,.braini-bubble { display:none !important; }
       .first-scene { --stage:410px; }
       .hero-stage { padding:0; } .hero-copy { width:59%; }
-      .trust-bar { font-size:11.5px; gap:6px 9px; padding:7px 11px; }
       .hero-copy h1 { font-size:69px; margin-block:24px 38px; }
       .hero-copy > p { font-size:19px; max-width:25em; }
       .post-route { font-size:15px; padding:9px 17px; }

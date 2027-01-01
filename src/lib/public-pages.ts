@@ -12,21 +12,31 @@ export const publicPages = {
   '/scanner': {
     nl: [
       'Documenten scannen naar pdf',
-      'Scan een pagina gratis naar pdf, of tot tien pagina’s met Office Premium: dan herkennen wij de tekst op onze eigen server en bewaar je scans in je persoonlijke archief.',
+      'Scan tot tien pagina’s naar één pdf, draai en bijsnijd ze en laat de tekst herkennen — gratis, in je eigen browser. Met Office Premium herkennen wij de tekst op onze server en bewaar je scans in je archief.',
     ],
     de: [
       'Dokumente als PDF scannen',
-      'Scanne eine Seite kostenlos als PDF oder bis zu zehn Seiten mit Office Premium: dann erkennen wir den Text auf unserem eigenen Server und speicherst du Scans in deinem persönlichen Archiv.',
+      'Scanne bis zu zehn Seiten zu einer PDF, drehe und schneide sie zu und lasse den Text erkennen — kostenlos, in deinem Browser. Mit Office Premium erkennen wir den Text auf unserem Server und speicherst du Scans in deinem Archiv.',
     ],
   },
   '/prijzen': {
     nl: [
-      'Office Premium: volledige scanner en persoonlijke inbox',
-      'Eén abonnement voor de volledige documentscanner (tien pagina’s, tekstherkenning op onze server, archief) en je persoonlijke klant-inbox. Zonder abonnement scan je één pagina gratis.',
+      'Office Premium: tekstherkenning op onze server, archief en inbox',
+      'De scanner is gratis: tien pagina’s, draaien, bijsnijden en tekst in je browser. Premium voegt tekstherkenning op onze server, het persoonlijke archief, je eigen inbox en onbeperkt pdf’s ondertekenen toe.',
     ],
     de: [
-      'Office Premium: vollständiger Scanner und persönliches Postfach',
-      'Ein Abonnement für den vollständigen Dokumentenscanner (zehn Seiten, Texterkennung auf unserem Server, Archiv) und dein persönliches Postfach. Ohne Abonnement scannst du eine Seite kostenlos.',
+      'Office Premium: Texterkennung auf unserem Server, Archiv und Postfach',
+      'Der Scanner ist kostenlos: zehn Seiten, drehen, zuschneiden und Text im Browser. Premium ergänzt Texterkennung auf unserem Server, das persönliche Archiv, dein eigenes Postfach und unbegrenztes PDF-Unterzeichnen.',
+    ],
+  },
+  '/pdf-ondertekenen': {
+    nl: [
+      'PDF ondertekenen — gratis handtekening zetten',
+      'Zet je handtekening op een pdf en download het bestand direct. Drie keer gratis, zonder account: je pdf blijft in je eigen browser. Daarna een tegoed of Office Premium.',
+    ],
+    de: [
+      'PDF unterschreiben — Unterschrift kostenlos einfügen',
+      'Setze deine Unterschrift auf eine PDF und lade die Datei direkt herunter. Dreimal kostenlos, ohne Konto: deine PDF bleibt in deinem Browser. Danach ein Guthaben oder Office Premium.',
     ],
   },
   '/gratis': {
@@ -61,12 +71,12 @@ export const publicPages = {
   },
   '/juridisch': {
     nl: [
-      'Privacy, voorwaarden en colofon',
-      'Lees hoe CollaBrains Office omgaat met persoonsgegevens, scans, beveiliging, betaling en verzending van brieven in Nederland en Duitsland.',
+      'Privacy, voorwaarden, vervoer en colofon',
+      'Hoe CollaBrains Office met je gegevens omgaat, welke voorwaarden gelden voor brieven via PostNL en Deutsche Post, en hoe het herroepingsrecht werkt.',
     ],
     de: [
-      'Datenschutz, AGB und Impressum',
-      'Informationen zur Verarbeitung personenbezogener Daten, zum Scannen, zu Zahlungen und zum Briefversand mit CollaBrains Office.',
+      'Datenschutz, AGB, Versand und Impressum',
+      'Wie CollaBrains Office deine Daten verarbeitet, welche Bedingungen für Briefe mit PostNL und Deutsche Post gelten und wie das Widerrufsrecht funktioniert.',
     ],
   },
 } as const;

@@ -811,3 +811,16 @@
     font-size: 11px;
   }
 }
+
+/* Kruislink naar de onderteken-tool: één regel onder de intro (#premium). */
+.scanner-intro-link {
+  margin: -4px 0 18px;
+  font-size: 14px;
+  color: var(--color-mute, #5a5670);
+}
+.scanner-intro-link a {
+  color: var(--color-brand, #6d40db);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -1,12 +1,11 @@
 import type { CornerPoints, ScanicImageSource } from 'scanic';
 
-export const PAGE_LIMIT = 10;
 /**
- * Wat een scanner zonder Premium mag: één pagina. Genoeg om te voelen wat de
- * scanner doet (en om één pagina naar pdf te zetten), te weinig om het
- * betaalde werk — tien pagina's, server-OCR en het archief — weg te geven.
+ * Tien pagina's, voor iedereen. Combineren, draaien en bijsnijden gebeuren in de
+ * browser en kosten ons niets; de grens van het abonnement ligt bij wat wél
+ * geld kost: server-OCR en het archief.
  */
-export const DEMO_PAGE_LIMIT = 1;
+export const PAGE_LIMIT = 10;
 export const FILE_LIMIT = 12 * 1024 * 1024;
 export const SCAN_TYPES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf';
 export type ScanFilter = 'color' | 'gray' | 'mono';

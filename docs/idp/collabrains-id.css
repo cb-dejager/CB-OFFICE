@@ -1,0 +1,157 @@
+/*
+ * CollaBrains-ID — eigen huid voor Pocket ID (de IdP waar Office op inlogt).
+ *
+ * Plak dit bestand in Pocket ID: Beheer → Instellingen → Weergave → "Custom CSS".
+ * De globe komt van onze eigen site (public/brand/globe.webp), dus je hoeft geen
+ * bestand te uploaden. De selector `form:has(input[type='password'])` pakt het
+ * inlogformulier zonder van Pocket ID's klassennamen af te hangen; zo blijft dit
+ * werken als de IdP zijn markup hernoemt.
+ */
+
+:root {
+  --cb-violet: #6d40db;
+  --cb-violet-licht: #b08aff;
+  --cb-night: #120c22;
+  --cb-inkt: #241a44;
+  --cb-globe: url('https://next.collabrains.nl/brand/globe.webp');
+}
+
+/* ── De globe als hero achter het inlogscherm ─────────────────────────────── */
+
+body:has(form input[type='password']) {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  color: #f4f1ff;
+  background:
+    radial-gradient(ellipse 52% 68% at 22% 42%, #362063d9, transparent 88%),
+    radial-gradient(ellipse 40% 48% at 88% 76%, #142b4066, transparent),
+    var(--cb-night);
+}
+
+/* De globe zelf: rechts, groot, met een zachte maskerrand zodat hij in de
+   achtergrond overgaat en niet als los plaatje leest. */
+body:has(form input[type='password'])::before {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  inset: auto -8vw -12vh auto;
+  width: min(78vw, 1020px);
+  aspect-ratio: 1;
+  background: var(--cb-globe) center / contain no-repeat;
+  opacity: 0.5;
+  pointer-events: none;
+  mask-image: radial-gradient(circle at 50% 50%, black 52%, transparent 76%);
+}
+
+/* Fijn raster over de globe, net als op /login. */
+body:has(form input[type='password'])::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background-image:
+    linear-gradient(#b49dff0f 1px, transparent 1px),
+    linear-gradient(90deg, #b49dff0f 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 60% 60% at 30% 45%, black, transparent 90%);
+}
+
+/* ── De kaart met het formulier ───────────────────────────────────────────── */
+
+body:has(form input[type='password']) main {
+  position: relative;
+  z-index: 1;
+}
+
+form:has(input[type='password']) {
+  background: #ffffff0f;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  padding: 30px 26px;
+  backdrop-filter: blur(14px) saturate(120%);
+  box-shadow:
+    0 26px 70px #0a06189e,
+    inset 0 1px 0 #ffffff1f;
+}
+
+form:has(input[type='password']) label,
+form:has(input[type='password']) p,
+form:has(input[type='password']) span {
+  color: #d9d2f0;
+}
+
+form:has(input[type='password']) input {
+  background: #0d0918a6;
+  border: 1px solid #ffffff2b;
+  border-radius: 12px;
+  color: #f7f5ff;
+  padding: 12px 14px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+form:has(input[type='password']) input:focus-visible {
+  outline: none;
+  border-color: var(--cb-violet-licht);
+  box-shadow: 0 0 0 4px #b08aff33;
+}
+
+form:has(input[type='password']) button[type='submit'] {
+  width: 100%;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 999px;
+  padding: 13px 18px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #7d55e8, var(--cb-violet) 55%, #4b2a9e);
+  box-shadow: 0 14px 34px #4b2a9e73;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+form:has(input[type='password']) button[type='submit']:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 18px 40px #4b2a9e8f;
+}
+
+form:has(input[type='password']) button[type='submit']:active {
+  transform: translateY(0);
+}
+
+form:has(input[type='password']) a {
+  color: var(--cb-violet-licht);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Het logo bovenaan het formulier: laat het op de donkere huid staan. */
+body:has(form input[type='password']) img[alt*='logo' i],
+body:has(form input[type='password']) header img {
+  filter: drop-shadow(0 6px 20px #00000059);
+}
+
+/* Pocket ID's eigen "Powered by"-regel verstoren we niet; die is van de IdP. */
+
+/* ── Kleine schermen: globe zwakker, kaart bijna volle breedte ────────────── */
+
+@media (max-width: 640px) {
+  body:has(form input[type='password'])::before {
+    inset: -6vh -32vw auto auto;
+    width: 118vw;
+    opacity: 0.34;
+  }
+
+  form:has(input[type='password']) {
+    border-radius: 18px;
+    padding: 22px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  form:has(input[type='password']) button[type='submit'] {
+    transition: none;
+  }
+}

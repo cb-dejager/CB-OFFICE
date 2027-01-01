@@ -73,9 +73,9 @@ export default function PricingPage() {
   const active = status?.premium ?? premium;
   const price = status?.price ?? null;
   const features = [
-    t('Tot tien pagina’s in één pdf of scan', 'Bis zu zehn Seiten in einer PDF oder einem Scan'),
-    t('Tekstherkenning op onze eigen server, ook Nederlands en Duits', 'Texterkennung auf unserem eigenen Server, auch Deutsch und Niederländisch'),
+    t('Tekstherkenning op onze eigen server — sneller, en beter Nederlands en Duits', 'Texterkennung auf unserem eigenen Server — schneller und besser für Deutsch und Niederländisch'),
     t('Scans bewaren in je persoonlijke archief — alleen als jij dat kiest', 'Scans in deinem persönlichen Archiv speichern — nur wenn du es willst'),
+    t('Onbeperkt pdf’s ondertekenen, zonder voetregel onderaan', 'Unbegrenzt PDFs unterschreiben, ohne Fußzeile'),
     t('Je persoonlijke klant-inbox voor inkomende post', 'Dein persönliches Postfach für eingehende Post'),
     t('Maandelijks opzegbaar, zonder opzegtermijn', 'Monatlich kündbar, ohne Kündigungsfrist'),
   ];
@@ -113,8 +113,8 @@ export default function PricingPage() {
             <div className="mt-7 border-t pt-6">
               <p className="text-[15px] leading-relaxed text-mute">
                 {t(
-                  'Wat je zonder abonnement houdt: de scanner voor één pagina naar pdf, met randcorrectie, kleurfilters en tekstherkenning in je browser. De Briefstudio, de sjablonen en de losse briefbestelling blijven zoals ze zijn.',
-                  'Was du ohne Abonnement behältst: den Scanner für eine Seite als PDF, mit Randerkennung, Farbfiltern und Texterkennung im Browser. Briefstudio, Vorlagen und die einzelne Briefbestellung bleiben wie sie sind.',
+                  'Wat je zonder abonnement houdt: de volledige scanner — tien pagina’s, draaien, bijsnijden, combineren en tekst herkennen in je browser — drie handtekeningen op een pdf, de Briefstudio, de sjablonen en de losse briefbestelling. Premium gaat over wat wij op onze server doen, niet over wat je browser al kan.',
+                  'Was du ohne Abonnement behältst: den vollständigen Scanner — zehn Seiten, drehen, zuschneiden, zusammenfügen und Text im Browser erkennen — drei Unterschriften auf einer PDF, das Briefstudio, die Vorlagen und die einzelne Briefbestellung. Premium betrifft, was wir auf unserem Server tun, nicht das, was dein Browser schon kann.',
                 )}
               </p>
             </div>
@@ -185,12 +185,12 @@ export default function PricingPage() {
 
         <p className="mt-10 text-center text-sm text-mute">
           {t('Vragen over het abonnement? Mail ', 'Fragen zum Abonnement? Schreib an ')}
-          <a className="text-brand" href="mailto:info@collabrains.nl">
+          <a className="text-brand underline underline-offset-2" href="mailto:info@collabrains.nl">
             info@collabrains.nl
           </a>
           .{' '}
           {t('Zakelijke voorwaarden staan in ', 'Geschäftsbedingungen stehen in ')}
-          <Link className="text-brand" href="/juridisch">
+          <Link className="text-brand underline underline-offset-2" href="/juridisch">
             {t('de juridische informatie', 'den rechtlichen Hinweisen')}
           </Link>
           .

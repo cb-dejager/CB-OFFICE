@@ -302,6 +302,46 @@ export function OrderDesk({ admin = false }: { admin?: boolean }) {
                     {order.pageCount} × A4 · {euros(order.priceCents || 0, de)}
                   </p>
                   {order.trackingCode && <p className="font-bold">Track & trace: {order.trackingCode}</p>}
+                  {order.barcode && (
+                    <p>
+                      {t('Poststuk', 'Sendung')} <b>{order.barcode}</b>
+                      {order.labelStatus === 'failed' && (
+                        <span className="text-danger">
+                          {' '}
+                          · {t('label mislukt', 'Label fehlgeschlagen')}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  {admin && order.barcode && (
+                    <div className="mt-2 flex flex-wrap gap-3">
+                      <a
+                        className="mini-link"
+                        href={`/api/orders/${order.id}/document`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t('Print-pdf', 'Druck-PDF')} <ArrowUpRight size={14} />
+                      </a>
+                      <a
+                        className="mini-link"
+                        href={`/api/orders/${order.id}/label`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t('Label', 'Label')} <ArrowUpRight size={14} />
+                      </a>
+                      <button
+                        className="mini-link"
+                        onClick={async () => {
+                          await api(`orders/${order.id}/label`, 'POST', {}).catch(() => {});
+                          reload();
+                        }}
+                      >
+                        {t('Label opnieuw', 'Label erneut')}
+                      </button>
+                    </div>
+                  )}
                   {!admin && (
                     <Link className="mini-link mt-2" href={`/bestellingen/${order.id}`}>
                       {order.status === 'pending'

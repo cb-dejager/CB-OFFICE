@@ -322,6 +322,24 @@ export const orders = pgTable(
     shippingMethod: varchar('shipping_method', { length: 30 }).default('standard'),
     priceCents: integer('price_cents').default(149),
     trackingCode: varchar('tracking_code', { length: 100 }),
+    // Eigen code per poststuk (CB + jaar + volgnummer + controleletter) en het
+    // resultaat van de vervoerderkoppeling. De code staat ook in het adresvenster
+    // van de definitieve brief, zodat printkamer en vervoerder hetzelfde lezen.
+    barcode: varchar('barcode', { length: 40 }).unique(),
+    labelStatus: varchar('label_status', { length: 20 }),
+    label: jsonb('label').$type<{
+      provider: 'sendcloud' | 'deutschepost' | 'internal';
+      barcode: string;
+      tracking: string | null;
+      url: string | null;
+      trackingUrl: string | null;
+      status: 'created' | 'failed';
+      error: string | null;
+      createdAt: string;
+    }>(),
+    // Wanneer de definitieve brief in het persoonlijke archief van de afzender
+    // is gezet. NULL = nog niet (of geen archief geconfigureerd).
+    archivedAt: timestamp('archived_at'),
     guestEmail: varchar('guest_email', { length: 255 }),
     snapshot: jsonb('snapshot'),
     // Legacy orders were simulations. No existing row may become a live print job.
@@ -381,3 +399,42 @@ export const notifications = pgTable('notifications', {
   isRead: boolean('is_read').default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// Office Premium-tegoed (pdf ondertekenen): een ledger, geen saldo-kolom. Het
+// saldo is de som van de delta's, elke bijschrijving is te herleiden tot een
+// betaling en elke afschrijving tot een ondertekening. De unieke Stripe-sessie
+// per regel maakt de webhook idempotent — Stripe stuurt events opnieuw.
+export const creditEntries = pgTable(
+  'credit_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    delta: integer('delta').notNull(),
+    reason: varchar('reason', { length: 40 }).notNull(),
+    stripeSessionId: varchar('stripe_session_id', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('credit_session_once').on(t.userId, t.stripeSessionId),
+    index('credit_user_created').on(t.userId, t.createdAt),
+  ],
+);
+
+// Eén regel per ondertekening door een ingelogde klant: de gratis telling (drie
+// per account), de afboeking van een tegoed, en de vraag hoeveel mensen dit
+// echt gebruiken. `paid_with` zegt welke van de drie het was.
+export const signatureJobs = pgTable(
+  'signature_jobs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pages: integer('pages').notNull().default(1),
+    paidWith: varchar('paid_with', { length: 20 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('signature_user_created').on(t.userId, t.createdAt)],
+);

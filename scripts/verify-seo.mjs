@@ -14,7 +14,7 @@ try {
   const schema = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
   assert.equal(schema['@type'], 'WebApplication');
   const sitemap = await (await page.request.get(`${root}/sitemap.xml`)).text();
-  assert.equal((sitemap.match(/<loc>/g) || []).length, 14);
+  assert.equal((sitemap.match(/<loc>/g) || []).length, 16);
   assert.match(sitemap, /\/prijzen<\/loc>/);
   assert.doesNotMatch(sitemap, /login|dashboard|admin|checkout/);
   // The 1200x630 share cards are referenced by src/lib/seo.ts but are generated

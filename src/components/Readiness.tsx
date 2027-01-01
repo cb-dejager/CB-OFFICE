@@ -158,7 +158,7 @@ export function Readiness() {
         'Controleert de SMTP-verbinding en aanmelding. Er wordt geen e-mail verstuurd.',
         'Prüft SMTP-Verbindung und Anmeldung ohne eine Nachricht zu senden.',
       ),
-      config: 'SMTP_HOST · SMTP_PORT · SMTP_USER · SMTP_PASS · MAIL_FROM',
+      config: 'SMTP_HOST · SMTP_PORT · SMTP_USER · SMTP_PASS · MAIL_FROM · MAIL_SENDER_NAME · MAIL_REPLY_TO',
     },
     {
       name: t('Automatisch opnieuw proberen', 'Automatische Wiederholung'),

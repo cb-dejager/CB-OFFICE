@@ -103,12 +103,48 @@ else if (premiumPrice) ok('premium', 'subscription checkout configured');
 else if (env('STRIPE_SECRET_KEY') && checkout === 'live')
   warn('premium', 'No STRIPE_PRICE_PREMIUM — /prijzen offers no subscription and the scanner stays a demo');
 else warn('premium', 'not configured — scanner stays a demo for everyone');
+// Tegoed voor pdf-ondertekenen is net als Premium optioneel; half ingesteld is
+// het echte risico (een knop die naar een onbestaande prijs verwijst).
+const creditsPrice = env('STRIPE_PRICE_CREDITS');
+const pack = env('STRIPE_CREDITS_PER_PACK') || '10';
+if (creditsPrice && !/^price_\S+$/.test(creditsPrice))
+  fail('credits', 'STRIPE_PRICE_CREDITS must be a Stripe Price id (price_…)');
+else if (creditsPrice && !env('STRIPE_SECRET_KEY'))
+  fail('credits', 'STRIPE_PRICE_CREDITS set without STRIPE_SECRET_KEY — nobody could buy');
+else if (!/^\d+$/.test(pack) || Number(pack) < 1 || Number(pack) > 1000)
+  fail('credits', 'STRIPE_CREDITS_PER_PACK must be a number between 1 and 1000');
+else if (creditsPrice) ok('credits', `credit pack of ${pack} configured`);
+else warn('credits', 'not configured — pdf-ondertekenen stays at the three free signatures');
+// Verzendlabels: zonder sleutels drukken we ons eigen label met QR, dus dit is
+// nooit een blokkade. Half ingesteld is dat wel — dan verwacht je een echt label
+// en krijg je stil ons eigen label.
+const shippingProvider = (env('SHIPPING_PROVIDER') || '').toLowerCase();
+const scKey = env('SENDCLOUD_PUBLIC_KEY'), scSecret = env('SENDCLOUD_SECRET_KEY');
+const dpUrl = env('DP_PARTNER_URL'), dpKey = env('DP_PARTNER_KEY');
+if (shippingProvider && !['sendcloud', 'deutschepost', 'internal'].includes(shippingProvider))
+  fail('shipping', 'SHIPPING_PROVIDER must be sendcloud, deutschepost or internal');
+else if (!!scKey !== !!scSecret)
+  fail('shipping', 'Set both SENDCLOUD_PUBLIC_KEY and SENDCLOUD_SECRET_KEY, or neither');
+else if (scKey && !env('SENDCLOUD_SHIPMENT_ID'))
+  fail('shipping', 'SENDCLOUD_PUBLIC_KEY set without SENDCLOUD_SHIPMENT_ID — Sendcloud refuses the parcel');
+else if (!!dpUrl !== !!dpKey) fail('shipping', 'Set both DP_PARTNER_URL and DP_PARTNER_KEY, or neither');
+else if (shippingProvider === 'sendcloud' && !scKey)
+  fail('shipping', 'SHIPPING_PROVIDER=sendcloud without Sendcloud keys');
+else if (shippingProvider === 'deutschepost' && !dpUrl)
+  fail('shipping', 'SHIPPING_PROVIDER=deutschepost without DP_PARTNER_URL');
+else if (scKey) ok('shipping', 'Sendcloud labels + own barcode per poststuk');
+else if (dpUrl) ok('shipping', `Deutsche Post labels (${env('DP_PARTNER_PRODUCT') || 'WARENPOST'}) + own barcode`);
+else ok('shipping', 'own barcode + A6 label with QR (no carrier API)');
 const smtpHost = env('SMTP_HOST'), smtpUser = env('SMTP_USER'), smtpPass = env('SMTP_PASS');
 if (!smtpHost && (smtpUser || smtpPass)) fail('SMTP', 'SMTP_USER/SMTP_PASS set without SMTP_HOST');
 if (smtpUser && !smtpPass) fail('SMTP', 'SMTP_USER set without SMTP_PASS');
-if (smtpHost && !env('MAIL_FROM')) fail('SMTP', 'MAIL_FROM missing');
-if (smtpHost && env('MAIL_FROM')) {
-  ok('SMTP', `${smtpHost}:${env('SMTP_PORT') || 587}`);
+const mailFrom = env('MAIL_FROM') || 'support@collabrains.nl';
+const mailReply = env('MAIL_REPLY_TO') || 'support@collabrains.nl';
+const address = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+if (!address.test(mailFrom)) fail('SMTP', 'MAIL_FROM must be an e-mail address');
+else if (!address.test(mailReply)) fail('SMTP', 'MAIL_REPLY_TO must be an e-mail address');
+if (smtpHost) {
+  ok('SMTP', `${smtpHost}:${env('SMTP_PORT') || 587} · ${env('MAIL_SENDER_NAME') || 'Braini van CollaBrains'} <${mailFrom}>, antwoord naar ${mailReply}`);
   if (!env('CRON_SECRET') || env('CRON_SECRET').length < 24) warn('CRON_SECRET', 'Set a random 24+ character secret so deferred order emails can retry');
 }
 if (!smtpHost) warn('SMTP', 'No mail configured: payment and shipping emails stay queued');

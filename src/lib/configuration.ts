@@ -22,8 +22,9 @@ export function officeOrigin() {
 export function mailConfigured() {
   const port = Number(process.env.SMTP_PORT || 587);
   return (
+    // Het afzenderadres heeft een merkstandaard (braini@collabrains.nl), dus
+    // MAIL_FROM is een keuze geworden en geen voorwaarde meer.
     !!process.env.SMTP_HOST?.trim() &&
-    !!process.env.MAIL_FROM?.trim() &&
     Number.isInteger(port) &&
     port > 0 &&
     port <= 65535 &&

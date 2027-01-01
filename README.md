@@ -7,7 +7,10 @@ Tweetalige (NL/DE) fullstack briefstudio voor Nederland en Duitsland. Next.js Ap
 ## Wat erin zit
 
 - Braini in de hulpchat, Briefstudio en tweetalige betaal- en verzendmails. Korte hulp blijft lokaal, een AI-brief vereist een apart verzoek.
-- `/scanner`: tot 10 pagina’s in één sessie, camera of bestanden, automatische randdetectie, perspectiefcorrectie, kleurfilters, herschikken, delen, pdf en tekstherkenning. Zonder abonnement een demo van één pagina met tekstherkenning in de browser; met Office Premium tot tien pagina's, server-OCR en bewaren in je archief (`/prijzen`).
+- `/scanner`: gratis, tot 10 pagina’s in één sessie, camera of bestanden, automatische randdetectie, perspectiefcorrectie, draaien, bijsnijden, kleurfilters, herschikken, delen, pdf en tekstherkenning in de browser. Met Office Premium herkennen wij de tekst op onze server en bewaar je scans in je archief (`/prijzen`).
+- `/pdf-ondertekenen`: handtekening op een pdf zetten en direct downloaden, zonder upload — drie keer gratis, daarna nog drie met een account, en verder met een tegoed of Office Premium (onbeperkt). De tekst in de pdf blijft selecteerbaar (`pdf-lib`).
+- **Elk poststuk krijgt een eigen barcode** (`CB` + jaar + volgnummer + controleletter) die als QR in het adresvenster van de brief staat. Bij de overgang naar betaald vraagt Office het verzendlabel op bij Sendcloud of de Deutsche Post Partner-API; zonder sleutels drukken we ons eigen A6-label met dezelfde QR. Zie [docs/DEPLOY.md](docs/DEPLOY.md#barcode-en-verzendlabel-per-poststuk).
+- **Prijs per pagina:** één tarieftabel in `src/lib/pricing.ts` (basis tot twee pagina's, bedrag per extra pagina), en de betaalde brief gaat automatisch naar het persoonlijke archief van de afzender.
 - Verzendteller met alleen betaalde, afgegeven live orders. Eén vrijwillige score per bestelling. Geen vooringevulde recensies.
 - Dubbele taalvarianten, canonieke URL’s, robots, sitemap en deelafbeeldingen.
 
@@ -117,7 +120,8 @@ Optioneel: lokale AI zonder cloud-sleutel via `docker compose --profile local --
 De kern en gratis pdf-studio werken zonder externe sleutels. Vul alleen in wat je gebruikt:
 
 - `AI_PROVIDER=openai` met `AI_API_KEY` (en optioneel `AI_MODEL`) voor echte AI-generatie, of `AI_PROVIDER=ollama` (+ `OLLAMA_HOST`/`AI_BASE_URL` en `AI_MODEL`) voor een lokaal model; `OPENAI_API_KEY`/`OPENAI_MODEL` blijven werken als `AI_*` leeg is;
-- `PAPERLESS_URL` + `PAPERLESS_TOKEN` voor het projectbrede archief (alleen-lezen);
+- `PAPERLESS_URL` + `PAPERLESS_TOKEN` voor het persoonlijke archief (scans en de pdf van een betaalde brief);
+- `SENDCLOUD_PUBLIC_KEY` + `SENDCLOUD_SECRET_KEY` + `SENDCLOUD_SHIPMENT_ID`, of `DP_PARTNER_URL` + `DP_PARTNER_KEY` (+ `DP_PARTNER_PRODUCT`) voor echte verzendlabels; laat je ze leeg, dan gebruikt Office zijn eigen barcode en label (`SHIPPING_PROVIDER=internal`);
 - `AUTHELIA_URL` en `NETBIRD_*` voor de projectbrede toegangscontrole/privé-mesh (app-login blijft passkey-only);
 - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` en `OFFICE_CHECKOUT=test|live` voor betaalde fulfilment;
 - `SMTP_HOST`, `SMTP_PORT`, eventueel `SMTP_USER`/`SMTP_PASS` en `MAIL_FROM` voor ordermails;

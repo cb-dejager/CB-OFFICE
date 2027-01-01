@@ -2,14 +2,21 @@
 
 ## Office Premium: de scanner als abonnement
 
-De documentscanner is vanaf deze versie een Premium-functie. Zonder abonnement
-blijft de scanner bruikbaar als demo: één pagina, randcorrectie en kleurfilters,
-pdf downloaden, en tekstherkenning volledig in de browser. Met Office Premium
-scan je tot tien pagina's, herkennen wij de tekst op onze eigen server (sneller
-en beter voor Nederlands en Duits) en bewaar je scans in je persoonlijke
-archief — alleen als je daar zelf voor kiest. Hetzelfde abonnement geeft de
-persoonlijke klant-inbox. Prijs, voorwaarden en opzeggen staan op `/prijzen` en
-in *Mijn gegevens*; opzeggen kan maandelijks via de beheerpagina van Stripe.
+De documentscanner is gratis en volledig in de browser: tot tien pagina's,
+camera of bestanden, randdetectie, perspectiefcorrectie, draaien, bijsnijden,
+kleurfilters, herschikken, delen, pdf downloaden en tekstherkenning met
+tesseract op het apparaat zelf. Office Premium verplaatst de tekstherkenning
+naar onze eigen server (sneller en beter voor Nederlands en Duits), bewaart
+scans in je persoonlijke archief — alleen als je daar zelf voor kiest — en geeft
+je de persoonlijke klant-inbox.
+
+Ondertekenen van pdf's (`/pdf-ondertekenen`) is gratis tot drie keer zonder
+account en nog eens drie keer met een account. Daarna koop je een tegoed of
+neem je Premium, dat onbeperkt ondertekenen bevat. De pdf zelf verlaat je
+apparaat nooit: alleen de teller staat op onze server.
+
+Prijs, voorwaarden en opzeggen staan op `/prijzen` en in *Mijn gegevens*;
+opzeggen kan maandelijks via de beheerpagina van Stripe.
 
 ## Twee verschillende applicaties
 
@@ -32,7 +39,7 @@ Standaard is de aanduiding **Verzending via**. Gebruik `DEUTSCHE_POST_PARTNERSHI
 
 De hulpchat kiest lokale, vaste productinformatie in NL/DE, zonder inzage in het account. De chat maakt geen bestellingen en staat niet in de database. Na een schrijfopdracht kan de gebruiker expliciet een voorbeeld kiezen of, bij een geconfigureerde AI-integratie en een ingelogd account, een concept laten genereren. Dan gaat alleen de gekozen opdracht uit de chat naar de bestaande serverroute. Scanbeelden gaan niet naar een derde partij. Voor tekstherkenning worden de pagina's wel naar onze eigen server gestuurd (Paperless), met de persoonlijke tag van de ingelogde gebruiker en de tag `office-scan-tijdelijk`: ze staan daar alleen zolang de herkenning duurt en worden daarna automatisch verwijderd. De herkende tekst staat maximaal een kwartier in de opdracht en verdwijnt daarna. Alleen als de gebruiker in de scanner expliciet **Bewaar in archief** kiest, blijft het document in het persoonlijke archief staan; zonder die keuze bewaren we het niet. Zonder account, met een demo-account of als Paperless niet is geconfigureerd gebeurt de herkenning lokaal in het tabblad en verlaat de pagina het apparaat niet. In de Briefstudio kan de gebruiker er expliciet voor kiezen de herkende tekst als bron voor een AI-concept te gebruiken. Controleer altijd de uitkomst. Een PDF delen opent op geschikte apparaten het deelmenu; de gebruiker kiest de ontvanger zelf.
 
-De orderwachtrij verstuurt bij live betalingen en verzending een bericht in de besteltaal. Tekstversie en HTML zijn aanwezig; Braini en het woordmerk zijn ingesloten via Content-ID. Er worden geen externe trackingpixels opgehaald. Voor SMTP: `SMTP_HOST`, `SMTP_PORT` (587 met STARTTLS of 465 met TLS), eventueel `SMTP_USER` en `SMTP_PASS`, en `MAIL_FROM`. Gebruik een geverifieerd afzenderdomein en test ontvangst, SPF, DKIM en DMARC. Laat een eigen scheduler `POST /api/cron/order-emails` aanroepen met een aparte bearer-waarde `CRON_SECRET` van minimaal 24 tekens voor uitgestelde pogingen. Echte verzending vereist ook `APP_ORIGIN` (https) en `OFFICE_CHECKOUT=live`.
+De orderwachtrij verstuurt bij live betalingen en verzending een bericht in de besteltaal. Tekstversie en HTML zijn aanwezig; Braini en het woordmerk zijn ingesloten via Content-ID. De afzender is Braini van CollaBrains <support@collabrains.nl> met antwoorden naar support@collabrains.nl (zet `MAIL_FROM=braini@collabrains.nl` zodra die mailbox bestaat en geautoriseerd is) (`MAIL_SENDER_NAME`/`MAIL_REPLY_TO` overschrijven dat); de opmaak volgt de site (nachtblauwe kop, violette knop, lavendel blok). Er worden geen externe trackingpixels opgehaald en er wordt niets van buiten geladen. Voor SMTP: `SMTP_HOST`, `SMTP_PORT` (587 met STARTTLS of 465 met TLS), eventueel `SMTP_USER` en `SMTP_PASS`, en `MAIL_FROM`. Gebruik een geverifieerd afzenderdomein en test ontvangst, SPF, DKIM en DMARC. Laat een eigen scheduler `POST /api/cron/order-emails` aanroepen met een aparte bearer-waarde `CRON_SECRET` van minimaal 24 tekens voor uitgestelde pogingen. Echte verzending vereist ook `APP_ORIGIN` (https) en `OFFICE_CHECKOUT=live`.
 
 ## Telefonie en WhatsApp later
 

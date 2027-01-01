@@ -75,7 +75,7 @@ export function helpReply(topic: BrainiTopic, de: boolean, ai: boolean) {
       'Hallo, ich bin Braini! Ich helfe dir mit deiner Post in Deutschland und den Niederlanden. Womit möchtest du anfangen?',
     ),
     scan: t(
-      'Leg je brief op een donkere ondergrond en houd je telefoon stil. Zonder abonnement scan je één pagina; met Premium tot 10 pagina’s, en je kunt foto’s en pdf’s combineren. Kies daarna ‘Pdf downloaden’ of ‘Tekst herkennen’ om te antwoorden.',
+      'Leg je brief op een donkere ondergrond en houd je telefoon stil. Je scant tot 10 pagina’s en kunt foto’s en pdf’s combineren. Kies daarna ‘Pdf downloaden’ of ‘Tekst herkennen’ om te antwoorden.',
       'Lege den Brief auf einen dunklen Untergrund und halte das Handy ruhig. Du kannst bis zu 10 Seiten scannen oder Fotos und PDFs kombinieren. Wähle dann „PDF herunterladen“ oder „Text erkennen“, um zu antworten.',
     ),
     write: ai
@@ -92,8 +92,8 @@ export function helpReply(topic: BrainiTopic, de: boolean, ai: boolean) {
       'In der Bibliothek findest du deutsche und niederländische Vorlagen zu Miete, Arbeit, Steuern und Kündigungen. Ersetze die Angaben in eckigen Klammern.',
     ),
     price: t(
-      `Een pdf downloaden is gratis. Standaardpost kost ${standard} per brief en aangetekende post ${registered}. Inclusief printen, envelop en porto, zonder abonnement.`,
-      `Der PDF-Download ist kostenlos. Ein Standardbrief kostet ${standard}, ein Einschreiben ${registered}. Druck, Umschlag und Porto sind inbegriffen. Kein Abo.`,
+      `Een pdf downloaden is gratis. Standaardpost kost ${standard} per brief en aangetekende post ${registered}, inclusief printen, envelop en porto. De eerste twee pagina’s zitten in de prijs; elke pagina daarna kost € 0,25 extra. Zonder abonnement.`,
+      `Der PDF-Download ist kostenlos. Ein Standardbrief kostet ${standard}, ein Einschreiben ${registered}, inklusive Druck, Umschlag und Porto. Die ersten zwei Seiten sind inklusive, jede weitere Seite kostet 0,25 € zusätzlich. Kein Abo.`,
     ),
     tracking: t(
       'Voor aangetekende post staat de verzendcode bij je bestelling zodra je brief is afgegeven. Standaardpost heeft geen track & trace. Ik kan je privédossiers hier niet inzien.',

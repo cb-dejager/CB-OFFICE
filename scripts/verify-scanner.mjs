@@ -10,10 +10,11 @@ const base = process.env.PREVIEW_URL || 'http://localhost:3000';
 const results = 'test-results';
 
 /**
- * De scanner is een Premium-functie: zonder abonnement is het een demo van één
- * pagina met tekstherkenning in de browser. Deze controle test beide kanten,
- * dus eerst anoniem (demo) en daarna met een neppe maar echte sessie van een
- * betalende klant — een rij in `inboxes` met een abonnement is precies wat de
+ * De scanner is gratis en volledig in de browser: tien pagina's, draaien,
+ * bijsnijden, combineren en tekst herkennen (tesseract lokaal). Premium voegt
+ * server-herkenning en het archief toe. Deze controle test beide kanten, dus
+ * eerst anoniem en daarna met een neppe maar echte sessie van een betalende
+ * klant — een rij in `inboxes` met een abonnement is precies wat de
  * Stripe-webhook ook achterlaat.
  */
 async function seedSessions() {
@@ -144,40 +145,37 @@ async function start(width = 1280, height = 850, { anonymous = false } = {}) {
   });
 }
 try {
-  // --- Demo: zonder abonnement ------------------------------------------------
+  // --- Gratis: zonder account -------------------------------------------------
   await start(1280, 850, { anonymous: true });
   await page.goto(`${base}/scanner`, { waitUntil: 'networkidle' });
   await check('.scan-premium-hint');
+  // De hint verkoopt Premium, maar zegt ook dat scannen zelf gratis is.
   assert.match(await page.locator('.scan-premium-hint').innerText(), /Premium/);
+  assert.match(await page.locator('.scan-premium-hint').innerText(), /gratis/);
   await upload([pdf]);
-  // Een pdf van twee pagina's in de demo: de eerste pagina komt mee, de rest
-  // wordt uitgelegd (en niet stilzwijgend weggegooid).
+  // Een pdf van twee pagina's komt er gratis ook als twee pagina's in — de
+  // volledige scanner is geen demo meer.
   await page.locator('.scan-strip img').first().waitFor({ state: 'visible' });
   await ready();
-  assert.equal(
-    await page.locator('.scan-strip img').count(),
-    1,
-    'Without a subscription the scanner is a one-page demo',
-  );
-  await check('.scan-warning');
-  assert.match(await page.locator('.scan-warning').first().innerText(), /Premium/);
+  assert.equal(await page.locator('.scan-strip img').count(), 2, 'De gratis scanner houdt alle pagina’s');
+  assert.equal(await page.locator('.scan-warning').count(), 0, 'Gratis scannen hoort geen waarschuwing te geven');
   const demoDownload = page.waitForEvent('download');
-  await click('Pdf downloaden (1)');
+  await click('Pdf downloaden (2)');
   const demoFile = await readFile(await (await demoDownload).path());
   assert.equal(
     (demoFile.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length,
-    1,
-    'The demo still produces a one-page pdf',
+    2,
+    'De gratis scanner maakt een pdf van alle pagina’s',
   );
   await click('Tekst herkennen');
   await check('.scan-reading');
   assert.equal(
     await page.locator('.scan-archive').count(),
     0,
-    'A demo scan must never offer to keep a server copy',
+    'Zonder account is er geen serverarchief om aan te bieden',
   );
-  assert.deepEqual(ocr, [], 'A demo must not even ask the server to read the page');
-  console.log('OK: demo — one page, pdf, local text recognition, no archive, no server call');
+  assert.deepEqual(ocr, [], 'De gratis scanner herkent tekst lokaal, niet op de server');
+  console.log('OK: gratis — twee pagina’s, pdf, tekst lokaal, geen archief, geen serveraanroep');
 
   if (seeded) {
     // De poort zit ook op de server: een ingelogde klant zonder abonnement krijgt
@@ -223,7 +221,9 @@ try {
   // dus er gaat niets naar de server (dat is dezelfde afweging voor iedereen).
   assert.deepEqual(ocr, [], 'A pdf with a text layer needs no OCR at all');
   await click('Naar de Briefstudio');
-  await page.waitForURL(/\/generator\?start=scan/);
+  // De Briefstudio is een eigen route met eigen bundels; op een koude server
+  // duurt die eerste navigatie soms langer dan de standaard 12 seconden.
+  await page.waitForURL(/\/generator\?start=scan/, { timeout: 45000 });
   await page.waitForFunction(() =>
     document.querySelector('.original-source textarea')?.value.includes('Tweede pagina'),
   );

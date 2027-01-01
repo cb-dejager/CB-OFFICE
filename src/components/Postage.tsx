@@ -11,7 +11,7 @@ import './postage.css';
 
 type Delivery = Shipping | 'pdf';
 
-export function Postage() {
+export function Postage({ partner = false }: { partner?: boolean }) {
   const { t, de, user, checkout } = useOffice();
   const [delivery, choose] = useState<Delivery>('standard');
   const [destination, setDestination] = useState('');
@@ -37,6 +37,25 @@ export function Postage() {
           <h2 id="price-title">
             {t('Je betaalt alleen', 'Du zahlst nur')} <em>{t('per brief.', 'pro Brief.')}</em>
           </h2>
+          {/* De postlogo's horen hier: dit is de plek waar de klant ziet wie de
+              brief werkelijk bezorgt, niet in de hero naast de betaalbadges. */}
+          <p className="post-carriers">
+            <span>{t('Verzonden via', 'Versand über')}</span>
+            <Image src="/brand/postnl.svg" alt="PostNL" width={28} height={28} unoptimized />
+            <Image
+              className="post-carriers-dp"
+              src="/brand/deutsche-post.svg"
+              width={92}
+              height={21}
+              alt="Deutsche Post"
+              unoptimized
+            />
+            {partner && (
+              <span className="post-carriers-note">
+                {t('In samenwerking met Deutsche Post', 'In Zusammenarbeit mit der Deutschen Post')}
+              </span>
+            )}
+          </p>
           <div className="send-where">
             <span>{t('Bestemming', 'Zielland')}</span>
             <div className="send-to" role="group" aria-label={t('Bestemming', 'Zielland')}>
@@ -68,6 +87,12 @@ export function Postage() {
               </button>
             ))}
           </div>
+          <p className="postage-pages">
+            {t(
+              'De eerste twee pagina’s zitten in de prijs. Elke pagina daarna kost € 0,25 extra — het totaal zie je in de laatste stap.',
+              'Die ersten zwei Seiten sind inklusive. Jede weitere Seite kostet 0,25 € zusätzlich — die Gesamtsumme siehst du im letzten Schritt.',
+            )}
+          </p>
         </div>
         <div className="quote-pocket">
           <div className="quote-paper">
